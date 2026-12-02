@@ -15,7 +15,8 @@ import {
   SimNFL,
   SimPHL,
   SimMLB,
-  SimCollegeBaseball
+  SimCollegeBaseball,
+  SimCLAX,
 } from "../_constants/constants";
 import { GetLeagueTS } from "../_helper/teamHelper";
 import { Timestamp as FBTimeStamp } from "../models/footballModels";
@@ -27,6 +28,7 @@ import { useSimHCKStore } from "./SimHockeyContext";
 import { useSimFBAStore } from "./SimFBAContext";
 import { useSimBBAStore } from "./SimBBAContext";
 import { useSimBaseballStore } from "./SimBaseballContext";
+import { useSimLAXStore } from "./SimLAXContext";
 import { teamByLeague } from "../_utility/useLeagueSelector";
 
 interface LeagueContextProps {
@@ -77,7 +79,8 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
     mlbOrganization,
     isLoading: baseballLoading,
   } = useSimBaseballStore();
-  
+  const { claxTeam } = useSimLAXStore();
+
   const [selectedTeam, setSelectedTeam] = useState<any>(null);
   const [selectedLeague, setSelectedLeague] = useState<League>(() => {
     if (currentUser && currentUser.DefaultLeague) {
@@ -86,10 +89,24 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
     return SimCFB;
   });
 
-  const ts = useMemo<FBTimeStamp | BKTimestamp | HKTimestamp | BaseballTimestamp | null>(
+  const ts = useMemo<
+    FBTimeStamp | BKTimestamp | HKTimestamp | BaseballTimestamp | null
+  >(
     () =>
-      GetLeagueTS(selectedLeague, cfb_Timestamp, cbb_Timestamp, hck_Timestamp, baseball_Timestamp ),
-    [selectedLeague, cfb_Timestamp, cbb_Timestamp, hck_Timestamp, baseball_Timestamp]
+      GetLeagueTS(
+        selectedLeague,
+        cfb_Timestamp,
+        cbb_Timestamp,
+        hck_Timestamp,
+        baseball_Timestamp,
+      ),
+    [
+      selectedLeague,
+      cfb_Timestamp,
+      cbb_Timestamp,
+      hck_Timestamp,
+      baseball_Timestamp,
+    ],
   );
 
   useEffect(() => {
@@ -112,6 +129,7 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
         phlTeam,
         collegeBaseballOrg: collegeOrganization,
         mlbOrg: mlbOrganization,
+        claxTeam,
       });
       if (defaultTeam) {
         setSelectedLeague(defaultLeague);
@@ -121,7 +139,17 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
     }
 
     // 2) Fallback priority: CFB → NFL → CBB → NBA → CHL → PHL → SimCollegeBaseball → SimMLB
-    const priority: League[] = [SimCFB, SimNFL, SimCBB, SimNBA, SimCHL, SimPHL, SimCollegeBaseball, SimMLB];
+    const priority: League[] = [
+      SimCFB,
+      SimNFL,
+      SimCBB,
+      SimNBA,
+      SimCHL,
+      SimPHL,
+      SimCollegeBaseball,
+      SimMLB,
+      SimCLAX,
+    ];
     for (let league of priority) {
       const team = teamByLeague({
         league,
@@ -133,6 +161,7 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
         phlTeam,
         collegeBaseballOrg: collegeOrganization,
         mlbOrg: mlbOrganization,
+        claxTeam,
       });
       if (team) {
         setSelectedLeague(league);
@@ -156,6 +185,7 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
     currentUser?.DefaultLeague,
     selectedTeam,
     setSelectedLeague,
+    claxTeam,
   ]);
 
   const SetRunCron = () => {};

@@ -3,6 +3,7 @@ import {
   SimCBB,
   SimCFB,
   SimCHL,
+  SimCLAX,
   SimCollegeBaseball,
   SimMLB,
   SimNBA,
@@ -20,6 +21,7 @@ interface TeamByLeagueParams {
   phlTeam: any;
   collegeBaseballOrg?: any;
   mlbOrg?: any;
+  claxTeam?: any;
 }
 
 export const teamByLeague = ({
@@ -32,6 +34,7 @@ export const teamByLeague = ({
   phlTeam,
   collegeBaseballOrg,
   mlbOrg,
+  claxTeam,
 }: TeamByLeagueParams) => {
   switch (league) {
     case SimCFB:
@@ -50,6 +53,8 @@ export const teamByLeague = ({
       return collegeBaseballOrg;
     case SimMLB:
       return mlbOrg;
+    case SimCLAX:
+      return claxTeam;
     default:
       return null;
   }

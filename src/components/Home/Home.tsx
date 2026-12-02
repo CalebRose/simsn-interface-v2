@@ -27,13 +27,17 @@ import { simLogos } from "../../_constants/logos";
 import { Border } from "../../_design/Borders";
 import { useNavigate } from "react-router-dom";
 import routes from "../../_constants/routes";
-import { LeagueSelector } from "../Common/LeagueSelector";
 import { teamByLeague } from "../../_utility/useLeagueSelector";
 import { BaseballLandingPage } from "../LandingPage/BaseballLandingPage";
 import { useSimLAXStore } from "../../context/SimLAXContext";
 import { CollegeLacrosseDashboard } from "../Lacrosse/CollegeLacrosseDashboard";
 import { useSimVBStore } from "../../context/SimVBContext";
 import { VolleyballHomeSection } from "../Volleyball/VolleyballLeaguePages";
+import { SportBanner } from "../Common/SportBanner";
+import { getLogo } from "../../_utility/getLogo";
+import { Timestamp as FBTimestamp } from "../../models/footballModels";
+import { Timestamp as BBTimestamp } from "../../models/basketballModels";
+import { Timestamp } from "../../models/hockeyModels";
 
 export const Home = () => {
   const { currentUser } = useAuthStore();
@@ -329,6 +333,33 @@ export const Home = () => {
     return () => window.clearTimeout(timer);
   }, [homeLoading]);
 
+  const logoUrl = useMemo(() => {
+    if (!selectedTeam) return "";
+    console.log(logoKey);
+    return getLogo(
+      selectedLeague as League,
+      selectedTeam.ID,
+      currentUser?.IsRetro,
+    );
+  }, [selectedTeam, logoKey, selectedLeague]);
+
+  const seasonLabel = useMemo(() => {
+    if (!ts) return "";
+    if (selectedLeague === SimCFB || selectedLeague === SimNFL) {
+      const fbts = ts as FBTimestamp;
+      return `Season ${fbts.Season}, Phase ${fbts.Phase}, Week ${fbts.CollegeWeek}`;
+    }
+    if (selectedLeague === SimCBB || selectedLeague === SimNBA) {
+      const bbts = ts as BBTimestamp;
+      return `Season ${bbts.Season}, Phase ${bbts.Phase}, Week ${bbts.CollegeWeek}`;
+    }
+    if (selectedLeague === SimCHL || selectedLeague === SimPHL) {
+      const bbts = ts as Timestamp;
+      return `Season ${bbts.Season}, Phase ${bbts.Phase}, Week ${bbts.Week}`;
+    }
+    return `Season ${ts.Season}`;
+  }, [ts, selectedLeague]);
+
   if (homeLoadTimedOut && homeLoading)
     return (
       <PageContainer>
@@ -431,6 +462,20 @@ export const Home = () => {
         <div className="flex flex-col px-[1vw] md:px-2 mt-1">
           {/* Baseball and volleyball show the user's leagues on their banner. */}
           {!bannerHasLeagues && (
+            // <SportLeagueRow current={selectedLeague as League} />
+            <SportBanner
+              league={selectedLeague as League}
+              color={selectedTeam?.ColorOne || ""}
+              accent={selectedTeam?.ColorTwo || ""}
+              logo={logoUrl || undefined}
+              title={selectedTeam?.Team || selectedTeam?.TeamName || ""}
+              subtitle={seasonLabel || undefined}
+              aside={<></>}
+            >
+              <></>
+            </SportBanner>
+          )}
+          {/* {!bannerHasLeagues && (
           <div className="flex flex-row mb-1">
             <LeagueSelector
               selectedLeague={selectedLeague as League}
@@ -450,7 +495,7 @@ export const Home = () => {
               }}
             />
           </div>
-          )}
+          )} */}
           {selectedTeam &&
             (selectedLeague === SimCollegeBaseball ||
               selectedLeague === SimMLB) && (

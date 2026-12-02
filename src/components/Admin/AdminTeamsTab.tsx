@@ -30,6 +30,7 @@ import { NFLRequest } from "../../models/footballModels";
 import { ProTeamRequest } from "../../models/hockeyModels";
 import { RemoveUserModal } from "../AvailableTeams/RemoveUserModal";
 import { calculateStanding } from "./helper/cardHelper";
+import { useSimBaseballStore } from "../../context/SimBaseballContext";
 
 interface AdminTeamRole {
   role: string;
@@ -128,6 +129,9 @@ export const AdminTeamsTab = () => {
     removeUserfromCBBTeamCall,
     removeUserfromNBATeamCall,
   } = useSimBBAStore();
+
+  const { organizations } = useSimBaseballStore();
+
   const [selectedRow, setSelectedRow] = useState<AdminTeamRow | null>(null);
   const isRetro = currentUser?.IsRetro;
 
