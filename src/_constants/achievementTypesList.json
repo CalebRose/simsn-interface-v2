@@ -950,5 +950,69 @@
     "description": "Coach a school that is not actually a D1 Football School",
     "seasonal": false,
     "oneTime": true
+  },
+  {
+    "id": 120,
+    "title": "Expensive Ice",
+    "league": "SimPHL",
+    "description": "Sign or Extend a SimPHL player for over $12 Million dollars a year.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 121,
+    "title": "Worth the Supermax",
+    "league": "SimNBA",
+    "description": "Sign or Extend a SimNBA player that is qualified for a SuperMax contract.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 122,
+    "title": "Big Money Baller",
+    "league": "SimNFL",
+    "description": "Sign or Extend a SimNFL player for a contract worth over $50 million dollars.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 123,
+    "title": "Break the Bank",
+    "league": "SimNFL",
+    "description": "Sign or Extend a SimNFL player for a contract worth over $100 million dollars.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 124,
+    "title": "Made Tuna-Mac",
+    "league": "Lifetime",
+    "description": "Dared to make mac and cheese with tuna, and showed it to the community.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 125,
+    "title": "Gingivitis",
+    "league": "SimCHL",
+    "description": "Beat Colgate as the underdog.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 126,
+    "title": "Broken Bedpost",
+    "league": "SimCFB",
+    "description": "Beat Tulane in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 127,
+    "title": "Tulane Fans Not Now",
+    "league": "SimCBB",
+    "description": "Beat Tulane on their home court.",
+    "seasonal": false,
+    "oneTime": true
   }
 ]

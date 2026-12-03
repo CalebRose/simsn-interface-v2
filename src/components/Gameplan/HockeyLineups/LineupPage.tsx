@@ -10,6 +10,7 @@ import {
   ProfessionalShootoutLineup,
 } from "../../../models/hockeyModels";
 import {
+  autoSortHockeyLineups,
   defensiveSystemsInformationList,
   getDefensiveSystemFromMap,
   getOffensiveSystemFromMap,
@@ -60,9 +61,11 @@ import { CategoryDropdown } from "../../Recruiting/Common/RecruitingCategoryDrop
 import { useResponsive } from "../../../_hooks/useMobile";
 import { useAuthStore } from "../../../context/AuthContext";
 import { ToggleSwitch } from "../../../_design/Inputs";
+import { useSnackbar } from "notistack";
 
 export const CHLLineupPage = () => {
   const { isAdmin } = useAuthStore();
+  const { enqueueSnackbar } = useSnackbar();
   const {
     chlTeam,
     chlTeamMap,
@@ -111,8 +114,7 @@ export const CHLLineupPage = () => {
     return !!selectedTeamID && chlTeam?.ID === selectedTeamID;
   }, [chlTeam?.ID, selectedTeamID]);
   const canEdit =
-    !!selectedTeamID &&
-    (isUserTeam || (isAdmin && adminOverride));
+    !!selectedTeamID && (isUserTeam || (isAdmin && adminOverride));
   const canModify =
     canEdit &&
     !!selectedTeamID &&
@@ -236,6 +238,28 @@ export const CHLLineupPage = () => {
     // Will need to also reset the player ids -- actually, those will be reset automatically. Or should be.
   };
 
+  const AutoSortLineups = useCallback(() => {
+    if (
+      !canModify || !chlGameplan || !selectedTeamID ||
+      !chlRosterMap[selectedTeamID] || !currentLineups.length
+    ) return;
+    const result = autoSortHockeyLineups(
+      currentLineups, eligiblePlayers, chlGameplan,
+    );
+    setCurrentLineups(
+      result.lineups.map((lineup) => new CollegeLineup(lineup)),
+    );
+    if (result.emptySlots) {
+      enqueueSnackbar(
+        `Auto lineup has ${result.emptySlots} empty slots because eligible players are unavailable.`,
+        { variant: "warning" },
+      );
+    }
+  }, [
+    canModify, chlGameplan, selectedTeamID, chlRosterMap, currentLineups,
+    eligiblePlayers, enqueueSnackbar,
+  ]);
+
   const ChangeValueInShootoutLineup = (value: number, key: string) => {
     if (!canModify) return;
     updateLineupFieldWithClass(
@@ -262,7 +286,8 @@ export const CHLLineupPage = () => {
 
   const ChangePlayerInput = useCallback(
     (playerID: number, key: string, value: number) => {
-      if (!canModify || !selectedTeamID || !chlRosterMap[selectedTeamID]) return;
+      if (!canModify || !selectedTeamID || !chlRosterMap[selectedTeamID])
+        return;
       const updatedRosterMap = { ...chlRosterMap };
       updatedRosterMap[selectedTeamID] = [...updatedRosterMap[selectedTeamID]];
       const playerIdx = updatedRosterMap[selectedTeamID].findIndex(
@@ -390,6 +415,17 @@ export const CHLLineupPage = () => {
               <Button
                 type="button"
                 size="xs"
+                onClick={AutoSortLineups}
+                disabled={
+                  !canModify || !chlGameplan || !selectedTeamID ||
+                  !chlRosterMap[selectedTeamID] || !currentLineups.length
+                }
+              >
+                Auto
+              </Button>
+              <Button
+                type="button"
+                size="xs"
                 onClick={ResetLineups}
                 disabled={!canModify}
               >
@@ -405,6 +441,10 @@ export const CHLLineupPage = () => {
                 Save
               </Button>
             </ButtonGrid>
+            <Text variant="xs">
+              Auto fills player lines; allocations and shootout stay unchanged.
+              Save to apply.
+            </Text>
             {chlGameplan && (
               <div className="flex flex-col gap-x-2 flex-wrap w-full text-start my-2 space-y-2">
                 <TeamLabel
@@ -691,6 +731,7 @@ export const CHLLineupPage = () => {
 
 export const PHLLineupPage = () => {
   const { isAdmin } = useAuthStore();
+  const { enqueueSnackbar } = useSnackbar();
   const hkStore = useSimHCKStore();
   const {
     phlTeam,
@@ -738,8 +779,7 @@ export const PHLLineupPage = () => {
     [phlTeam?.ID, selectedTeamID],
   );
   const canEdit =
-    !!selectedTeamID &&
-    (isUserTeam || (isAdmin && adminOverride));
+    !!selectedTeamID && (isUserTeam || (isAdmin && adminOverride));
   const canModify =
     canEdit &&
     !!selectedTeamID &&
@@ -866,6 +906,28 @@ export const PHLLineupPage = () => {
     // Will need to also reset the player ids -- actually, those will be reset automatically. Or should be.
   };
 
+  const AutoSortLineups = useCallback(() => {
+    if (
+      !canModify || !phlGameplan || !selectedTeamID ||
+      !proRosterMap[selectedTeamID] || !currentLineups.length
+    ) return;
+    const result = autoSortHockeyLineups(
+      currentLineups, eligiblePlayers, phlGameplan,
+    );
+    setCurrentLineups(
+      result.lineups.map((lineup) => new ProfessionalLineup(lineup)),
+    );
+    if (result.emptySlots) {
+      enqueueSnackbar(
+        `Auto lineup has ${result.emptySlots} empty slots because eligible players are unavailable.`,
+        { variant: "warning" },
+      );
+    }
+  }, [
+    canModify, phlGameplan, selectedTeamID, proRosterMap, currentLineups,
+    eligiblePlayers, enqueueSnackbar,
+  ]);
+
   const ChangeValueInShootoutLineup = (value: number, key: string) => {
     if (!canModify) return;
     updateLineupFieldWithClass(
@@ -892,7 +954,8 @@ export const PHLLineupPage = () => {
 
   const ChangePlayerInput = useCallback(
     (playerID: number, key: string, value: number) => {
-      if (!canModify || !selectedTeamID || !proRosterMap[selectedTeamID]) return;
+      if (!canModify || !selectedTeamID || !proRosterMap[selectedTeamID])
+        return;
       const updatedRosterMap = { ...proRosterMap };
       updatedRosterMap[selectedTeamID] = [...updatedRosterMap[selectedTeamID]];
       const playerIdx = updatedRosterMap[selectedTeamID].findIndex(
@@ -1021,6 +1084,17 @@ export const PHLLineupPage = () => {
               <Button
                 type="button"
                 size="xs"
+                onClick={AutoSortLineups}
+                disabled={
+                  !canModify || !phlGameplan || !selectedTeamID ||
+                  !proRosterMap[selectedTeamID] || !currentLineups.length
+                }
+              >
+                Auto
+              </Button>
+              <Button
+                type="button"
+                size="xs"
                 onClick={ResetLineups}
                 disabled={!canModify}
               >
@@ -1036,6 +1110,10 @@ export const PHLLineupPage = () => {
                 Save
               </Button>
             </ButtonGrid>
+            <Text variant="xs">
+              Auto fills player lines; allocations and shootout stay unchanged.
+              Save to apply.
+            </Text>
             {phlGameplan && (
               <div className="flex flex-col gap-x-2 flex-wrap w-full text-start my-2 space-y-2">
                 <TeamLabel

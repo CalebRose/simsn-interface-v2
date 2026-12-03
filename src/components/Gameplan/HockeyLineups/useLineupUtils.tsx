@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  CollegeGameplan,
   CollegeLineup,
   CollegePlayer,
   CollegeShootoutLineup,
@@ -8,6 +9,7 @@ import {
   ProfessionalPlayer,
   ProfessionalShootoutLineup,
   ProfessionalTeam,
+  ProGameplan,
 } from "../../../models/hockeyModels";
 import {
   AttackingGoalZone,
@@ -28,6 +30,150 @@ import {
   NeutralZone,
 } from "../../../_constants/constants";
 import { getLineup } from "./lineupHelper";
+
+type HockeyPlayer = CollegePlayer | ProfessionalPlayer;
+type HockeyGameplan = CollegeGameplan | ProGameplan;
+type HockeyLineup = CollegeLineup | ProfessionalLineup;
+
+const sortAttributes = [
+  "Overall",
+  "Overall",
+  "CloseShotAccuracy",
+  "LongShotAccuracy",
+  "Agility",
+  "PuckHandling",
+  "Strength",
+  "BodyChecking",
+  "StickChecking",
+  "Faceoffs",
+  "Passing",
+] as const;
+
+type SystemFits = {
+  GoodFits: { archetype: string; bonus: number }[];
+  BadFits: { archetype: string; penalty: number }[];
+};
+
+const systemWeight = (
+  systems: Record<number, SystemFits>,
+  system: number,
+  archetype: string,
+  intensity: number,
+) => {
+  const fits = systems[system];
+  if (!fits) return 0;
+  const weight =
+    fits.GoodFits.find((fit) => fit.archetype === archetype)?.bonus ??
+    fits.BadFits.find((fit) => fit.archetype === archetype)?.penalty ??
+    0;
+  return Math.trunc((weight * intensity) / 5);
+};
+
+const skaterScore = (
+  player: HockeyPlayer,
+  preferences: number[],
+  gameplan: HockeyGameplan,
+) => {
+  const attribute = (preference: number) =>
+    player[sortAttributes[preference] ?? "Overall"];
+  // The backend sums these attributes as uint8 values.
+  const base =
+    preferences[0] === 1
+      ? player.Overall
+      : preferences.reduce((sum, preference) => sum + attribute(preference), 0) %
+        256;
+  const offense = systemWeight(
+    offensiveSystemsInformationList,
+    gameplan.OffensiveSystem,
+    player.Archetype,
+    gameplan.OffensiveIntensity,
+  );
+  const defense = systemWeight(
+    defensiveSystemsInformationList,
+    gameplan.DefensiveSystem,
+    player.Archetype,
+    gameplan.DefensiveIntensity,
+  );
+  const compatibility = Math.max(
+    0,
+    Math.min(100, (Math.trunc((offense + defense) / 2) + 20) * 2),
+  );
+  return base * 0.9 + compatibility * 0.1;
+};
+
+export const autoSortHockeyLineups = <T extends HockeyLineup>(
+  lineups: T[],
+  eligiblePlayers: HockeyPlayer[],
+  gameplan: HockeyGameplan,
+): { lineups: T[]; emptySlots: number } => {
+  const ranked = (position: string, preferences: number[]) =>
+    eligiblePlayers
+      .filter((player) => player.Position === position)
+      .sort(
+        (a, b) =>
+          skaterScore(b, preferences, gameplan) -
+          skaterScore(a, preferences, gameplan),
+      );
+  const centers = ranked("C", [
+    gameplan.CenterSortPreference1,
+    gameplan.CenterSortPreference2,
+    gameplan.CenterSortPreference3,
+  ]);
+  const forwards = ranked("F", [
+    gameplan.ForwardSortPreference1,
+    gameplan.ForwardSortPreference2,
+    gameplan.ForwardSortPreference3,
+  ]);
+  const defenders = ranked("D", [
+    gameplan.DefenderSortPreference1,
+    gameplan.DefenderSortPreference2,
+    gameplan.DefenderSortPreference3,
+  ]);
+  const goalieAttribute =
+    gameplan.GoalieSortPreference === 2
+      ? "Goalkeeping"
+      : gameplan.GoalieSortPreference === 3
+        ? "GoalieVision"
+        : "Overall";
+  const goalies = eligiblePlayers
+    .filter((player) => player.Position === "G")
+    .sort((a, b) => b[goalieAttribute] - a[goalieAttribute]);
+  const used = new Set<number>();
+  let emptySlots = 0;
+  const next = (players: HockeyPlayer[]) => {
+    const player = players.find(
+      (candidate) => candidate.ID && !used.has(candidate.ID),
+    );
+    if (!player) {
+      emptySlots++;
+      return 0;
+    }
+    used.add(player.ID);
+    return player.ID;
+  };
+  const sortedLineups = lineups.map((lineup) => {
+    if (lineup.LineType === 1) {
+      return {
+        ...lineup,
+        CenterID: next(centers),
+        Forward1ID: next(forwards),
+        Forward2ID: next(forwards),
+      };
+    }
+    if (lineup.LineType === 2) {
+      return {
+        ...lineup,
+        Defender1ID: next(defenders),
+        Defender2ID: next(defenders),
+      };
+    }
+    if (lineup.LineType === 3) {
+      return { ...lineup, GoalieID: next(goalies) };
+    }
+    return lineup;
+  });
+  return { lineups: sortedLineups, emptySlots };
+};
 
 export const useCHLLineupUtils = (
   chlTeam?: CollegeTeam,
@@ -1006,11 +1152,12 @@ export const defensiveSystemsInformationList = {
       TurnoverChance: 5,
     },
     GoodFits: [
-      { archetype: "Enforcer", bonus: 5 },
-      { archetype: "Grinder", bonus: 4 },
+      { archetype: "Enforcer", bonus: 6 },
+      { archetype: "Grinder", bonus: 5 },
+      { archetype: "Two-Way", bonus: 3 },
     ],
     BadFits: [
-      { archetype: "Playmaker", penalty: -3 },
+      { archetype: "Playmaker", penalty: -4 },
       { archetype: "Sniper", penalty: -4 },
     ],
   },

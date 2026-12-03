@@ -57,6 +57,7 @@ const FORUM_ACHIEVEMENT_RULES = [
 const REQUESTED_USER_ACHIEVEMENTS = [
   { username: "Dean", typeId: 2 },
   { username: "Subsequent", typeId: 104 },
+  { username: "Kgreene829", typeId: 124 },
 ];
 
 const achievementTypeById = new Map(
@@ -69,7 +70,9 @@ const achievementTypeById = new Map(
 function getAchievementType(typeId) {
   const achievementType = achievementTypeById.get(typeId);
   if (!achievementType) {
-    throw new Error(`Achievement type ${typeId} is missing from the JSON list.`);
+    throw new Error(
+      `Achievement type ${typeId} is missing from the JSON list.`,
+    );
   }
   if (achievementType.oneTime !== true || achievementType.seasonal !== false) {
     throw new Error(
@@ -90,7 +93,9 @@ function isEligibleUser(userData) {
 
 function hasReachedThreshold(userData, field, threshold) {
   const value = userData[field];
-  return typeof value === "number" && Number.isFinite(value) && value >= threshold;
+  return (
+    typeof value === "number" && Number.isFinite(value) && value >= threshold
+  );
 }
 
 function makeLegacyAchievementKey(achievement) {
@@ -137,7 +142,9 @@ function alreadyHasAchievement(existingByUser, userId, achievementType) {
 async function main() {
   const args = process.argv.slice(2);
   if (args.some((arg) => arg !== "--apply")) {
-    throw new Error("Usage: node scripts/backfillForumAchievements.js [--apply]");
+    throw new Error(
+      "Usage: node scripts/backfillForumAchievements.js [--apply]",
+    );
   }
   const applyChanges = args.includes("--apply");
 
@@ -173,20 +180,15 @@ async function main() {
     for (const rule of FORUM_ACHIEVEMENT_RULES) {
       if (!hasReachedThreshold(userData, rule.field, rule.threshold)) continue;
       const achievementType = getAchievementType(rule.typeId);
-      if (
-        !alreadyHasAchievement(
-          existingByUser,
-          userDoc.id,
-          achievementType,
-        )
-      ) {
+      if (!alreadyHasAchievement(existingByUser, userDoc.id, achievementType)) {
         plannedAwards.push({ userDoc, achievementType });
       }
     }
   }
 
   for (const grant of REQUESTED_USER_ACHIEVEMENTS) {
-    const matches = usersByUsername.get(normalizeUsername(grant.username)) ?? [];
+    const matches =
+      usersByUsername.get(normalizeUsername(grant.username)) ?? [];
     if (matches.length !== 1) {
       console.warn(
         `Skipping requested grant for ${grant.username}: found ${matches.length} matching eligible user documents.`,
@@ -196,9 +198,7 @@ async function main() {
 
     const userDoc = matches[0];
     const achievementType = getAchievementType(grant.typeId);
-    if (
-      !alreadyHasAchievement(existingByUser, userDoc.id, achievementType)
-    ) {
+    if (!alreadyHasAchievement(existingByUser, userDoc.id, achievementType)) {
       plannedAwards.push({ userDoc, achievementType });
     }
   }

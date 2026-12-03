@@ -132,6 +132,8 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
     () => userMap[uid] ?? null,
     [userMap, uid],
   );
+  const selectedTitle =
+    currentUser?.id === uid ? currentUser.selectedTitle : user?.selectedTitle;
 
   // Lazy-load recent activity when the modal first opens via the shared
   // ForumContext cache — avoids duplicate Firestore reads across components.
@@ -240,9 +242,9 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
                   <div className="font-semibold text-white text-sm">
                     {username}
                   </div>
-                  {user?.selectedTitle && (
+                  {selectedTitle && (
                     <div className="text-xs text-amber-400">
-                      {user.selectedTitle}
+                      {selectedTitle}
                     </div>
                   )}
                 </div>
@@ -302,9 +304,9 @@ export const UserProfileCard: React.FC<UserProfileCardProps> = ({
           )}
           <div className="flex-1">
             <Text variant="h5">{username}</Text>
-            {user?.selectedTitle && (
+            {selectedTitle && (
               <Text variant="xs" classes="text-amber-400 font-semibold block">
-                {user.selectedTitle}
+                {selectedTitle}
               </Text>
             )}
             {user?.status && user.status.length > 0 && (
