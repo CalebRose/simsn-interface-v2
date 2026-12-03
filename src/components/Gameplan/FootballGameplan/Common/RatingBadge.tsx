@@ -1,9 +1,11 @@
 import React from 'react';
 import { Text } from '../../../../_design/Typography';
+import { League, SimNFL } from '../../../../_constants/constants';
 import { getRatingColor } from '../Utils/UIUtils';
 
 interface RatingBadgeProps {
   rating: number | string;
+  league?: League;
   size?: 'xs' | 'sm' | 'md' | 'lg';
   position?: 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
   backgroundColor?: string;
@@ -12,6 +14,7 @@ interface RatingBadgeProps {
 
 export const RatingBadge: React.FC<RatingBadgeProps> = ({
   rating,
+  league = SimNFL,
   size = 'sm',
   position = 'top-right',
   backgroundColor = 'rgba(0,0,0,0.8)',
@@ -45,7 +48,7 @@ export const RatingBadge: React.FC<RatingBadgeProps> = ({
     >
       <Text 
         variant={sizeMap[size]} 
-        classes={`font-bold ${getRatingColor(rating)}`}
+        classes={`font-bold ${getRatingColor(rating, league)}`}
         style={{ textShadow: '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000' }}
       >
         {rating}

@@ -29,7 +29,7 @@ interface DraftAdminBoardProps {
   handleOpenAdminProposalsModal?: () => void;
   approvedRequestsCount?: number;
   canTrade?: boolean;
-  realignOrder: () => Promise<void>;
+  realignOrder?: () => Promise<void>;
 }
 
 export const DraftAdminBoard: React.FC<DraftAdminBoardProps> = ({
