@@ -520,6 +520,9 @@ export const ForumService = {
       ...(logoUrl ? { logoUrl } : {}),
       ...(badge?.role ? { role: badge.role } : {}),
       ...(badge?.league ? { league: badge.league } : {}),
+      ...(badge?.forumAchievements?.length
+        ? { forumAchievements: badge.forumAchievements.slice(0, 3) }
+        : {}),
     };
 
     // 1. Create the first post
@@ -699,6 +702,9 @@ export const ForumService = {
       ...(logoUrl ? { logoUrl } : {}),
       ...(badge?.role ? { role: badge.role } : {}),
       ...(badge?.league ? { league: badge.league } : {}),
+      ...(badge?.forumAchievements?.length
+        ? { forumAchievements: badge.forumAchievements.slice(0, 3) }
+        : {}),
     };
 
     const postRef = await addDoc(postsCol(), {

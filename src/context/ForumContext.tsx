@@ -202,7 +202,10 @@ interface ForumContextProps {
     uid: string,
     count?: number,
   ) => Promise<UserActivity>;
-  getOrFetchAchievements: (uid: string) => Promise<Achievement[]>;
+  getOrFetchAchievements: (
+    uid: string,
+    forceRefresh?: boolean,
+  ) => Promise<Achievement[]>;
   /** Fetch a single user document on demand (cached for the session). */
   getOrFetchUserById: (uid: string) => Promise<CurrentUser | null>;
   /** Fetch all users — only call from pages that need the full list (e.g. Profile dropdown). */
@@ -447,6 +450,52 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
     return map;
   }, [users]);
 
+  const getOrFetchAchievements = useCallback(
+    async (uid: string, forceRefresh = false): Promise<Achievement[]> => {
+      const cached = achievementsCacheRef.current.get(uid);
+      if (
+        !forceRefresh &&
+        cached &&
+        Date.now() - cached.fetchedAt < ACHIEVEMENTS_CACHE_TTL_MS
+      ) {
+        return cached.achievements;
+      }
+      const achievements = await ForumService.GetAchievementsByUser(uid);
+      achievementsCacheRef.current.set(uid, {
+        achievements,
+        fetchedAt: Date.now(),
+      });
+      return achievements;
+    },
+    [],
+  );
+
+  const getSelectedForumAchievementBadges = useCallback(
+    async (user: CurrentUser) => {
+      const selectedIds = (user.forumAchievementIds ?? []).slice(0, 3);
+      if (selectedIds.length === 0) return [];
+
+      const earnedAchievements = await getOrFetchAchievements(user.id);
+      const earnedById = new Map(
+        earnedAchievements.map((achievement) => [achievement.id, achievement]),
+      );
+      return selectedIds.flatMap((id) => {
+        const achievement = earnedById.get(id);
+        return achievement
+          ? [
+              {
+                id: achievement.id,
+                title: achievement.title,
+                league: achievement.league,
+                description: achievement.description,
+              },
+            ]
+          : [];
+      });
+    },
+    [getOrFetchAchievements],
+  );
+
   const userListOptions = useMemo(() => {
     const options: { label: string; value: string }[] = [];
     if (!users) return options;
@@ -629,13 +678,15 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       if (!currentUserState) return null;
       try {
         const logoUrl = getUserLogoUrl(currentUserState);
+        const forumAchievements =
+          await getSelectedForumAchievementBadges(currentUserState);
         const { threadId, postId } = await ForumService.CreateThread(
           dto,
           currentUserState.id,
           currentUserState.username,
           currentUserState.username,
           logoUrl || undefined,
-          authorBadge,
+          { ...authorBadge, forumAchievements },
         );
         // Send mention notifications for the opening post (fire-and-forget)
         if (dto.mentions && dto.mentions.length > 0) {
@@ -656,7 +707,7 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
         return null;
       }
     },
-    [currentUserState, authorBadge],
+    [currentUserState, authorBadge, getSelectedForumAchievementBadges],
   );
 
   // ─── Create Post ─────────────────────────────
@@ -666,13 +717,15 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       if (!currentUserState) return null;
       try {
         const logoUrl = getUserLogoUrl(currentUserState);
+        const forumAchievements =
+          await getSelectedForumAchievementBadges(currentUserState);
         const postId = await ForumService.CreatePost(
           dto,
           currentUserState.id,
           currentUserState.username,
           currentUserState.username,
           logoUrl || undefined,
-          authorBadge,
+          { ...authorBadge, forumAchievements },
         );
         // Send mention notifications (fire-and-forget)
         if (postId && dto.mentions && dto.mentions.length > 0 && activeThread) {
@@ -692,7 +745,12 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
         return null;
       }
     },
-    [currentUserState, activeThread, authorBadge],
+    [
+      currentUserState,
+      activeThread,
+      authorBadge,
+      getSelectedForumAchievementBadges,
+    ],
   );
 
   // ─── Update Post ─────────────────────────────
@@ -1041,22 +1099,6 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       const entry: UserActivity = { threads, posts, fetchedAt: Date.now() };
       userActivityCacheRef.current.set(uid, entry);
       return entry;
-    },
-    [],
-  );
-
-  const getOrFetchAchievements = useCallback(
-    async (uid: string): Promise<Achievement[]> => {
-      const cached = achievementsCacheRef.current.get(uid);
-      if (cached && Date.now() - cached.fetchedAt < ACHIEVEMENTS_CACHE_TTL_MS) {
-        return cached.achievements;
-      }
-      const achievements = await ForumService.GetAchievementsByUser(uid);
-      achievementsCacheRef.current.set(uid, {
-        achievements,
-        fetchedAt: Date.now(),
-      });
-      return achievements;
     },
     [],
   );

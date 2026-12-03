@@ -41,6 +41,7 @@ export interface CurrentUser {
   SimCLAXMediaPoints?: number;
   top5UserIds?: string[];
   selectedTitle?: string | null;
+  forumAchievementIds?: string[];
   forumPostCount?: number;
   forumReactionCount?: number;
   status?: string;

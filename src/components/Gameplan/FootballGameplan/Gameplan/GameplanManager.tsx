@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Text } from "../../../../_design/Typography";
-import { Button, ButtonGroup } from "../../../../_design/Buttons";
+import { Button } from "../../../../_design/Buttons";
 import { Modal } from "../../../../_design/Modal";
 import { useModal } from "../../../../_hooks/useModal";
 import { GameplanData } from "./GameplanHelper";

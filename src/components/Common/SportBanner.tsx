@@ -392,7 +392,9 @@ export const useSportBannerContent = (content: SportBannerContent | null) => {
  * Adds the page's own facts to the banner's chips while the page is open:
  * what the page is showing (a week, a count of live matches, what is next).
  */
-export const useSportBannerFacts = (facts: Array<string | false | null | undefined>) => {
+export const useSportBannerFacts = (
+  facts: Array<string | false | null | undefined>,
+) => {
   const host = useContext(SportBannerHostContext);
   const key = JSON.stringify(facts.filter(Boolean));
   useEffect(() => {
@@ -451,7 +453,7 @@ export const SportBannerSections = <K extends string>({
     <nav
       aria-label={label}
       role="tablist"
-      className="flex items-stretch overflow-x-auto px-2 [scrollbar-width:none] md:flex-wrap md:overflow-x-visible [&::-webkit-scrollbar]:hidden"
+      className="flex items-stretch overflow-x-auto px-2 scrollbar-none md:flex-wrap md:overflow-x-visible [&::-webkit-scrollbar]:hidden"
     >
       {tabs.map(([key, text]) => {
         const active = key === value;

@@ -1,19 +1,11 @@
-import { useCallback, useMemo, useState, useEffect, useRef } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useSimFBAStore } from "../../../context/SimFBAContext";
 import { useAuthStore } from "../../../context/AuthContext";
-import { DepthChartService } from "../../../_services/depthChartService";
 import {
-  CollegeGameplan as CFBGameplan,
-  CollegePlayer as CFBPlayer,
   CollegeTeamDepthChart as CFBDepthChart,
-  CollegeDepthChartPosition as CFBDepthChartPosition,
-  NFLGameplan,
-  NFLPlayer,
   NFLDepthChart,
-  NFLDepthChartPosition,
 } from "../../../models/footballModels";
-import { Border } from "../../../_design/Borders";
 import { Button, ButtonGroup } from "../../../_design/Buttons";
 import {
   SimCFB,
@@ -23,7 +15,7 @@ import {
   AdminRole,
 } from "../../../_constants/constants";
 import { Text } from "../../../_design/Typography";
-import { Input, ToggleSwitch } from "../../../_design/Inputs";
+import { ToggleSwitch } from "../../../_design/Inputs";
 import { SelectDropdown } from "../../../_design/Select";
 import { SelectOption } from "../../../_hooks/useSelectStyles";
 import { SingleValue } from "react-select";

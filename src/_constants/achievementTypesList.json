@@ -1,0 +1,954 @@
+[
+  {
+    "id": 1,
+    "title": "[[Season]] National Champion",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 2,
+    "title": "Ate a Sock",
+    "league": "Lifetime",
+    "description": "Boiled a sock and ate it.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 3,
+    "title": "[[Season]] National Champion",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 4,
+    "title": "[[Season]] National Champion",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 5,
+    "title": "[[Season]] National Champion",
+    "league": "SimCBL",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 6,
+    "title": "[[Season]] Superb Owl Winner",
+    "league": "SimNFL",
+    "description": "Awarded to the user who wins the Superb Owl championship in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 7,
+    "title": "[[Season]] SimNBA Finals Champion",
+    "league": "SimNBA",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 8,
+    "title": "[[Season]] SimPHL Stanley Cup Champion",
+    "league": "SimPHL",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 9,
+    "title": "[[Season]] SimMLB World Series Champion",
+    "league": "SimMLB",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 10,
+    "title": "[[Season]] [[Bowl Name]] Winner",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins the [[Bowl]] Matchup in SimCFB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 11,
+    "title": "[[Season]] [[Conference]] Champion",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins their conference in SimCFB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 12,
+    "title": "[[Season]] [[Conference]] Regular Season Champion",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins their conference in SimCBB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 13,
+    "title": "[[Season]] [[Conference]] Regular Season Champion",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins their conference in SimCHL",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 14,
+    "title": "[[Season]] [[Conference]] Tournament Champion",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins their conference in SimCBB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 15,
+    "title": "[[Season]] [[Conference]] Tournament Champion",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins their conference in SimCHL",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 16,
+    "title": "[[Season]] [[Conference]] Champion",
+    "league": "SimCBL",
+    "description": "Awarded to the user who wins their conference in SimPHL",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 17,
+    "title": "[[Season]] Heisman Trophy Winner",
+    "league": "SimCFB",
+    "description": "Awarded to the user who coaches the Heisman Trophy Winner",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 18,
+    "title": "Avid Poster",
+    "league": "Interface",
+    "description": "Post at least 50 times on the Forums",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 19,
+    "title": "Frequent Poster",
+    "league": "Interface",
+    "description": "Post at least 100 times on the Forums",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 20,
+    "title": "Serial Poster",
+    "league": "Interface",
+    "description": "Post at least 250 times on the Forums",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 21,
+    "title": "Highly-Reactive",
+    "league": "Interface",
+    "description": "Achieve 100 reactions across all of your posts",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 22,
+    "title": "SimCFB Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCFB Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 23,
+    "title": "SimNFL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimNFL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 24,
+    "title": "SimCBB Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCBB Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 25,
+    "title": "SimNBA Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimNBA Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 26,
+    "title": "SimCHL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCHL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 27,
+    "title": "SimPHL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimPHL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 28,
+    "title": "SimCBL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCBL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 29,
+    "title": "SimMLB Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimMLB Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 30,
+    "title": "NFL Elite",
+    "league": "SimNFL",
+    "description": "Have a 90+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 31,
+    "title": "NBA Elite",
+    "league": "SimNBA",
+    "description": "Have a 45+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 32,
+    "title": "NHL Elite",
+    "league": "SimPHL",
+    "description": "Have a 45+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 33,
+    "title": "MLB Elite",
+    "league": "SimMLB",
+    "description": "Have a ???+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 34,
+    "title": "[[Season]] Development-U",
+    "league": "SimCFB",
+    "description": "Have a player from your team drafted within the first round",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 35,
+    "title": "[[Season]] Development-U",
+    "league": "SimCBB",
+    "description": "Have a player from your team drafted within the first ten picks",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 36,
+    "title": "[[Season]] Development-U",
+    "league": "SimCHL",
+    "description": "Have a player from your team drafted within the first round",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 37,
+    "title": "[[Season]] Top of the Class",
+    "league": "SimCFB",
+    "description": "Recruit a top 25 team",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 38,
+    "title": "[[Season]] Top of the Class",
+    "league": "SimCBB",
+    "description": "Recruit a top 25 team",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 39,
+    "title": "[[Season]] Top of the Class",
+    "league": "SimCHL",
+    "description": "Recruit a top 20 team",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 40,
+    "title": "Tank Commander!",
+    "league": "SimNFL",
+    "description": "Earn the #1 Overall Draft Pick without trading",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 41,
+    "title": "SimNBA Lottery Winner!",
+    "league": "SimNBA",
+    "description": "Win the #1 Overall Pick in the SimNBA Lottery",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 42,
+    "title": "SimPHL Lottery Winner!",
+    "league": "SimPHL",
+    "description": "Win the #1 Overall Pick in the SimPHL Lottery",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 43,
+    "title": "Trade-Heavy",
+    "league": "SimNFL",
+    "description": "Conduct 5 trades in a single SimNFL season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 44,
+    "title": "Butcher",
+    "league": "SimNFL",
+    "description": "Cut at least 15 players in a single SimNFL season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 45,
+    "title": "Curious...",
+    "league": "Lifetime",
+    "description": "You clicked on the Collusion Button.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 46,
+    "title": "[[Season]] Invitational Winner",
+    "league": "SimCBB",
+    "description": "Win an invitational tournament during the regular season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 47,
+    "title": "[[Season]] Invitational Winner",
+    "league": "SimCHL",
+    "description": "Win an invitational tournament during the regular season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 48,
+    "title": "SimCFB Journeyman",
+    "league": "SimCFB",
+    "description": "Coach for at least five different teams for a full season during your tenure at SimCFB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 49,
+    "title": "SimNFL Journeyman",
+    "league": "SimNFL",
+    "description": "Participate in at least five different front-offices for at least a full season during your tenure at SimNFL",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 50,
+    "title": "SimCBB Journeyman",
+    "league": "SimCBB",
+    "description": "Coach for at least five different teams for a full season during your tenure at SimCBB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 51,
+    "title": "SimNBA Journeyman",
+    "league": "SimNBA",
+    "description": "Participate in at least five different front-offices for at least a full season during your tenure at SimNBA",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 52,
+    "title": "SimCHL Journeyman",
+    "league": "SimCHL",
+    "description": "Coach for at least five different teams for a full season during your tenure at SimCHL",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 53,
+    "title": "SimPHL Journeyman",
+    "league": "SimPHL",
+    "description": "Participate in at least five different front-offices for at least a full season during your tenure at SimPHL",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 54,
+    "title": "SimCFB Rebuilder",
+    "league": "SimCFB",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 55,
+    "title": "SimNFL Rebuilder",
+    "league": "SimNFL",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 56,
+    "title": "SimCBB Rebuilder",
+    "league": "SimCBB",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 57,
+    "title": "SimNBA Rebuilder",
+    "league": "SimNBA",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 58,
+    "title": "SimCHL Rebuilder",
+    "league": "SimCHL",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 59,
+    "title": "SimPHL Rebuilder",
+    "league": "SimPHL",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 60,
+    "title": "No Place Like Home",
+    "league": "SimCFB",
+    "description": "Go undefeated at home but lose all road games in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 61,
+    "title": "No Place Like Home",
+    "league": "SimCBB",
+    "description": "Go undefeated at home but lose all road games in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 62,
+    "title": "No Place Like Home",
+    "league": "SimCHL",
+    "description": "Go undefeated at home but lose all road games in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 63,
+    "title": "Started from the bottom...",
+    "league": "SimCFB",
+    "description": "Lose the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 64,
+    "title": "...now we here",
+    "league": "SimCFB",
+    "description": "Earn the #1 Overall ranking at any point in the season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 65,
+    "title": "Started from the bottom...",
+    "league": "SimCBB",
+    "description": "Lose the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 66,
+    "title": "...now we here",
+    "league": "SimCBB",
+    "description": "Earn the #1 Overall ranking at any point in the season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 67,
+    "title": "Started from the bottom...",
+    "league": "SimCHL",
+    "description": "Lose the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 68,
+    "title": "...now we here",
+    "league": "SimCHL",
+    "description": "Earn the #1 Overall ranking at any point in the season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 69,
+    "title": "A Flush Away",
+    "league": "SimCFB",
+    "description": "Win the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 70,
+    "title": "Closed Lid",
+    "league": "SimCBB",
+    "description": "Win the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 71,
+    "title": "No plunger needed",
+    "league": "SimCHL",
+    "description": "Win the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 72,
+    "title": "Codebreaker",
+    "league": "Lifetime",
+    "description": "Congratulations, you've cracked the code.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 73,
+    "title": "[[Season]] SimCFB Coach of the Year",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 74,
+    "title": "[[Season]] SimNFL Coach of the Year",
+    "league": "SimNFL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 75,
+    "title": "[[Season]] SimCBB Coach of the Year",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 76,
+    "title": "[[Season]] SimNBA Coach of the Year",
+    "league": "SimNBA",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 77,
+    "title": "[[Season]] SimCHL Coach of the Year",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 78,
+    "title": "[[Season]] SimPHL Coach of the Year",
+    "league": "SimPHL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 79,
+    "title": "[[Season]] SimCBL Coach of the Year",
+    "league": "SimCBL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 80,
+    "title": "[[Season]] SimMLB Coach of the Year",
+    "league": "SimMLB",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 81,
+    "title": "Banadu",
+    "league": "Lifetime",
+    "description": "Congratulations, you've been banned. And you somehow came back. Please be more careful next time.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 82,
+    "title": "Long Distance Travel",
+    "league": "SimCFB",
+    "description": "Faced Guam on their home turf.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 83,
+    "title": "Flyer-Miles-Earner",
+    "league": "SimCBB",
+    "description": "Faced Guam on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 84,
+    "title": "No pit-stops",
+    "league": "SimCFB",
+    "description": "Faced American Samoa on their home turf.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 85,
+    "title": "To the Bananadome!",
+    "league": "SimCBB",
+    "description": "Faced American Samoa on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 86,
+    "title": "Safe crossings",
+    "league": "SimCBB",
+    "description": "Signed a recruit from North Korea",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 87,
+    "title": "Don't even ask how.",
+    "league": "SimCBB",
+    "description": "Signed a recruit from Antarctica",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 88,
+    "title": "Need a whiteboard?",
+    "league": "SimCBB",
+    "description": "Lose to a 16-seed team as a 1-seed",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 89,
+    "title": "[[Season]] Frozen Four",
+    "league": "SimCHL",
+    "description": "Made it to the Frozen Four",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 90,
+    "title": "[[Season]] Final Four",
+    "league": "SimCBB",
+    "description": "Made it to the Final Four",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 91,
+    "title": "[[Season]] Elite 8",
+    "league": "SimCBB",
+    "description": "Made it to the Elite Eight",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 92,
+    "title": "[[Season]] Sweet 16",
+    "league": "SimCBB",
+    "description": "Made it to the Sweet Sixteen",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 93,
+    "title": "Ba'Rick Wall",
+    "league": "SimCFB",
+    "description": "Created your first SimCFB custom croot!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 94,
+    "title": "Landrover Defender",
+    "league": "SimCBB",
+    "description": "Created your first SimCBB custom croot!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 95,
+    "title": "Hashbrownies for everyone",
+    "league": "SimCHL",
+    "description": "Created your first SimCHL custom croot!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 96,
+    "title": "They had a family!",
+    "league": "SimCFB",
+    "description": "Scored over 100 points in a single game",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 97,
+    "title": "Better luck next time!",
+    "league": "SimCFB",
+    "description": "Your defense allowed over 100 points in a single game",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 98,
+    "title": "Dude…",
+    "league": "SimCBB",
+    "description": "Have a 100+ point differential and win the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 99,
+    "title": "…Let's scratch that one off.",
+    "league": "SimCBB",
+    "description": "Have a -100 point differential and lose the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 100,
+    "title": "You can stop now…",
+    "league": "SimCHL",
+    "description": "Have a 10+ point differential and win the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 101,
+    "title": "Benny Hill Theme Song",
+    "league": "SimCHL",
+    "description": "Have a -10 point differential and lose the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 102,
+    "title": "Courageous, are we?",
+    "league": "SimCFB",
+    "description": "Started a Punter at QB for a game",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 103,
+    "title": "Okay now that's on purpose…",
+    "league": "SimCFB",
+    "description": "Started a Punter at QB for at least 12 games",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 104,
+    "title": "You're Toast",
+    "league": "Lifetime",
+    "description": "Life is full of barley, bread man",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 105,
+    "title": "Heartbreaker",
+    "league": "SimCFB",
+    "description": "Revoke a Scholarship from a Recruit",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 106,
+    "title": "Dreambreaker",
+    "league": "SimCBB",
+    "description": "Revoke a Scholarship from a Recruit",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 107,
+    "title": "Left on Read",
+    "league": "SimCHL",
+    "description": "Revoke a Scholarship from a Recruit",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 108,
+    "title": "Over the border eh?",
+    "league": "SimCHL",
+    "description": "Played Simon Fraser in their home arena",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 109,
+    "title": "Ghost Program",
+    "league": "SimCHL",
+    "description": "Coach a school that is not actually a D1 Hockey School",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 110,
+    "title": "Trucked the Dev",
+    "league": "SimCFB",
+    "description": "Beat TuscanSota in SimCFB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 111,
+    "title": "Dunked on the Dev",
+    "league": "SimCBB",
+    "description": "Beat TuscanSota in SimCBB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 112,
+    "title": "Pwned the Dev",
+    "league": "SimCHL",
+    "description": "Beat TuscanSota in SimCHL (fun fact: he built the hockey sim)",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 113,
+    "title": "Voluntold",
+    "league": "SimCFB",
+    "description": "Beat the Tennessee Volunteers as the underdog.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 114,
+    "title": "Spoilermaker",
+    "league": "SimCBB",
+    "description": "Beat the Purdue Boilermakers as the underdog.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 115,
+    "title": "Blue Chip!",
+    "league": "SimCFB",
+    "description": "Sign a 5 star recruit!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 116,
+    "title": "Blue Chip!",
+    "league": "SimCBB",
+    "description": "Sign a 5 star recruit!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 117,
+    "title": "Blue Chip!",
+    "league": "SimCHL",
+    "description": "Sign a 5 star recruit!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 118,
+    "title": "For the Lore",
+    "league": "SimCBB",
+    "description": "Coach a school that is not actually a D1 Basketball School",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 119,
+    "title": "For the Lore",
+    "league": "SimCFB",
+    "description": "Coach a school that is not actually a D1 Football School",
+    "seasonal": false,
+    "oneTime": true
+  }
+]

@@ -48,7 +48,11 @@ import {
 import { BaseballOrganization } from "../../models/baseball/baseballModels";
 import { ProfileTeamCardModal } from "./ProfileTeamCardModal";
 import { useTeamColors } from "../../_hooks/useTeamColors";
-import { getLaxLogoUrl, LacrosseService, LaxTeam } from "../../_services/lacrosseService";
+import {
+  getLaxLogoUrl,
+  LacrosseService,
+  LaxTeam,
+} from "../../_services/lacrosseService";
 import { VbStaffRole, VbTeam } from "../../_services/volleyballService";
 import { vbRoleLabel } from "../Volleyball/vbFormatting";
 import { simLogos } from "../../_constants/logos";
@@ -103,7 +107,7 @@ const ProfileTeamCard: React.FC<ProfileTeamCardProps> = ({
           </div>
           <div className="col-span-2 items-center flex-wrap justify-center p-2 grow">
             <Text variant="h5" classes={`${textColorClass}`}>
-              {league}
+              {league === SimCollegeBaseball ? "SimCBL" : league}
             </Text>
             <Text variant="small" classes={`${textColorClass}`}>
               {teamLabel}
@@ -193,13 +197,22 @@ export const ProfileCLAXTeamCard: React.FC<ProfileCLAXTeamCardProps> = ({
           title={`Quit ${Team.name}?`}
           actions={
             <ButtonGroup>
-              <Button size="sm" onClick={() => void quit()} disabled={isResigning}>Yes</Button>
-              <Button size="sm" onClick={handleCloseModal}>No</Button>
+              <Button
+                size="sm"
+                onClick={() => void quit()}
+                disabled={isResigning}
+              >
+                Yes
+              </Button>
+              <Button size="sm" onClick={handleCloseModal}>
+                No
+              </Button>
             </ButtonGroup>
           }
         >
           <Text className="mb-4 text-start">
-            Warning: quitting releases this team immediately and removes your roster and gameplan access. Are you sure you would like to quit?
+            Warning: quitting releases this team immediately and removes your
+            roster and gameplan access. Are you sure you would like to quit?
           </Text>
         </ProfileTeamCardModal>
       )}
@@ -239,9 +252,7 @@ export const ProfileVBTeamCard: React.FC<ProfileVBTeamCardProps> = ({
       textColorClass={getTextColorBasedOnBg(backgroundColor)}
       removeUser={() => {}}
       isUser={false}
-      logoUrl={
-        Team.LogoURL || (college ? simLogos.SimCVB : simLogos.SimPVB)
-      }
+      logoUrl={Team.LogoURL || (college ? simLogos.SimCVB : simLogos.SimPVB)}
     />
   );
 };
@@ -256,7 +267,8 @@ export const ProfileCFBTeamCard: React.FC<ProfileCFBTeamCardProps> = ({
   Team,
 }) => {
   const { currentUser } = useAuthStore();
-  const { cfbTeam, cfb_Timestamp, removeUserfromCFBTeamCall } = useSimFBAStore();
+  const { cfbTeam, cfb_Timestamp, removeUserfromCFBTeamCall } =
+    useSimFBAStore();
   const { resign, isResigning } = useProfileResignation();
 
   const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
@@ -345,7 +357,8 @@ export const ProfileNFLTeamCard: React.FC<ProfileNFLTeamCardProps> = ({
   Team,
 }) => {
   const { currentUser } = useAuthStore();
-  const { nflTeam, cfb_Timestamp, removeUserfromNFLTeamCall } = useSimFBAStore();
+  const { nflTeam, cfb_Timestamp, removeUserfromNFLTeamCall } =
+    useSimFBAStore();
   const { resign, isResigning } = useProfileResignation();
   const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
 
@@ -371,9 +384,12 @@ export const ProfileNFLTeamCard: React.FC<ProfileNFLTeamCardProps> = ({
   }, [nflTeam, currentUser?.username]);
   const remove = async () => {
     if (!role) {
-      enqueueSnackbar("Unable to determine your team role. Please contact an administrator.", {
-        variant: "error",
-      });
+      enqueueSnackbar(
+        "Unable to determine your team role. Please contact an administrator.",
+        {
+          variant: "error",
+        },
+      );
       return;
     }
     let isManager = false;
@@ -459,7 +475,8 @@ export const ProfileCHLTeamCard: React.FC<ProfileCHLTeamCardProps> = ({
   Team,
 }) => {
   const { currentUser } = useAuthStore();
-  const { chlTeam, hck_Timestamp, removeUserfromCHLTeamCall } = useSimHCKStore();
+  const { chlTeam, hck_Timestamp, removeUserfromCHLTeamCall } =
+    useSimHCKStore();
   const { resign, isResigning } = useProfileResignation();
 
   const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
@@ -548,7 +565,8 @@ export const ProfilePHLTeamCard: React.FC<ProfilePHLTeamCardProps> = ({
   Team,
 }) => {
   const { currentUser } = useAuthStore();
-  const { phlTeam, hck_Timestamp, removeUserfromPHLTeamCall } = useSimHCKStore();
+  const { phlTeam, hck_Timestamp, removeUserfromPHLTeamCall } =
+    useSimHCKStore();
   const { resign, isResigning } = useProfileResignation();
   const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
 
@@ -575,9 +593,12 @@ export const ProfilePHLTeamCard: React.FC<ProfilePHLTeamCardProps> = ({
   }, [phlTeam, currentUser?.username]);
   const remove = async () => {
     if (!role) {
-      enqueueSnackbar("Unable to determine your team role. Please contact an administrator.", {
-        variant: "error",
-      });
+      enqueueSnackbar(
+        "Unable to determine your team role. Please contact an administrator.",
+        {
+          variant: "error",
+        },
+      );
       return;
     }
     const dto = {
@@ -656,7 +677,8 @@ export const ProfileCBBTeamCard: React.FC<ProfileCBBTeamCardProps> = ({
   Team,
 }) => {
   const { currentUser } = useAuthStore();
-  const { cbbTeam, cbb_Timestamp, removeUserfromCBBTeamCall } = useSimBBAStore();
+  const { cbbTeam, cbb_Timestamp, removeUserfromCBBTeamCall } =
+    useSimBBAStore();
   const { resign, isResigning } = useProfileResignation();
   const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
 
@@ -740,7 +762,8 @@ export const ProfileNBATeamCard: React.FC<ProfileNBATeamCardProps> = ({
   Team,
 }) => {
   const { currentUser } = useAuthStore();
-  const { nbaTeam, cbb_Timestamp, removeUserfromNBATeamCall } = useSimBBAStore();
+  const { nbaTeam, cbb_Timestamp, removeUserfromNBATeamCall } =
+    useSimBBAStore();
   const { resign, isResigning } = useProfileResignation();
   const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
 
@@ -765,9 +788,12 @@ export const ProfileNBATeamCard: React.FC<ProfileNBATeamCardProps> = ({
 
   const remove = async () => {
     if (!role) {
-      enqueueSnackbar("Unable to determine your team role. Please contact an administrator.", {
-        variant: "error",
-      });
+      enqueueSnackbar(
+        "Unable to determine your team role. Please contact an administrator.",
+        {
+          variant: "error",
+        },
+      );
       return;
     }
     const request = new NBARequest({

@@ -17,6 +17,7 @@ import {
 } from "../../../_constants/constants";
 import { getZoneInputList } from "./lineupHelper";
 import { HockeyLineTable, HockeyRosterOptions } from "./HockeyLineTable";
+import Slider from "../../Common/Slider";
 
 type HockeyPlayer = CollegePlayer | ProfessionalPlayer;
 type HockeyLineup = CollegeLineup | ProfessionalLineup;
@@ -72,25 +73,49 @@ export const HockeyLineBlock: FC<HockeyLineBlockProps> = ({
         </Text>
       </div>
       <div
-        className={`grid grid-cols-1 ${canModify ? "lg:grid-cols-[14rem_1fr]" : ""} gap-2 w-full pb-3`}
+        className={`grid grid-cols-1 ${canModify || (isGoalieLine && lineup.LineType === 3) ? "lg:grid-cols-[14rem_1fr]" : ""} gap-2 w-full pb-3`}
       >
-        {canModify && (
+        {(canModify || (isGoalieLine && lineup.LineType === 3)) && (
           <div className="flex flex-col gap-y-2">
-            <Text variant="body-small">
-              <strong>{effectiveZoneCategory} Totals</strong>
-            </Text>
-            {canModify &&
-              zoneInputList.map((x) => (
-                <Input
-                  key={x.key}
-                  type="number"
-                  classes="w-16 text-xs"
-                  label={x.label}
-                  name={x.key}
-                  value={lineup[x.key] as number}
+            {canModify && (
+              <>
+                <Text variant="body-small">
+                  <strong>{effectiveZoneCategory} Totals</strong>
+                </Text>
+                {zoneInputList.map((x) => (
+                  <Input
+                    key={x.key}
+                    type="number"
+                    classes="w-16 text-xs"
+                    label={x.label}
+                    name={x.key}
+                    value={lineup[x.key] as number}
+                    onChange={handleZoneTotalChange}
+                  />
+                ))}
+              </>
+            )}
+            {isGoalieLine && lineup.LineType === 3 && (
+              <div className="flex flex-col gap-2">
+                <Slider
+                  key={lineCategory}
+                  name="GoalieCounterPreference"
+                  label={`${lineCategory} Counter Preference`}
+                  value={lineup.GoalieCounterPreference ?? 0}
                   onChange={handleZoneTotalChange}
+                  min={0}
+                  max={100}
+                  disabled={!canModify}
                 />
-              ))}
+                <div className="flex justify-between gap-2 text-xs text-gray-300">
+                  <span>0: Cover puck</span>
+                  <span>100: Pass puck</span>
+                </div>
+                {lineup.GoalieCounterPreference == null && (
+                  <Text variant="xs">Not set; shown at 0 until changed.</Text>
+                )}
+              </div>
+            )}
           </div>
         )}
         <HockeyLineTable

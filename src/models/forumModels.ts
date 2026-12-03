@@ -96,6 +96,14 @@ export interface ThreadAuthor {
   logoUrl?: string;
   role?: ForumRole;
   league?: string;
+  forumAchievements?: ForumAchievementBadge[];
+}
+
+export interface ForumAchievementBadge {
+  id: string;
+  title: string;
+  league: string;
+  description: string;
 }
 
 export interface Thread {
@@ -142,6 +150,7 @@ export interface PostAuthor {
   logoUrl?: string;
   role?: ForumRole;
   league?: string;
+  forumAchievements?: ForumAchievementBadge[];
 }
 
 export interface PostMention {
@@ -422,6 +431,7 @@ export type ForumRole =
 export interface AuthorBadgeInfo {
   role?: ForumRole;
   league?: string;
+  forumAchievements?: ForumAchievementBadge[];
 }
 
 export interface ForumPermissions {
@@ -493,4 +503,6 @@ export interface Achievement {
   teamId: number;
   seasonId: number;
   description: string;
+  achievementTypeID?: number;
+  oneTime?: boolean;
 }

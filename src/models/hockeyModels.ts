@@ -2524,6 +2524,7 @@ export class ProfessionalLineup {
   Defender1ID: number;
   Defender2ID: number;
   GoalieID: number;
+  GoalieCounterPreference: number;
   AGZPassBack: number;
   AGZShot: number;
   AGZPass: number;
@@ -2592,6 +2593,7 @@ export class ProfessionalLineup {
     this.DGZStickCheck = source["DGZStickCheck"];
     this.DGZBodyCheck = source["DGZBodyCheck"];
     this.DGZLongPass = source["DGZLongPass"];
+    this.GoalieCounterPreference = source["GoalieCounterPreference"];
   }
 
   convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2933,6 +2935,7 @@ export class CollegeLineup {
   Defender1ID: number;
   Defender2ID: number;
   GoalieID: number;
+  GoalieCounterPreference: number;
   AGZPassBack: number;
   AGZShot: number;
   AGZPass: number;
@@ -2981,6 +2984,7 @@ export class CollegeLineup {
     this.AGZAgility = source["AGZAgility"];
     this.AGZStickCheck = source["AGZStickCheck"];
     this.AGZBodyCheck = source["AGZBodyCheck"];
+    this.GoalieCounterPreference = source["GoalieCounterPreference"];
     this.AZShot = source["AZShot"];
     this.AZPass = source["AZPass"];
     this.AZLongPass = source["AZLongPass"];

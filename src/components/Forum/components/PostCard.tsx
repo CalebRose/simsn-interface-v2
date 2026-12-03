@@ -17,6 +17,27 @@ import { AuthorBadge } from "./AuthorBadge";
 import { IconButton } from "../../../_design/IconButton";
 import { UserProfileCard } from "../../Common/UserProfileCard";
 
+const ForumAchievementBadges: React.FC<{
+  badges?: Post["author"]["forumAchievements"];
+}> = ({ badges }) => {
+  if (!badges?.length) return null;
+
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {badges.slice(0, 3).map((achievement) => (
+        <span
+          key={achievement.id}
+          className="rounded border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300"
+          title={`${achievement.title} (${achievement.league}): ${achievement.description}`}
+          aria-label={`${achievement.title} achievement`}
+        >
+          {achievement.title}
+        </span>
+      ))}
+    </span>
+  );
+};
+
 interface PostCardProps {
   post: Post;
   replyToUsername?: string;
@@ -131,6 +152,9 @@ export const PostCard: React.FC<PostCardProps> = ({
                     >
                       {post.author.username}
                     </Text>
+                    <ForumAchievementBadges
+                      badges={post.author.forumAchievements}
+                    />
                     <AuthorBadge
                       role={post.author.role}
                       league={post.author.league}
@@ -181,6 +205,9 @@ export const PostCard: React.FC<PostCardProps> = ({
                     >
                       {post.author.username}
                     </Text>
+                    <ForumAchievementBadges
+                      badges={post.author.forumAchievements}
+                    />
                     <AuthorBadge
                       role={post.author.role}
                       league={post.author.league}

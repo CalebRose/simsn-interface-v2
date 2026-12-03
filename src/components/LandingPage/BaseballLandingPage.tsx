@@ -39,7 +39,11 @@ import { getThemeColors } from "../../_utility/themeHelpers";
 import { getThemeAwareDarkenColor } from "../../_utility/getDarkerColor";
 import { TeamQuickLinks } from "./TeamLandingPageComponents";
 import { SportForumPanel } from "../Common/SportForumPanel";
-import { SportBanner, SportBannerPicker, SportNavRow } from "../Common/SportBanner";
+import {
+  SportBanner,
+  SportBannerPicker,
+  SportNavRow,
+} from "../Common/SportBanner";
 import { SportSectionCard } from "../Common/SportKit";
 import { BaseballLevelTabs, baseballNavGroups } from "./baseballNav";
 import {
@@ -454,12 +458,7 @@ export const BaseballLandingPage = ({
   const resultsLeagueYearId = getResultsSeason(seasonContext).leagueYearId;
 
   useEffect(() => {
-    if (
-      !resultsLeagueYearId ||
-      !activeNumericLevel ||
-      !activeTeamId
-    )
-      return;
+    if (!resultsLeagueYearId || !activeNumericLevel || !activeTeamId) return;
     let cancelled = false;
     const fetchLeaders = async () => {
       setLeadersLoading(true);
@@ -638,7 +637,7 @@ export const BaseballLandingPage = ({
         {/* Left Column: Standings + Matchup */}
         <div className="grid w-full min-w-0 items-start gap-3 md:grid-cols-2 lg:col-span-2">
           {/* Standings */}
-          <div className="order-2 h-[90vw] max-h-[90vh] w-full min-w-0 md:order-none md:h-auto">
+          <div className="order-2 h-[90vw] max-h-[90vh] w-full min-w-0 md:order-0 md:h-auto">
             <SportSectionCard
               team={activeTeam}
               header={
@@ -757,7 +756,7 @@ export const BaseballLandingPage = ({
           </div>
 
           {/* Middle Column: Matchup + Inbox + News */}
-          <div className="order-1 flex w-full min-w-0 flex-col items-center gap-3 md:order-none md:h-auto">
+          <div className="order-1 flex w-full min-w-0 flex-col items-center gap-3 md:order-0 md:h-auto">
             {/* Next Game Matchup */}
             <div className="w-full md:h-auto">
               <SportSectionCard
@@ -853,7 +852,6 @@ export const BaseballLandingPage = ({
                 </SportSectionCard>
               </div>
             )}
-
 
             {/* Scouting Department (mobile, MLB only) */}
             {isMobile &&
@@ -1006,7 +1004,6 @@ export const BaseballLandingPage = ({
 
         {/* Right Column: Org Info + Financials + Injuries + Stats */}
         <div className="flex w-full min-w-0 flex-col items-start gap-3 md:h-auto">
-
           {/* Scouting Department (desktop, MLB only) */}
           {!isMobile &&
             !isCollege &&
@@ -1255,7 +1252,7 @@ const LeaderCard = ({
   details: string;
 }) => (
   <div className="flex items-start gap-3 p-3 rounded-lg border dark:border-gray-600">
-    <div className="w-[72px] h-[72px] shrink-0">
+    <div className="w-18 h-18 shrink-0">
       <PlayerPicture
         playerID={playerId}
         team={team}
@@ -1349,7 +1346,7 @@ const BaseballGamesBar = ({
           {/* Scrollable container */}
           <div
             ref={scrollRef}
-            className="flex flex-row gap-2 overflow-x-auto w-full px-10 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex flex-row gap-2 overflow-x-auto w-full px-10 py-1 scrollbar-none [&::-webkit-scrollbar]:hidden"
           >
             {games.map((game, idx) => {
               const isHome = game.home_team_id === activeTeamId;
