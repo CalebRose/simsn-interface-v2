@@ -52,6 +52,7 @@ export default {
   CBB_TRANSFER: "/cbb/transferportal",
   CHL_TRANSFER: "/chl/transferportal",
   NFL_DRAFT_ROOM: "/nfl/draft/",
+  NFL_TRAINING_CAMP: "/nfl/training-camp/",
   NBA_DRAFT_ROOM: "/nba/draft/",
   PHL_DRAFT_ROOM: "/phl/draft/",
   NFL_TRADEBLOCK: "/nfl/team/tradeblock",

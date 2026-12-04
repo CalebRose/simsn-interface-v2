@@ -7,6 +7,7 @@ import { AvailableTeams } from "../components/AvailableTeams/AvailableTeams";
 import { AdminPage } from "../components/Admin/AdminPage";
 import { ProfilePage } from "../components/Profile/ProfilePage";
 import { TeamPage } from "../components/Team/TeamPage";
+import { NFLTrainingCampPage } from "../components/NFL/TrainingCamp/NFLTrainingCampPage";
 import {
   SimCBB,
   SimCFB,
@@ -523,6 +524,15 @@ export const AuthRoutes = [
     element={
       <AuthGuard>
         <DraftPage league={SimNFL} />
+      </AuthGuard>
+    }
+  />,
+  <Route
+    key="NFL TRAINING CAMP"
+    path={routes.NFL_TRAINING_CAMP}
+    element={
+      <AuthGuard>
+        <NFLTrainingCampPage />
       </AuthGuard>
     }
   />,

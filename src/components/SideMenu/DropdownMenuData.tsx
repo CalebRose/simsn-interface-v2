@@ -14,6 +14,8 @@ import {
 import routes from "../../_constants/routes";
 import { useNavigate } from "react-router-dom";
 import { useDeepLink } from "../../context/DeepLinkContext";
+import { useAuthStore } from "../../context/AuthContext";
+import { useSimFBAStore } from "../../context/SimFBAContext";
 
 // ✅ Types
 interface DropdownItem {
@@ -33,6 +35,11 @@ export const useSideMenu = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const navigate = useNavigate();
   const { goToTeamPage } = useDeepLink();
+  const { isAdmin } = useAuthStore();
+  const { cfb_Timestamp } = useSimFBAStore();
+  const showNFLTrainingCamp =
+    isAdmin ||
+    ((cfb_Timestamp?.Phase ?? 0) >= 5 && Boolean(cfb_Timestamp?.NFLPreseason));
 
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const toggleDropdown = () => setIsDropdownOpen((prev) => !prev);
@@ -160,6 +167,18 @@ export const useSideMenu = () => {
         click: () => navigate(routes.NFL_DRAFT_ROOM),
         toggle: () => toggleMenu(),
       },
+      ...(showNFLTrainingCamp
+        ? [
+            {
+              label: "Training Camp",
+              isRoute: true,
+              route: routes.NFL_TRAINING_CAMP,
+              league: SimNFL as League,
+              click: () => navigate(routes.NFL_TRAINING_CAMP),
+              toggle: () => toggleMenu(),
+            },
+          ]
+        : []),
     ],
     SimCBB: [
       {
