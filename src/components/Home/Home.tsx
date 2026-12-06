@@ -29,7 +29,9 @@ import { useNavigate } from "react-router-dom";
 import routes from "../../_constants/routes";
 import { teamByLeague } from "../../_utility/useLeagueSelector";
 import { BaseballLandingPage } from "../LandingPage/BaseballLandingPage";
-import { useSimLAXStore } from "../../context/SimLAXContext";
+import { claxScheduleKey, useSimLAXStore } from "../../context/SimLAXContext";
+import { getLacrosseSeasonYear } from "../Lacrosse/lacrosseFormatting";
+import { getLaxLogoUrl } from "../../_services/lacrosseService";
 import { CollegeLacrosseDashboard } from "../Lacrosse/CollegeLacrosseDashboard";
 import { useSimVBStore } from "../../context/SimVBContext";
 import { VolleyballHomeSection } from "../Volleyball/VolleyballLeaguePages";
@@ -53,6 +55,7 @@ export const Home = () => {
   } = useSimBaseballStore();
   const {
     claxTeam,
+    claxSchedules,
     refreshClaxSchedule,
     refreshClaxStatistics,
     refreshClaxRoster,
@@ -334,6 +337,9 @@ export const Home = () => {
   }, [homeLoading]);
 
   const logoUrl = useMemo(() => {
+    if (selectedLeague === SimCLAX) {
+      return claxTeam ? getLaxLogoUrl(claxTeam.logoFileName) : "";
+    }
     if (!selectedTeam) return "";
     console.log(logoKey);
     return getLogo(
@@ -341,9 +347,23 @@ export const Home = () => {
       selectedTeam.ID,
       currentUser?.IsRetro,
     );
-  }, [selectedTeam, logoKey, selectedLeague]);
+  }, [selectedTeam, logoKey, selectedLeague, claxTeam]);
 
   const seasonLabel = useMemo(() => {
+    if (selectedLeague === SimCLAX) {
+      const claxSchedule = claxTeam
+        ? claxSchedules[claxScheduleKey(claxTeam.id)]
+        : undefined;
+      if (!claxSchedule) return "";
+      const phase = claxSchedule.seasonPhase
+        .split("_")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+      const seasonYear =
+        claxSchedule.seasonYears?.[claxSchedule.selectedSeason] ??
+        getLacrosseSeasonYear(claxSchedule.selectedSeason);
+      return `Season ${seasonYear}, ${phase}, Week ${claxSchedule.currentWeek}`;
+    }
     if (!ts) return "";
     if (selectedLeague === SimCFB || selectedLeague === SimNFL) {
       const fbts = ts as FBTimestamp;
@@ -358,7 +378,7 @@ export const Home = () => {
       return `Season ${bbts.Season}, Phase ${bbts.Phase}, Week ${bbts.Week}`;
     }
     return `Season ${ts.Season}`;
-  }, [ts, selectedLeague]);
+  }, [ts, selectedLeague, claxTeam, claxSchedules]);
 
   if (homeLoadTimedOut && homeLoading)
     return (
@@ -465,10 +485,22 @@ export const Home = () => {
             // <SportLeagueRow current={selectedLeague as League} />
             <SportBanner
               league={selectedLeague as League}
-              color={selectedTeam?.ColorOne || ""}
-              accent={selectedTeam?.ColorTwo || ""}
+              color={
+                selectedLeague === SimCLAX
+                  ? claxTeam?.colors.primary || ""
+                  : selectedTeam?.ColorOne || ""
+              }
+              accent={
+                selectedLeague === SimCLAX
+                  ? claxTeam?.colors.secondary || ""
+                  : selectedTeam?.ColorTwo || ""
+              }
               logo={logoUrl || undefined}
-              title={selectedTeam?.Team || selectedTeam?.TeamName || ""}
+              title={
+                selectedLeague === SimCLAX
+                  ? claxTeam?.name || ""
+                  : selectedTeam?.Team || selectedTeam?.TeamName || ""
+              }
               subtitle={seasonLabel || undefined}
               aside={<></>}
             >

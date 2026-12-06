@@ -3,7 +3,7 @@ import { CSSObjectWithLabel, StylesConfig } from "react-select";
 import { Border } from "../../_design/Borders";
 import { SelectDropdown } from "../../_design/Select";
 import { SelectOption } from "../../_hooks/useSelectStyles";
-import { LacrosseService, LaxScheduleResponse, LaxTeam, LaxWeeklyGame } from "../../_services/lacrosseService";
+import { LacrosseService, LaxGameContext, LaxScheduleResponse, LaxTeam, LaxWeeklyGame } from "../../_services/lacrosseService";
 import { LaxCoachLink, LaxTeamLink, linkProps } from "./LaxTeamLink";
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
   teams: LaxTeam[];
   weekly: boolean;
   week: number;
+  gameContext: LaxGameContext;
   primary: string;
   headerStyle: CSSProperties;
   onBoxScore: (gameId: number) => void;
@@ -28,7 +29,7 @@ const control = (provided: CSSObjectWithLabel, state: { isFocused: boolean }): C
 });
 const multiStyles: StylesConfig<SelectOption, true> = { control };
 
-export const CollegeLacrosseAdvancedSchedule = ({ schedule, teams, weekly, week, primary, headerStyle, onBoxScore }: Props) => {
+export const CollegeLacrosseAdvancedSchedule = ({ schedule, teams, weekly, week, gameContext, primary, headerStyle, onBoxScore }: Props) => {
   const [conferenceIds, setConferenceIds] = useState<number[]>([]);
   const [teamIds, setTeamIds] = useState<number[]>([]);
   const [weekGames, setWeekGames] = useState<LaxWeeklyGame[]>([]);
@@ -41,16 +42,16 @@ export const CollegeLacrosseAdvancedSchedule = ({ schedule, teams, weekly, week,
     setLoading(true);
     setError("");
     LacrosseService.getWeeklySchedule(schedule.selectedSeason, week)
-      .then((response) => { if (!cancelled) setWeekGames(response.games); })
+      .then((response) => { if (!cancelled) setWeekGames(response.games.filter((game) => game.gameContext === gameContext)); })
       .catch((reason) => { if (!cancelled) setError(reason instanceof Error ? reason.message : "Weekly games could not be loaded."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [weekly, schedule.selectedSeason, week]);
+  }, [weekly, schedule.selectedSeason, week, gameContext]);
 
   // The team schedule already carries every game for the selected team, so it
   // is reshaped into the league-wide game format instead of being refetched.
   const teamGames = useMemo<LaxWeeklyGame[]>(
-    () => schedule.games.map((game) => ({
+    () => schedule.games.filter((game) => game.gameContext === gameContext).map((game) => ({
       id: game.id,
       season: game.season,
       week: game.week,
@@ -66,7 +67,7 @@ export const CollegeLacrosseAdvancedSchedule = ({ schedule, teams, weekly, week,
       isCt: game.gameType === "Conference Tournament",
       isNt: game.gameType === "National Tournament",
     })),
-    [schedule],
+    [schedule, gameContext],
   );
 
   const conferenceOptions = useMemo(() => {
@@ -104,7 +105,7 @@ export const CollegeLacrosseAdvancedSchedule = ({ schedule, teams, weekly, week,
       <span {...linkProps(() => onBoxScore(game.id))} className="cursor-pointer font-semibold transition-colors hover:text-[#fcd53f]" title="View box score" aria-label="View box score">{value}</span>
     ) : "—";
 
-  const header = weekly ? `Advanced Schedule View | Week ${week}` : `${schedule.team.abbreviation || schedule.team.name} Advanced Schedule View`;
+  const header = weekly ? `Advanced Schedule View | ${gameContext === "preseason" ? "Preseason " : ""}Week ${week}` : `${schedule.team.abbreviation || schedule.team.name} Advanced ${gameContext === "preseason" ? "Preseason " : ""}Schedule View`;
   const showLoading = weekly && loading;
   const showError = weekly ? error : "";
 
