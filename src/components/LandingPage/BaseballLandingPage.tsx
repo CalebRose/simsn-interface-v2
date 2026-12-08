@@ -45,18 +45,24 @@ import {
   SportNavRow,
 } from "../Common/SportBanner";
 import { SportSectionCard } from "../Common/SportKit";
+import { BaseballCalendarComingUp } from "../Schedule/BaseballSchedule/BaseballCalendarPage";
 import { BaseballLevelTabs, baseballNavGroups } from "./baseballNav";
 import {
   sportStateCard,
   sportStatePill,
   sportStateText,
 } from "../Common/sportTheme";
-import { BaseballBoxScoreModal } from "../Schedule/BaseballSchedule/BaseballBoxScoreModal";
+import { baseballGamePath } from "../Schedule/BaseballSchedule/BaseballGamePage";
 import {
   BattingLeaderRow,
   PitchingLeaderRow,
 } from "../../models/baseball/baseballStatsModels";
 import PlayerPicture from "../../_utility/usePlayerFaces";
+import { BaseballClubLink } from "../Team/baseball/BaseballClubLink";
+import { BaseballPlayerLink } from "../Team/baseball/BaseballPlayerCard";
+
+/** A dotted underline, so a team or player name reads as a link at rest. */
+const linkHint = "underline decoration-dotted decoration-1 underline-offset-2";
 
 interface BaseballLandingPageProps {
   organization: BaseballOrganization;
@@ -200,8 +206,8 @@ export const BaseballLandingPage = ({
   const activeNumericLevel =
     activeTeam?.team_level ?? LEVEL_TO_NUMERIC[activeLevel] ?? null;
 
-  // Box score modal
-  const [boxScoreGameId, setBoxScoreGameId] = useState<number | null>(null);
+  // A finished game opens on its own page (box score, play-by-play, replay).
+  const navigateToGame = useNavigate();
 
   // Team color theming
   const teamColors = useTeamColors(
@@ -579,7 +585,11 @@ export const BaseballLandingPage = ({
         color={headerColor}
         accent={borderColor}
         logo={logo || undefined}
-        title={pageTitle}
+        title={
+          <BaseballClubLink orgId={viewedOrg.id} classes={linkHint}>
+            {pageTitle}
+          </BaseballClubLink>
+        }
         subtitle={seasonLabel || undefined}
         aside={
           <>
@@ -629,7 +639,7 @@ export const BaseballLandingPage = ({
           firstUpcomingIdx={firstUpcomingIdx}
           teamIdToAbbrev={teamIdToAbbrev}
           accentColor={headerColor}
-          onGameClick={(gameId) => setBoxScoreGameId(gameId)}
+          onGameClick={(gameId) => navigateToGame(baseballGamePath(league, gameId))}
         />
       )}
 
@@ -776,21 +786,26 @@ export const BaseballLandingPage = ({
                 ) : nextGame ? (
                   <div className="flex items-center justify-center gap-4 py-3">
                     <div className="flex flex-col items-center">
-                      <img
-                        src={getLogo(
-                          league === SimMLB ? SimMLB : SimCollegeBaseball,
-                          nextGame.away_team_id,
-                          currentUser?.IsRetro,
-                        )}
-                        className="w-12 h-12 object-contain"
-                        alt={abbrev(nextGame.away_team_id)}
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = "none";
-                        }}
-                      />
-                      <Text variant="body-small" classes="font-semibold mt-1">
+                      <BaseballClubLink
+                        teamId={nextGame.away_team_id}
+                        label={`${abbrev(nextGame.away_team_id)} club page`}
+                      >
+                        <img
+                          src={getLogo(
+                            league === SimMLB ? SimMLB : SimCollegeBaseball,
+                            nextGame.away_team_id,
+                            currentUser?.IsRetro,
+                          )}
+                          className="w-12 h-12 object-contain"
+                          alt=""
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      </BaseballClubLink>
+                      <BaseballClubLink teamId={nextGame.away_team_id} classes={`mt-1 text-sm ${linkHint}`}>
                         {abbrev(nextGame.away_team_id)}
-                      </Text>
+                      </BaseballClubLink>
                     </div>
                     <div className="flex flex-col items-center">
                       <Text
@@ -804,21 +819,26 @@ export const BaseballLandingPage = ({
                       </Text>
                     </div>
                     <div className="flex flex-col items-center">
-                      <img
-                        src={getLogo(
-                          league === SimMLB ? SimMLB : SimCollegeBaseball,
-                          nextGame.home_team_id,
-                          currentUser?.IsRetro,
-                        )}
-                        className="w-12 h-12 object-contain"
-                        alt={abbrev(nextGame.home_team_id)}
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.display = "none";
-                        }}
-                      />
-                      <Text variant="body-small" classes="font-semibold mt-1">
+                      <BaseballClubLink
+                        teamId={nextGame.home_team_id}
+                        label={`${abbrev(nextGame.home_team_id)} club page`}
+                      >
+                        <img
+                          src={getLogo(
+                            league === SimMLB ? SimMLB : SimCollegeBaseball,
+                            nextGame.home_team_id,
+                            currentUser?.IsRetro,
+                          )}
+                          className="w-12 h-12 object-contain"
+                          alt=""
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = "none";
+                          }}
+                        />
+                      </BaseballClubLink>
+                      <BaseballClubLink teamId={nextGame.home_team_id} classes={`mt-1 text-sm ${linkHint}`}>
                         {abbrev(nextGame.home_team_id)}
-                      </Text>
+                      </BaseballClubLink>
                     </div>
                   </div>
                 ) : (
@@ -848,6 +868,7 @@ export const BaseballLandingPage = ({
                   <BaseballInjuriesContent
                     injuries={teamInjuries}
                     textColorClass={textColorClass}
+                    onOpenPlayer={openPlayerModal}
                   />
                 </SportSectionCard>
               </div>
@@ -1002,8 +1023,15 @@ export const BaseballLandingPage = ({
           </div>
         </div>
 
-        {/* Right Column: Org Info + Financials + Injuries + Stats */}
+        {/* Right Column: Coming Up + Org Info + Financials + Injuries + Stats */}
         <div className="flex w-full min-w-0 flex-col items-start gap-3 md:h-auto">
+          {/* What the league does next: games, then the next other steps */}
+          <div className="w-full min-w-0">
+            <BaseballCalendarComingUp
+              league={league === SimMLB ? SimMLB : SimCollegeBaseball}
+            />
+          </div>
+
           {/* Scouting Department (desktop, MLB only) */}
           {!isMobile &&
             !isCollege &&
@@ -1067,6 +1095,7 @@ export const BaseballLandingPage = ({
                 <BaseballInjuriesContent
                   injuries={teamInjuries}
                   textColorClass={textColorClass}
+                  onOpenPlayer={openPlayerModal}
                 />
               </SportSectionCard>
             </div>
@@ -1099,6 +1128,7 @@ export const BaseballLandingPage = ({
                         name={avgLeader.name}
                         team={activeTeam}
                         league={league}
+                        onOpenPlayer={openPlayerModal}
                         statLine={`${avgLeader.avg}/${avgLeader.obp}/${avgLeader.slg} (${avgLeader.ops} OPS)`}
                         details={`${avgLeader.h} H | ${avgLeader.hr} HR | ${avgLeader.rbi} RBI | ${avgLeader.ab} AB`}
                       />
@@ -1113,6 +1143,7 @@ export const BaseballLandingPage = ({
                           name={hrLeader.name}
                           team={activeTeam}
                           league={league}
+                          onOpenPlayer={openPlayerModal}
                           statLine={`${hrLeader.avg}/${hrLeader.obp}/${hrLeader.slg} (${hrLeader.ops} OPS)`}
                           details={`${hrLeader.hr} HR | ${hrLeader.rbi} RBI | ${hrLeader.h} H | ${hrLeader.ab} AB`}
                         />
@@ -1126,6 +1157,7 @@ export const BaseballLandingPage = ({
                         name={spLeader.name}
                         team={activeTeam}
                         league={league}
+                        onOpenPlayer={openPlayerModal}
                         statLine={`${spLeader.era} ERA | ${spLeader.whip} WHIP`}
                         details={`${spLeader.w}-${spLeader.l} | ${spLeader.ip} IP | ${spLeader.so} K | ${spLeader.bb} BB`}
                       />
@@ -1139,6 +1171,7 @@ export const BaseballLandingPage = ({
                         name={rpLeader.name}
                         team={activeTeam}
                         league={league}
+                        onOpenPlayer={openPlayerModal}
                         statLine={`${rpLeader.era} ERA | ${rpLeader.whip} WHIP`}
                         details={`${rpLeader.w}-${rpLeader.l} | ${rpLeader.sv} SV | ${rpLeader.ip} IP | ${rpLeader.so} K`}
                       />
@@ -1159,16 +1192,6 @@ export const BaseballLandingPage = ({
           </div>
         </div>
       </div>
-
-      {/* Box Score Modal */}
-      <BaseballBoxScoreModal
-        gameId={boxScoreGameId}
-        isOpen={boxScoreGameId !== null}
-        onClose={() => setBoxScoreGameId(null)}
-        league={league}
-        IsRetro={currentUser?.IsRetro}
-        onPlayerClick={openPlayerModal}
-      />
 
       {/* Player Modal */}
       {modalPlayerId != null && (
@@ -1196,9 +1219,11 @@ export const BaseballLandingPage = ({
 const BaseballInjuriesContent = ({
   injuries,
   textColorClass,
+  onOpenPlayer,
 }: {
   injuries: BaseballInjury[];
   textColorClass: string;
+  onOpenPlayer: (playerId: number) => void;
 }) => (
   <>
     {injuries.length === 0 ? (
@@ -1214,7 +1239,14 @@ const BaseballInjuriesContent = ({
           >
             <Medic textColorClass="text-red-500 rounded-xl bg-white" />
             <Text variant="xs" classes="text-white font-semibold">
-              {injury.position} {injury.firstname} {injury.lastname}
+              {injury.position}{" "}
+              <BaseballPlayerLink
+                playerId={injury.player_id}
+                name={`${injury.firstname} ${injury.lastname}`}
+                face={false}
+                onOpen={onOpenPlayer}
+                classes={`text-white hover:text-white ${linkHint}`}
+              />
             </Text>
             <Text variant="xs" classes="text-white">
               {injury.injury_type}
@@ -1241,6 +1273,7 @@ const LeaderCard = ({
   league,
   statLine,
   details,
+  onOpenPlayer,
 }: {
   label: string;
   labelColor: string;
@@ -1250,6 +1283,7 @@ const LeaderCard = ({
   league: string;
   statLine: string;
   details: string;
+  onOpenPlayer: (playerId: number) => void;
 }) => (
   <div className="flex items-start gap-3 p-3 rounded-lg border dark:border-gray-600">
     <div className="w-18 h-18 shrink-0">
@@ -1264,7 +1298,13 @@ const LeaderCard = ({
         {label}
       </Text>
       <Text variant="body" classes="font-semibold truncate">
-        {name}
+        <BaseballPlayerLink
+          playerId={playerId}
+          name={name}
+          face={false}
+          onOpen={onOpenPlayer}
+          classes={linkHint}
+        />
       </Text>
       <Text variant="small" classes="font-medium text-left">
         {statLine}
@@ -1394,7 +1434,11 @@ const BaseballGamesBar = ({
 
                   {/* Matchup */}
                   <span className="text-xs font-semibold">
-                    {prefix} {opponentAbbrev}
+                    {prefix}{" "}
+                    {/* The card opens the game; the name opens the club. */}
+                    <BaseballClubLink teamId={opponentId} classes={linkHint}>
+                      {opponentAbbrev}
+                    </BaseballClubLink>
                   </span>
 
                   {/* Result */}
@@ -1513,7 +1557,9 @@ const StandingsTable = ({
                       (e.target as HTMLImageElement).style.display = "none";
                     }}
                   />
-                  {s.team_abbrev}
+                  <BaseballClubLink teamId={s.team_id} classes={linkHint}>
+                    {s.team_abbrev}
+                  </BaseballClubLink>
                 </td>
                 <td className="px-2 py-1">{s.wins}</td>
                 <td className="px-2 py-1">{s.losses}</td>

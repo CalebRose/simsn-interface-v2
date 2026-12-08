@@ -2,8 +2,20 @@ import { baseballUrl } from "../_constants/urls";
 import { getFirebaseIdToken } from "../_helper/authToken";
 import { GetCall, PostCall, PUTCall, DELETECall } from "../_helper/fetchHelper";
 import type { TutorialManifest, TutorialArticle } from "../models/baseball/baseballTutorialModels";
-import { BaseballBootstrapLanding, BaseballBootstrapAll, BaseballOrganization, BaseballRosters, PayrollProjectionResponse, ContractOverviewPlayer, ScheduleParams, ScheduleResponse, ListedPositionResponse, OrgFinancialSummaryResponse, LedgerResponse } from "../models/baseball/baseballModels";
+import { BaseballBootstrapLanding, BaseballBootstrapAll, BaseballOrganization, BaseballRosters, PayrollProjectionResponse, ContractOverviewPlayer, ScheduleParams, ScheduleResponse, ScheduleSummaryParams, ScheduleSummaryResponse, ListedPositionResponse, BaseballCalendarParams, BaseballCalendarResponse, OrgFinancialSummaryResponse, LedgerResponse } from "../models/baseball/baseballModels";
 import { FaceDataResponse } from "../models/footballModels";
+import type { FinancialOutlook } from "../models/baseball/baseballFinanceOutlookModels";
+import type { ClubActivity, ClubPage, ClubProjectedLineup, GamePreview, LeaguePayrolls } from "../models/baseball/baseballTeamPageModels";
+import type { RecruitFinderResponse, RosterNeeds } from "../models/baseball/baseballRecruitFinderModels";
+import type {
+    LeagueContextResponse, ProBoardPlayer, ProBoardQuery, ProBoardResponse, WatchlistChange,
+} from "../models/baseball/baseballScoutingBoardModels";
+import type { GameContext } from "../models/baseball/baseballGameModels";
+import type { PracticeOptions, PracticeResponse, PracticeUpdateRequest, PracticeUpdateResponse, PlayerFamiliarityResponse } from "../models/baseball/baseballPracticeModels";
+import type {
+    TransferPortalState, TransferPortalPoolResponse, TransferPortalCommitment,
+    TransferPortalInvestRequest, TransferPortalInvestResponse, TransferPortalCutResponse,
+} from "../models/baseball/baseballTransferPortalModels";
 import {
     OrgPlayerStrategiesResponse,
     PlayerStrategy,
@@ -17,7 +29,6 @@ import {
 import {
     PromoteRequest, PromoteResponse,
     DemoteRequest, DemoteResponse,
-    RedshirtRequest, RedshirtResponse,
     IRPlaceRequest, IRPlaceResponse,
     IRActivateRequest, IRActivateResponse,
     ReleaseRequest, ReleaseResponse,
@@ -33,6 +44,7 @@ import {
     AdminRejectTradeRequest,
     DirectTradeRequest, DirectTradeResponse,
     TradeRosterPlayer, RollbackRequest, RollbackResponse,
+    ContractShareReport,
     TransactionLogEntry,
 } from "../models/baseball/baseballTradeModels";
 import type { RosterLevelStatus as TradeRosterLevelStatus } from "../models/baseball/baseballTradeModels";
@@ -82,11 +94,14 @@ import {
     PlayerSplitsResponse,
     PlayerAwardsResponse,
     AwardsHistoryParams, AwardsHistoryResponse,
+    ChampionCrownResponse,
     InjuryReportParams, InjuryReportResponse,
     InjuryHistoryParams, InjuryHistoryResponse,
     PlayerInjuryHistoryParams, PlayerInjuryHistoryResponse,
     AdminInjuryLogParams, AdminInjuryLogResponse,
     PositionUsageParams, PositionUsageResponse,
+    StatViewParams, StatLeadersResponse, StatQualifying, StatClubResponse,
+    StatSplitParams, StatSplitResponse, StatHighsResponse, StatRankingsResponse,
 } from "../models/baseball/baseballStatsModels";
 import {
     PlayoffBracketResponse,
@@ -107,6 +122,14 @@ import {
     DraftInitializeResponse,
     RoundModeConfig,
     AutoDraftPreferences,
+    DraftPlanPreview,
+    DraftPlanResponse,
+    DraftProspect,
+    DraftProspectQuery,
+    DraftProspectsResponse,
+    DraftSettingsRequest,
+    DraftStateWithAutomation,
+    SetDraftPlanRequest,
     SetAutoPrefsRequest,
     AutoRoundsResponse,
     MakePickRequest,
@@ -146,6 +169,9 @@ import {
     IFAWithdrawResponse,
     IFAOrgOffer,
     IFAAdvanceWeekRequest, IFAAdvanceWeekResponse,
+    IFAProspectQuery, IFAProspectsResponse,
+    IFAShortlistResponse, IFAShortlistRequest, IFAShortlistChange,
+    IFAPoolRow, IFAHistoryEntry,
 } from "../models/baseball/baseballIFAModels";
 import {
     FAPoolParams, FAPoolResponse,
@@ -161,6 +187,7 @@ import {
     ComputeExtensionDemandRequest,
     FAScoutingBudgetResponse,
     FASignRequest, FASignResponse,
+    FAMyOffersResponse,
     WaiverListResponse, WaiverDetailResponse,
     WaiverClaimResponse, WaiverWithdrawResponse,
 } from "../models/baseball/baseballFreeAgencyModels";
@@ -202,6 +229,7 @@ export const normalizeFaceData = (f: any): FaceDataResponse => {
 };
 
 /** Session cache for GET /awards/history, keyed by query string. */
+import type { MovementView, TradeBlockNeeds, TradeBlockView } from "../models/baseball/baseballMovementModels";
 const awardsHistoryCache = new Map<string, Promise<AwardsHistoryResponse>>();
 
 /** Build a URLSearchParams from a params object, skipping null/undefined values. */
@@ -212,6 +240,14 @@ const buildQueryString = (params: Record<string, string | number | boolean | nul
     }
     return qs.toString();
 };
+
+/** The season, level and (regular or postseason) part every statistics view is asked for. */
+const statViewQuery = (params: StatViewParams): string =>
+    buildQueryString({
+        league_year_id: params.league_year_id,
+        league_level: params.league_level,
+        stat_type: params.stat_type,
+    });
 
 export const BaseballService = {
     //Fetch Orgs
@@ -330,9 +366,6 @@ export const BaseballService = {
     DemotePlayer: async (dto: DemoteRequest): Promise<DemoteResponse> => {
         return await PostCall<DemoteRequest, DemoteResponse>(`${baseballUrl}transactions/demote`, dto);
     },
-    RedshirtPlayer: async (dto: RedshirtRequest): Promise<RedshirtResponse> => {
-        return await PostCall<RedshirtRequest, RedshirtResponse>(`${baseballUrl}transactions/redshirt`, dto);
-    },
     PlaceOnIR: async (dto: IRPlaceRequest): Promise<IRPlaceResponse> => {
         return await PostCall<IRPlaceRequest, IRPlaceResponse>(`${baseballUrl}transactions/ir/place`, dto);
     },
@@ -351,9 +384,58 @@ export const BaseballService = {
     GetRosterStatus: async (orgId: number): Promise<RosterLevelStatus[]> => {
         return await GetCall<RosterLevelStatus[]>(`${baseballUrl}transactions/roster-status/${orgId}`);
     },
+    // --- Organization movement and the trade block ---
+    /** Every player a club holds at every level, as its scouts see him, with limits and flags. */
+    GetMovementView: async (orgId: number, leagueYearId: number): Promise<MovementView> => {
+        return await GetCall<MovementView>(`${baseballUrl}transactions/movement/${orgId}?league_year_id=${leagueYearId}`);
+    },
+    /** A club acknowledges a move the league made to bring it inside a roster limit. */
+    ResolveForcedMove: async (moveId: number, orgId: number, resolvedBy?: string): Promise<{ resolved: boolean }> => {
+        return await PostCall<{ org_id: number; resolved_by?: string }, { resolved: boolean }>(
+            `${baseballUrl}transactions/movement/forced/${moveId}/resolve`,
+            { org_id: orgId, resolved_by: resolvedBy },
+        );
+    },
+    GetTradeBlock: async (viewingOrgId: number): Promise<TradeBlockView> => {
+        return await GetCall<TradeBlockView>(`${baseballUrl}trade-block?viewing_org_id=${viewingOrgId}`);
+    },
+    AddToTradeBlock: async (dto: { org_id: number; player_id: number; note?: string | null; created_by?: string }): Promise<{ on_block: boolean; note: string | null }> => {
+        return await PostCall<typeof dto, { on_block: boolean; note: string | null }>(`${baseballUrl}trade-block`, dto);
+    },
+    RemoveFromTradeBlock: async (orgId: number, playerId: number): Promise<{ removed: boolean }> => {
+        return await DELETECall<Record<string, never>, { removed: boolean }>(`${baseballUrl}trade-block/${orgId}/${playerId}`, {});
+    },
+    SetTradeBlockNeeds: async (dto: { org_id: number; positions: string[]; note?: string | null; updated_by?: string }): Promise<TradeBlockNeeds> => {
+        return await PUTCall<typeof dto, TradeBlockNeeds>(`${baseballUrl}trade-block/needs`, dto);
+    },
+    // --- Organization (club) pages ---
+    /** An organization's page: its clubs, staff and their history, payroll and its history. */
+    GetClubPage: async (orgId: number): Promise<ClubPage> => {
+        return await GetCall<ClubPage>(`${baseballUrl}team-pages/${orgId}`);
+    },
+    /** Internal moves from the last week and the season's trades that touched the MLB roster. */
+    GetClubActivity: async (orgId: number, leagueYearId: number): Promise<ClubActivity> => {
+        return await GetCall<ClubActivity>(`${baseballUrl}team-pages/${orgId}/activity?league_year_id=${leagueYearId}`);
+    },
+    /** The lineup the engine would field today from the club's gameplan. */
+    GetClubProjectedLineup: async (teamId: number, leagueYearId: number, week: number): Promise<ClubProjectedLineup> => {
+        return await GetCall<ClubProjectedLineup>(`${baseballUrl}team-pages/team/${teamId}/lineup?league_year_id=${leagueYearId}&week=${week}`);
+    },
+    /** Every MLB organization's payroll this season, most first, with its place. */
+    GetLeaguePayrolls: async (): Promise<LeaguePayrolls> => {
+        return await GetCall<LeaguePayrolls>(`${baseballUrl}team-pages/payrolls`);
+    },
+    /** A game not yet played: each side's probable starter and the lineup its gameplan would field. */
+    GetGamePreview: async (gameId: number): Promise<GamePreview> => {
+        return await GetCall<GamePreview>(`${baseballUrl}team-pages/game/${gameId}/preview`);
+    },
     // --- Financials / Contract Data ---
     GetOrgFinancialSummary: async (orgAbbrev: string, leagueYear: number): Promise<OrgFinancialSummaryResponse> => {
         return await GetCall<OrgFinancialSummaryResponse>(`${baseballUrl}orgs/${orgAbbrev}/financial_summary?league_year=${leagueYear}`);
+    },
+    /** Cash now and a projection of revenue, payroll and year-end cash for this season and the next few. */
+    GetFinancialOutlook: async (orgAbbrev: string, years = 5): Promise<FinancialOutlook> => {
+        return await GetCall<FinancialOutlook>(`${baseballUrl}orgs/${orgAbbrev}/financial_outlook?years=${years}`);
     },
     GetLedgerEntries: async (orgAbbrev: string, leagueYear: number, entryType?: string): Promise<LedgerResponse> => {
         let url = `${baseballUrl}orgs/${orgAbbrev}/ledger?league_year=${leagueYear}`;
@@ -383,6 +465,35 @@ export const BaseballService = {
     },
     CancelProposal: async (proposalId: number, dto: TradeProposalActionRequest = {}): Promise<void> => {
         await PUTCall<TradeProposalActionRequest, void>(`${baseballUrl}transactions/trade/proposals/${proposalId}/cancel`, dto);
+    },
+    /** Where a played game sits in its season: records, division places, the series, and the games either side. */
+    GetGameContext: async (gameId: number): Promise<GameContext> => {
+        return await GetCall<GameContext>(`${baseballUrl}games/${gameId}/context`);
+    },
+    // ── Pro scouting board, watchlist and league context ──
+    /** One page of pro players as the club's scouts see them, sorted by what is shown. */
+    GetProBoard: async (query: ProBoardQuery): Promise<ProBoardResponse> => {
+        const qs = buildQueryString(query as unknown as Record<string, string | number | boolean | null | undefined>);
+        return await GetCall<ProBoardResponse>(`${baseballUrl}scouting/pro-board?${qs}`);
+    },
+    /** Up to eight named pro players as the board shows them. */
+    GetProBoardPlayers: async (viewingOrgId: number, playerIds: number[], statsLeagueYearId?: number): Promise<{ players: ProBoardPlayer[] }> => {
+        const qs = buildQueryString({ viewing_org_id: viewingOrgId, ids: playerIds.join(","), stats_league_year_id: statsLeagueYearId });
+        return await GetCall<{ players: ProBoardPlayer[] }>(`${baseballUrl}scouting/pro-board/players?${qs}`);
+    },
+    GetLeagueContext: async (viewingOrgId: number, level: number, statsLeagueYearId?: number): Promise<LeagueContextResponse> => {
+        const qs = buildQueryString({ viewing_org_id: viewingOrgId, level, stats_league_year_id: statsLeagueYearId });
+        return await GetCall<LeagueContextResponse>(`${baseballUrl}scouting/league-context?${qs}`);
+    },
+    SetScoutingWatchlist: async (orgId: number, playerId: number, on: boolean): Promise<WatchlistChange> => {
+        return await PostCall<{ org_id: number; player_id: number; on: boolean }, WatchlistChange>(
+            `${baseballUrl}scouting/watchlist`,
+            { org_id: orgId, player_id: playerId, on },
+        );
+    },
+    /** Every club's share of a player's live contracts, year by year. */
+    GetContractShares: async (playerId: number): Promise<ContractShareReport> => {
+        return await GetCall<ContractShareReport>(`${baseballUrl}transactions/contract-shares/${playerId}`);
     },
     // --- Admin Trade Endpoints ---
     GetAllTradeProposals: async (status?: string, limit = 50, offset = 0): Promise<PaginatedTradeProposals> => {
@@ -519,9 +630,20 @@ export const BaseballService = {
         if (params.team_id != null) qs.set("team_id", String(params.team_id));
         if (params.week_start != null) qs.set("week_start", String(params.week_start));
         if (params.week_end != null) qs.set("week_end", String(params.week_end));
+        if (params.subweek) qs.set("subweek", params.subweek);
         if (params.page != null) qs.set("page", String(params.page));
         if (params.page_size != null) qs.set("page_size", String(params.page_size));
         return await GetCall<ScheduleResponse>(`${baseballUrl}schedule?${qs.toString()}`);
+    },
+    /** Every team's results by week at one level, for league-wide months and seasons. */
+    GetScheduleSummary: async (params: ScheduleSummaryParams): Promise<ScheduleSummaryResponse> => {
+        const qs = new URLSearchParams();
+        qs.set("season_year", String(params.season_year));
+        qs.set("league_level", String(params.league_level));
+        if (params.week_start != null) qs.set("week_start", String(params.week_start));
+        if (params.week_end != null) qs.set("week_end", String(params.week_end));
+        if (params.conference) qs.set("conference", params.conference);
+        return await GetCall<ScheduleSummaryResponse>(`${baseballUrl}schedule/summary?${qs.toString()}`);
     },
     // --- Box Scores & Game Results ---
     GetBoxScore: async (gameId: number, includePbp = false): Promise<BoxScoreResponse> => {
@@ -567,6 +689,7 @@ export const BaseballService = {
         if (params.position) qs.set("position", params.position);
         if (params.min_ab != null) qs.set("min_ab", String(params.min_ab));
         if (params.min_pa != null) qs.set("min_pa", String(params.min_pa));
+        if (params.stat_type) qs.set("stat_type", params.stat_type);
         if (params.page != null) qs.set("page", String(params.page));
         if (params.page_size != null) qs.set("page_size", String(params.page_size));
         return await GetCall<BattingLeadersResponse>(`${baseballUrl}stats/batting?${qs.toString()}`);
@@ -581,6 +704,7 @@ export const BaseballService = {
         if (params.order) qs.set("order", params.order);
         if (params.role) qs.set("role", params.role);
         if (params.min_ip != null) qs.set("min_ip", String(params.min_ip));
+        if (params.stat_type) qs.set("stat_type", params.stat_type);
         if (params.page != null) qs.set("page", String(params.page));
         if (params.page_size != null) qs.set("page_size", String(params.page_size));
         return await GetCall<PitchingLeadersResponse>(`${baseballUrl}stats/pitching?${qs.toString()}`);
@@ -594,6 +718,7 @@ export const BaseballService = {
         if (params.order) qs.set("order", params.order);
         if (params.position_code) qs.set("position_code", params.position_code);
         if (params.min_inn != null) qs.set("min_inn", String(params.min_inn));
+        if (params.stat_type) qs.set("stat_type", params.stat_type);
         if (params.page != null) qs.set("page", String(params.page));
         if (params.page_size != null) qs.set("page_size", String(params.page_size));
         return await GetCall<FieldingLeadersResponse>(`${baseballUrl}stats/fielding?${qs.toString()}`);
@@ -602,7 +727,35 @@ export const BaseballService = {
         const qs = new URLSearchParams();
         qs.set("league_year_id", String(params.league_year_id));
         if (params.league_level != null) qs.set("league_level", String(params.league_level));
+        if (params.stat_type) qs.set("stat_type", params.stat_type);
         return await GetCall<TeamStatsResponse>(`${baseballUrl}stats/team?${qs.toString()}`);
+    },
+    // --- Statistics page views ---
+    GetStatLeaders: async (params: StatViewParams, limit = 5): Promise<StatLeadersResponse> => {
+        return await GetCall<StatLeadersResponse>(`${baseballUrl}stats/leaders?${statViewQuery(params)}&limit=${limit}`);
+    },
+    GetStatQualifying: async (params: StatViewParams): Promise<StatQualifying> => {
+        return await GetCall<StatQualifying>(`${baseballUrl}stats/qualifying?${statViewQuery(params)}`);
+    },
+    GetStatClub: async (params: StatViewParams, teamId: number, category: "batting" | "pitching"): Promise<StatClubResponse> => {
+        return await GetCall<StatClubResponse>(`${baseballUrl}stats/club?${statViewQuery(params)}&team_id=${teamId}&category=${category}`);
+    },
+    GetStatSplits: async (params: StatSplitParams): Promise<StatSplitResponse> => {
+        const qs = new URLSearchParams(statViewQuery(params));
+        qs.set("by", params.by);
+        if (params.slice != null) qs.set("slice", String(params.slice));
+        if (params.team_id != null) qs.set("team_id", String(params.team_id));
+        if (params.minimum != null) qs.set(params.category === "batting" ? "min_pa" : "min_ip", String(params.minimum));
+        if (params.sort) qs.set("sort", params.sort);
+        if (params.limit != null) qs.set("limit", String(params.limit));
+        return await GetCall<StatSplitResponse>(`${baseballUrl}stats/splits/${params.category}?${qs.toString()}`);
+    },
+    GetStatHighs: async (params: StatViewParams, teamId?: number | null, limit = 5): Promise<StatHighsResponse> => {
+        const team = teamId != null ? `&team_id=${teamId}` : "";
+        return await GetCall<StatHighsResponse>(`${baseballUrl}stats/highs?${statViewQuery(params)}${team}&limit=${limit}`);
+    },
+    GetStatRankings: async (params: StatViewParams): Promise<StatRankingsResponse> => {
+        return await GetCall<StatRankingsResponse>(`${baseballUrl}stats/rankings?${statViewQuery(params)}`);
     },
     GetPlayerStats: async (playerId: number, params?: PlayerStatsParams): Promise<PlayerStatsResponse> => {
         const qs = new URLSearchParams();
@@ -659,6 +812,20 @@ export const BaseballService = {
         request.catch(() => awardsHistoryCache.delete(qs));
         return await request;
     },
+    // --- Champions' crown ---
+    /** The reigning champions' crown: whose it is, whether it is shown, who wears it. */
+    GetChampionCrown: async (): Promise<ChampionCrownResponse> => {
+        return await GetCall<ChampionCrownResponse>(`${baseballUrl}awards/crown`);
+    },
+    /** The champion club switches its crown on or off; any other club is refused. */
+    SetChampionCrownDisplay: async (orgId: number, enabled: boolean): Promise<ChampionCrownResponse> => {
+        return await PostCall<{ org_id: number; enabled: boolean }, ChampionCrownResponse>(
+            `${baseballUrl}awards/crown/display`,
+            { org_id: orgId, enabled },
+        );
+    },
+    /** Where a crown's artwork is served, from the path the API gave. */
+    ChampionCrownImageUrl: (path: string): string => `${baseballUrl}${path.replace(/^\//, "")}`,
     // --- Injuries ---
     GetInjuries: async (params: InjuryReportParams): Promise<InjuryReportResponse> => {
         const qs = new URLSearchParams();
@@ -673,6 +840,11 @@ export const BaseballService = {
         if (params.league_year_id != null) qs.set("league_year_id", String(params.league_year_id));
         if (params.player_id != null) qs.set("player_id", String(params.player_id));
         if (params.org_id != null) qs.set("org_id", String(params.org_id));
+        if (params.team_id != null) qs.set("team_id", String(params.team_id));
+        if (params.level != null) qs.set("level", String(params.level));
+        if (params.level_min != null) qs.set("level_min", String(params.level_min));
+        if (params.level_max != null) qs.set("level_max", String(params.level_max));
+        if (params.status) qs.set("status", params.status);
         if (params.page != null) qs.set("page", String(params.page));
         if (params.page_size != null) qs.set("page_size", String(params.page_size));
         return await GetCall<InjuryHistoryResponse>(`${baseballUrl}injuries/history?${qs.toString()}`);
@@ -745,6 +917,26 @@ export const BaseballService = {
     RemoveFromBoard: async (dto: BoardModifyRequest): Promise<BoardModifyResponse> => {
         return await PostCall<BoardModifyRequest, BoardModifyResponse>(`${baseballUrl}recruiting/board/remove`, dto);
     },
+    // --- Recruit finder ---
+    /** A page of the recruit pool with recruitment status and familiarity; `query` is the finder's own query string. */
+    GetRecruitFinder: async (orgId: number, leagueYearId: number, query: string): Promise<RecruitFinderResponse> => {
+        return await GetCall<RecruitFinderResponse>(
+            `${baseballUrl}scouting/college-pool?finder=1&age=18&viewing_org_id=${orgId}&league_year_id=${leagueYearId}${query ? `&${query}` : ""}`,
+        );
+    },
+    /** A program passes on a recruit: its finder stops showing him. */
+    PassOnRecruit: async (dto: { org_id: number; league_year_id: number; player_id: number; created_by?: string }): Promise<{ player_id: number; passed: boolean }> => {
+        return await PostCall<typeof dto, { player_id: number; passed: boolean }>(`${baseballUrl}recruiting/pass`, dto);
+    },
+    TakeBackRecruitPass: async (orgId: number, leagueYearId: number, playerId: number): Promise<{ player_id: number; passed: boolean }> => {
+        return await DELETECall<Record<string, never>, { player_id: number; passed: boolean }>(
+            `${baseballUrl}recruiting/pass/${orgId}/${playerId}?league_year_id=${leagueYearId}`, {},
+        );
+    },
+    /** A program's roster by position and class. */
+    GetRosterNeeds: async (orgId: number, leagueYearId: number): Promise<RosterNeeds> => {
+        return await GetCall<RosterNeeds>(`${baseballUrl}recruiting/needs/${orgId}?league_year_id=${leagueYearId}`);
+    },
     GetRecruitingPlayer: async (playerId: number, leagueYearId: number, viewingOrgId?: number): Promise<RecruitingPlayerDetail> => {
         const qs = new URLSearchParams();
         qs.set("league_year_id", String(leagueYearId));
@@ -790,6 +982,17 @@ export const BaseballService = {
         return await GetCall<TrainingCampResultsResponse>(`${baseballUrl}training-camp/results?${qs.toString()}`);
     },
     // --- Face Data ---
+    /** Faces for the given players, whoever holds them (free agents, prospects, college). */
+    GetFacesByIds: async (playerIds: number[]): Promise<{ [key: number]: FaceDataResponse }> => {
+        const raw = await GetCall<{ faces?: { [key: number]: unknown } }>(
+            `${baseballUrl}faces?player_ids=${playerIds.join(",")}`,
+        );
+        const normalized: { [key: number]: FaceDataResponse } = {};
+        for (const [id, face] of Object.entries(raw.faces ?? {})) {
+            normalized[Number(id)] = normalizeFaceData(face);
+        }
+        return normalized;
+    },
     GetFaceData: async (): Promise<{ faces: { [key: number]: FaceDataResponse } }> => {
         const raw = await GetCall<{ faces: { [key: number]: any } }>(`${baseballUrl}faces`);
         // Normalize keys to PascalCase to match FaceDataResponse (football model)
@@ -803,8 +1006,8 @@ export const BaseballService = {
     },
 
     // --- Draft ---
-    GetDraftState: async (leagueYearId: number): Promise<BaseballDraftState> => {
-        return await GetCall<BaseballDraftState>(`${baseballUrl}draft/state?league_year_id=${leagueYearId}`);
+    GetDraftState: async (leagueYearId: number): Promise<DraftStateWithAutomation> => {
+        return await GetCall<DraftStateWithAutomation>(`${baseballUrl}draft/state?league_year_id=${leagueYearId}`);
     },
     GetDraftBoard: async (leagueYearId: number): Promise<DraftBoardResponse> => {
         return await GetCall<DraftBoardResponse>(`${baseballUrl}draft/board?league_year_id=${leagueYearId}`);
@@ -867,6 +1070,43 @@ export const BaseballService = {
     SetAutoPrefs: async (dto: SetAutoPrefsRequest): Promise<void> => {
         await PostCall(`${baseballUrl}draft/prefs`, dto);
     },
+    // Draft plans, autopilot and the prospects list
+    /** The pool as the club's scouts see it, ordered by what they see. */
+    GetDraftProspects: async (query: DraftProspectQuery): Promise<DraftProspectsResponse> => {
+        const qs = new URLSearchParams();
+        Object.entries(query).forEach(([key, value]) => {
+            if (value !== undefined && value !== null && value !== "") qs.set(key, String(value));
+        });
+        return await GetCall<DraftProspectsResponse>(`${baseballUrl}draft/prospects?${qs.toString()}`);
+    },
+    /** Named prospects as the club sees them, in the order asked. */
+    GetDraftProspectsById: async (leagueYearId: number, orgId: number, playerIds: number[]): Promise<DraftProspect[]> => {
+        if (playerIds.length === 0) return [];
+        const answer = await GetCall<{ players: DraftProspect[] }>(
+            `${baseballUrl}draft/prospects/by-id?league_year_id=${leagueYearId}&viewing_org_id=${orgId}&ids=${playerIds.join(",")}`,
+        );
+        return answer.players;
+    },
+    GetDraftPlan: async (orgId: number, leagueYearId: number): Promise<DraftPlanResponse> => {
+        return await GetCall<DraftPlanResponse>(`${baseballUrl}draft/plan/${orgId}?league_year_id=${leagueYearId}`);
+    },
+    /** Change any of a club's plan, autopilot switch and board; what is left out stays. */
+    SetDraftPlan: async (dto: SetDraftPlanRequest): Promise<DraftPlanResponse> => {
+        return await PostCall<SetDraftPlanRequest, DraftPlanResponse>(`${baseballUrl}draft/plan`, dto);
+    },
+    GetDraftPlanPreview: async (orgId: number, leagueYearId: number, count = 5): Promise<DraftPlanPreview> => {
+        return await GetCall<DraftPlanPreview>(`${baseballUrl}draft/plan/${orgId}/preview?league_year_id=${leagueYearId}&count=${count}`);
+    },
+    /** Admin: one club's autopilot, or every club's when no club is named. */
+    SetDraftAutopilotAdmin: async (leagueYearId: number, on: boolean, orgId?: number): Promise<DraftStateWithAutomation> => {
+        const body: { league_year_id: number; on: boolean; org_id?: number } = { league_year_id: leagueYearId, on };
+        if (orgId != null) body.org_id = orgId;
+        return await PostCall<typeof body, DraftStateWithAutomation>(`${baseballUrl}draft/admin/autopilot`, body);
+    },
+    /** Admin: the clock by round and the rounds of each draft day. */
+    SetDraftSettings: async (dto: DraftSettingsRequest): Promise<DraftStateWithAutomation> => {
+        return await PostCall<DraftSettingsRequest, DraftStateWithAutomation>(`${baseballUrl}draft/admin/settings`, dto);
+    },
     // Draft Signing
     /** One offer in the signing negotiation. A rejection is still a 200: check `accepted`. */
     SignDraftPick: async (pickId: number, leagueYearId: number, bonus?: number): Promise<SignPickResponse> => {
@@ -906,6 +1146,12 @@ export const BaseballService = {
     GetAuctionBoard: async (leagueYearId: number, orgId: number): Promise<AuctionBoardEntry[]> => {
         return await GetCall<AuctionBoardEntry[]>(
             `${baseballUrl}fa-auction/board?league_year_id=${leagueYearId}&org_id=${orgId}`,
+        );
+    },
+    /** One club's offers, open and closed, with its cash available / held / free. */
+    GetFAMyOffers: async (orgId: number, leagueYearId: number): Promise<FAMyOffersResponse> => {
+        return await GetCall<FAMyOffersResponse>(
+            `${baseballUrl}fa-auction/my-offers?org_id=${orgId}&league_year_id=${leagueYearId}`,
         );
     },
     SubmitFAOffer: async (auctionId: number, dto: FAOfferRequest): Promise<FAOfferResponse> => {
@@ -974,6 +1220,50 @@ export const BaseballService = {
             { org_id: orgId },
         );
     },
+    // ── Practice picks and positional familiarity ──
+    GetPracticeOptions: async (): Promise<PracticeOptions> => {
+        return await GetCall<PracticeOptions>(`${baseballUrl}practice/options`);
+    },
+    /** An organisation's players with their practice picks and familiarity by position. */
+    GetPractice: async (orgId: number, leagueYearId?: number): Promise<PracticeResponse> => {
+        const qs = buildQueryString({ org_id: orgId, league_year_id: leagueYearId });
+        return await GetCall<PracticeResponse>(`${baseballUrl}practice?${qs}`);
+    },
+    SavePractice: async (dto: PracticeUpdateRequest): Promise<PracticeUpdateResponse> => {
+        return await PUTCall<PracticeUpdateRequest, PracticeUpdateResponse>(`${baseballUrl}practice`, dto);
+    },
+    /** Tiers for anyone; scores and penalties only for the organisation holding the player. */
+    GetPlayerFamiliarity: async (playerId: number, orgId?: number): Promise<PlayerFamiliarityResponse> => {
+        const qs = buildQueryString({ org_id: orgId });
+        return await GetCall<PlayerFamiliarityResponse>(`${baseballUrl}familiarity/player/${playerId}?${qs}`);
+    },
+    // ── College transfer portal ──
+    GetTransferPortalState: async (leagueYearId?: number): Promise<TransferPortalState> => {
+        const qs = buildQueryString({ league_year_id: leagueYearId });
+        return await GetCall<TransferPortalState>(`${baseballUrl}transfer-portal/state?${qs}`);
+    },
+    GetTransferPortalPool: async (params: { viewing_org_id: number; league_year_id?: number; include_closed?: boolean }): Promise<TransferPortalPoolResponse> => {
+        const qs = buildQueryString({
+            viewing_org_id: params.viewing_org_id,
+            league_year_id: params.league_year_id,
+            include_closed: params.include_closed ? 1 : undefined,
+        });
+        return await GetCall<TransferPortalPoolResponse>(`${baseballUrl}transfer-portal/pool?${qs}`);
+    },
+    GetTransferPortalCommitments: async (leagueYearId?: number, orgId?: number): Promise<TransferPortalCommitment[]> => {
+        const qs = buildQueryString({ league_year_id: leagueYearId, org_id: orgId });
+        return await GetCall<TransferPortalCommitment[]>(`${baseballUrl}transfer-portal/commitments?${qs}`);
+    },
+    SubmitTransferPortalPoints: async (dto: TransferPortalInvestRequest): Promise<TransferPortalInvestResponse> => {
+        return await PostCall<TransferPortalInvestRequest, TransferPortalInvestResponse>(`${baseballUrl}transfer-portal/invest`, dto);
+    },
+    /** Ends the player's college contract and enters him in the portal. There is no undo. */
+    CutToTransferPortal: async (orgId: number, playerId: number, leagueYearId?: number): Promise<TransferPortalCutResponse> => {
+        return await PostCall<{ org_id: number; player_id: number; league_year_id?: number }, TransferPortalCutResponse>(
+            `${baseballUrl}transfer-portal/cut`,
+            { org_id: orgId, player_id: playerId, league_year_id: leagueYearId },
+        );
+    },
     // ── International Free Agency (IFA) ──
     GetIFAState: async (leagueYearId: number): Promise<IFAState> => {
         return await GetCall<IFAState>(`${baseballUrl}ifa/state?league_year_id=${leagueYearId}`);
@@ -1010,6 +1300,25 @@ export const BaseballService = {
             `${baseballUrl}ifa/offers/${orgId}?league_year_id=${leagueYearId}`,
         );
     },
+    /** The eligible pool a page at a time, with filters; use instead of GetIFAEligible. */
+    GetIFAProspects: async (query: IFAProspectQuery): Promise<IFAProspectsResponse> => {
+        const qs = buildQueryString(query as unknown as Record<string, string | number | boolean | null | undefined>);
+        return await GetCall<IFAProspectsResponse>(`${baseballUrl}ifa/prospects?${qs}`);
+    },
+    GetIFAShortlist: async (orgId: number): Promise<IFAShortlistResponse> => {
+        return await GetCall<IFAShortlistResponse>(`${baseballUrl}ifa/shortlist/${orgId}`);
+    },
+    SetIFAShortlist: async (dto: IFAShortlistRequest): Promise<IFAShortlistChange> => {
+        return await PostCall<IFAShortlistRequest, IFAShortlistChange>(`${baseballUrl}ifa/shortlist`, dto);
+    },
+    /** Every club's bonus pool, largest first. */
+    GetIFAPools: async (leagueYearId: number): Promise<IFAPoolRow[]> => {
+        return await GetCall<IFAPoolRow[]>(`${baseballUrl}ifa/pools?league_year_id=${leagueYearId}`);
+    },
+    /** Finished auctions this window: signings, and those that expired unsigned. */
+    GetIFAHistory: async (leagueYearId: number): Promise<IFAHistoryEntry[]> => {
+        return await GetCall<IFAHistoryEntry[]>(`${baseballUrl}ifa/history?league_year_id=${leagueYearId}`);
+    },
     AdvanceIFAWeek: async (dto: IFAAdvanceWeekRequest): Promise<IFAAdvanceWeekResponse> => {
         return await PostCall<IFAAdvanceWeekRequest, IFAAdvanceWeekResponse>(`${baseballUrl}ifa/advance-week`, dto);
     },
@@ -1030,6 +1339,17 @@ export const BaseballService = {
         if (params.season_week != null) qs.set("season_week", String(params.season_week));
         if (params.limit != null) qs.set("limit", String(params.limit));
         return await GetCall<AdminInjuryLogResponse>(`${baseballUrl}admin/analytics/injury-log?${qs.toString()}`);
+    },
+
+    // ── League calendar ─────────────────────────────────────────
+    /** The whole baseball world's upcoming jobs (MLB and college). At most 400 days. */
+    GetCalendar: async (params: BaseballCalendarParams): Promise<BaseballCalendarResponse> => {
+        const qs = new URLSearchParams();
+        qs.set("from", params.from.toISOString());
+        qs.set("to", params.to.toISOString());
+        if (params.categories?.length) qs.set("categories", params.categories.join(","));
+        qs.set("include_past", params.includePast ? "1" : "0");
+        return await GetCall<BaseballCalendarResponse>(`${baseballUrl}calendar?${qs.toString()}`);
     },
 
     // ── Simulation Control ──────────────────────────────────────

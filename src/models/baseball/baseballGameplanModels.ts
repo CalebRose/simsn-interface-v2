@@ -56,6 +56,11 @@ export interface TeamStrategy {
   bullpen_cutoff: number;
   bullpen_priority: BullpenPriorityType;
   intentional_walk_list: number[];
+  /**
+   * The last-resort pitcher, chosen with the pitching staff. The API keeps
+   * it here, not on the bullpen.
+   */
+  emergency_pitcher_id?: number | null;
 }
 
 export interface LineupSlot {

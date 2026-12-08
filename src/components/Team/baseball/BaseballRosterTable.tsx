@@ -6,6 +6,15 @@ import { Attributes, Potentials, Contracts } from "../../../_constants/constants
 import { displayLevel, displayPlayerTeam, LEVEL_ORDER, getClassYear, numericToLetterGrade, resolveDisplayValue, letterGradeToNumeric } from "../../../_utility/baseballHelpers";
 import { ratingColor, potColor, staminaColor } from "./baseballColorConfig";
 import { isPlayerBenched, injuryTooltip } from "../../../_utility/injuryUtils";
+import { useBaseballFace } from "../../../_hooks/useBaseballFaces";
+import { useBaseballBlockListings } from "../../../_hooks/useBaseballMovement";
+import { useSimBaseballStore } from "../../../context/SimBaseballContext";
+import { SportPlayerFace } from "../../Common/SportPlayerFace";
+import { sportHeadClass, sportRowClass, sportStickyCell } from "../../Common/SportTable";
+
+// Faces are drawn one by one, so a list of many hundreds (every
+// organisation at once) goes without them.
+const FACE_ROW_LIMIT = 250;
 
 // ═══════════════════════════════════════════════
 // Types
@@ -373,7 +382,7 @@ export const td = "px-2 py-2.5 sm:py-1.5";
 // ═══════════════════════════════════════════════
 
 export const StatCell = ({ value, isFuzzed, label }: { value: DisplayValue; isFuzzed?: boolean; label?: string }) => {
-  if (value == null) return <td data-label={label} className={`${td} text-center text-gray-400`}>—</td>;
+  if (value == null) return <td data-label={label} className={`${td} text-center text-(--text-muted)`}>—</td>;
   const { text, colorClass } = resolveDisplayValue(value);
   return (
     <td data-label={label} className={`${td} text-center ${colorClass}`} title={isFuzzed ? "Estimated" : undefined}>
@@ -383,8 +392,8 @@ export const StatCell = ({ value, isFuzzed, label }: { value: DisplayValue; isFu
 };
 
 export const PotentialCell = ({ pot, isFuzzed, label }: { pot: string | null; isFuzzed?: boolean; label?: string }) => {
-  if (!pot || pot === "N") return <td data-label={label} className={`${td} text-center text-gray-400`}>—</td>;
-  if (pot === "?") return <td data-label={label} className={`${td} text-center text-gray-400`}>?</td>;
+  if (!pot || pot === "N") return <td data-label={label} className={`${td} text-center text-(--text-muted)`}>—</td>;
+  if (pot === "?") return <td data-label={label} className={`${td} text-center text-(--text-muted)`}>?</td>;
   return (
     <td data-label={label} className={`${td} text-center font-semibold ${potColor(pot)}`} title={isFuzzed ? "Estimated" : undefined}>
       {pot}
@@ -393,7 +402,7 @@ export const PotentialCell = ({ pot, isFuzzed, label }: { pot: string | null; is
 };
 
 export const RatingCell = ({ value, isFuzzed, label }: { value: DisplayValue; isFuzzed?: boolean; label?: string }) => {
-  if (value == null) return <td data-label={label} className={`${td} text-center text-gray-400`}>—</td>;
+  if (value == null) return <td data-label={label} className={`${td} text-center text-(--text-muted)`}>—</td>;
   const { text, colorClass } = resolveDisplayValue(value);
   return (
     <td data-label={label} className={`${td} text-center ${colorClass}`} title={isFuzzed ? "Estimated" : undefined}>
@@ -415,13 +424,13 @@ export const StaminaBarCell = ({ value: rawValue, isInjured }: { value: number |
   if (isInjured && value === 0) {
     return (
       <div className="flex items-center min-w-[48px]">
-        <span className="text-[10px] font-bold text-red-500 dark:text-red-400">OUT</span>
+        <span className="text-[10px] font-bold text-(--accent-error)">OUT</span>
       </div>
     );
   }
   return (
     <div className="flex items-center gap-1 min-w-[48px]">
-      <div className="flex-1 h-2.5 rounded-full bg-gray-700 overflow-hidden">
+      <div className="flex-1 h-2.5 rounded-full bg-(--sport-surface-2) overflow-hidden">
         <div className={`h-full rounded-full ${staminaBarBg(value)}`} style={{ width: `${value}%` }} />
       </div>
       <span className={`text-[10px] font-semibold w-5 text-right ${staminaColor(value)}`}>{value}</span>
@@ -434,7 +443,7 @@ const PitchCell = ({ name, label }: { name: string | null; label?: string }) => 
 );
 
 const PitchOvrCell = ({ name, ovr, label }: { name: string | null; ovr: DisplayValue; label?: string }) => {
-  if (!name && ovr == null) return <td data-label={label} className={`${td} text-center text-gray-400`}>—</td>;
+  if (!name && ovr == null) return <td data-label={label} className={`${td} text-center text-(--text-muted)`}>—</td>;
   const { text, colorClass } = ovr != null ? resolveDisplayValue(ovr) : { text: "—", colorClass: "" };
   return (
     <td data-label={label} className={`${td} text-center ${colorClass}`} title={name || undefined}>
@@ -443,20 +452,62 @@ const PitchOvrCell = ({ name, ovr, label }: { name: string | null; ovr: DisplayV
   );
 };
 
-export const NameCell = ({ p }: { p: Player }) => (
-  <td data-label="Name" className={`${td} bb-cell-name font-medium whitespace-nowrap sticky left-0 bg-white dark:bg-gray-800 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]`}>
-    {p.firstname} {p.lastname}
-    {p.contract?.on_ir && (
-      <span className="ml-1 px-1 py-0.5 text-[10px] font-bold rounded-sm bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400">IR</span>
-    )}
-    {p.is_injured && (
-      <span
-        className="ml-1 px-1 py-0.5 text-[10px] font-bold rounded-sm bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400"
-        title={injuryTooltip(p) ?? undefined}
-      >
-        INJ
-      </span>
-    )}
+/** A small round face for a roster row; nothing until the face has loaded. */
+const RowFace = ({ playerId }: { playerId: number }) => {
+  const face = useBaseballFace(playerId > 0 ? playerId : null);
+  return <SportPlayerFace face={face} variant="avatar" classes="h-7 w-7" />;
+};
+
+/** Marks a player his club has put on the league's trade block. */
+const BlockMark = ({ playerId }: { playerId: number }) => {
+  const { mlbOrganization } = useSimBaseballStore();
+  const listing = useBaseballBlockListings(mlbOrganization?.id ?? null).get(playerId);
+  if (!listing) return null;
+  return (
+    <span
+      className="px-1 py-0.5 text-[10px] font-bold rounded-sm bg-(--sport-surface-2) text-(--text-muted)"
+      title={listing.note ? `On the trade block: ${listing.note}` : "On the trade block"}
+    >
+      BLOCK
+    </span>
+  );
+};
+
+export const NameCell = ({ p, onOpen, showFace = false }: {
+  p: Player;
+  /** Makes the name a link that opens the player; reachable by keyboard. */
+  onOpen?: (p: Player) => void;
+  showFace?: boolean;
+}) => (
+  <td data-label="Name" className={`${td} bb-cell-name font-medium whitespace-nowrap ${sportStickyCell}`}>
+    <span className="inline-flex items-center gap-1.5 align-middle">
+      {showFace && <RowFace playerId={p.id} />}
+      {onOpen ? (
+        <span
+          role="link"
+          tabIndex={0}
+          className="cursor-pointer font-semibold transition-colors hover:text-(--accent-primary)"
+          onClick={(event) => { event.stopPropagation(); onOpen(p); }}
+          onKeyDown={(event) => { if (event.key === "Enter") onOpen(p); }}
+        >
+          {p.firstname} {p.lastname}
+        </span>
+      ) : (
+        <span>{p.firstname} {p.lastname}</span>
+      )}
+      {p.contract?.on_ir && (
+        <span className="px-1 py-0.5 text-[10px] font-bold rounded-sm bg-(--accent-error)/15 text-(--accent-error)" title="On the injured list">IR</span>
+      )}
+      <BlockMark playerId={p.id} />
+      {p.is_injured && (
+        <span
+          className="px-1 py-0.5 text-[10px] font-bold rounded-sm bg-(--accent-warning)/20 text-(--accent-warning)"
+          title={injuryTooltip(p) ?? "Injured"}
+        >
+          INJ
+        </span>
+      )}
+    </span>
   </td>
 );
 
@@ -487,25 +538,39 @@ export const PositionCell = ({ p, onOverride }: {
   const pos = p.listed_position;
   const canEdit = !!onOverride;
 
+  if (!canEdit) {
+    return (
+      <td data-label="Pos" className={`${td} text-center`}>
+        <span className="text-xs font-semibold">{pos ?? "—"}</span>
+      </td>
+    );
+  }
   return (
-    <td data-label="Pos" className={`${td} text-center relative`} onClick={(e) => { if (canEdit) { e.stopPropagation(); setIsOpen(!isOpen); } }}>
-      <span className={`text-xs font-semibold ${canEdit ? "cursor-pointer hover:underline" : ""}`}>
+    <td data-label="Pos" className={`${td} text-center relative`} onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        aria-label={`Listed position for ${p.firstname} ${p.lastname}: ${pos ?? "none"}. Change`}
+        className="rounded border-0 bg-transparent px-1 py-0 text-xs font-semibold text-(--text-primary) underline decoration-dotted underline-offset-2 hover:border-0 hover:bg-(--sport-surface-2)"
+        onClick={() => setIsOpen(!isOpen)}
+      >
         {pos ?? "—"}
-      </span>
-      {isOpen && canEdit && (
-        <div ref={ref} className="absolute z-30 top-full left-1/2 -translate-x-1/2 mt-1 bg-white dark:bg-gray-800 border dark:border-gray-600 rounded-sm shadow-lg py-1 min-w-16">
+      </button>
+      {isOpen && (
+        <div ref={ref} role="menu" className="absolute z-30 top-full left-1/2 -translate-x-1/2 mt-1 min-w-16 rounded-lg bg-(--sport-surface) py-1 [box-shadow:0_8px_24px_rgb(0_0_0/0.25)]">
           {POS_OPTIONS.map((opt) => (
-            <button key={opt.code}
-              className={`block w-full text-left px-3 py-1 text-xs hover:bg-gray-100 dark:hover:bg-gray-700 ${pos === opt.display ? "font-bold text-blue-600 dark:text-blue-400" : ""}`}
-              onClick={(e) => { e.stopPropagation(); onOverride(p.id, opt.code); setIsOpen(false); }}
+            <button key={opt.code} type="button" role="menuitem"
+              className={`block w-full rounded-none border-0 bg-transparent px-3 py-1 text-left text-xs text-(--text-primary) hover:border-0 hover:bg-(--sport-surface-2) ${pos === opt.display ? "font-bold text-(--accent-primary)" : ""}`}
+              onClick={() => { onOverride(p.id, opt.code); setIsOpen(false); }}
             >
               {opt.display}
             </button>
           ))}
           {pos && (
-            <button
-              className="block w-full text-left px-3 py-1 text-xs text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 border-t dark:border-gray-600"
-              onClick={(e) => { e.stopPropagation(); onOverride(p.id, null); setIsOpen(false); }}
+            <button type="button" role="menuitem"
+              className="block w-full rounded-none border-0 border-t border-(--sport-divider) bg-transparent px-3 py-1 text-left text-xs text-(--text-muted) hover:bg-(--sport-surface-2)"
+              onClick={() => { onOverride(p.id, null); setIsOpen(false); }}
             >
               Clear
             </button>
@@ -525,12 +590,12 @@ export const GroupedTableHeader = ({ groups, sortConfig, onSort }: {
   sortConfig: SortConfig;
   onSort: (key: string) => void;
 }) => (
-  <thead className="text-xs uppercase bg-gray-50 dark:bg-gray-700 sticky top-0 z-10">
-    <tr className="border-b dark:border-gray-600">
+  <thead className={`${sportHeadClass} sticky top-0 z-10 bg-(--sport-surface)`}>
+    <tr>
       {groups.map((g, gi) => (
-        <th key={gi} colSpan={g.columns.length}
-          className={`px-1 py-1 text-center text-[10px] font-bold tracking-wider text-gray-500 dark:text-gray-400
-            ${gi > 0 && g.groupLabel ? "border-l dark:border-gray-500" : ""}`}>
+        <th key={gi} colSpan={g.columns.length} scope="colgroup"
+          className={`px-1 py-1 text-center text-[10px] font-bold tracking-wider
+            ${gi > 0 && g.groupLabel ? "border-l border-(--sport-divider)" : ""}`}>
           {g.groupLabel}
         </th>
       ))}
@@ -543,12 +608,20 @@ export const GroupedTableHeader = ({ groups, sortConfig, onSort }: {
           const isName = col.sortKey === "name";
           const canSort = col.sortKey !== "";
           return (
-            <th key={`${gi}-${ci}`}
+            <th key={`${gi}-${ci}`} scope="col"
+              tabIndex={canSort ? 0 : undefined}
+              aria-sort={isActive ? (sortConfig!.dir === "asc" ? "ascending" : "descending") : undefined}
               className={`${thBase}
-                ${isName ? "text-left sticky left-0 bg-gray-50 dark:bg-gray-700 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]" : ""}
-                ${isFirstInGroup ? "border-l dark:border-gray-500" : ""}
-                ${canSort ? "cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-gray-600" : ""}`}
-              onClick={canSort ? () => onSort(col.sortKey) : undefined}>
+                ${isName ? `text-left ${sportStickyCell}` : ""}
+                ${isFirstInGroup ? "border-l border-(--sport-divider)" : ""}
+                ${canSort ? "cursor-pointer select-none hover:text-(--text-primary)" : ""}`}
+              onClick={canSort ? () => onSort(col.sortKey) : undefined}
+              onKeyDown={canSort ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSort(col.sortKey);
+                }
+              } : undefined}>
               {col.label}
               {isActive && <span className="ml-0.5 text-[10px]">{sortConfig!.dir === "asc" ? "▲" : "▼"}</span>}
             </th>
@@ -563,9 +636,11 @@ export const GroupedTableHeader = ({ groups, sortConfig, onSort }: {
 // Category-specific cell groups
 // ═══════════════════════════════════════════════
 
-export const InfoCells = ({ p, orgAbbrev, isCollege, ageOverride, onPositionOverride }: {
+export const InfoCells = ({ p, orgAbbrev, isCollege, ageOverride, onPositionOverride, onOpen, showFace }: {
   p: Player; orgAbbrev: string; isCollege?: boolean; ageOverride?: ReactNode;
   onPositionOverride?: (playerId: number, positionCode: string | null) => void;
+  onOpen?: (p: Player) => void;
+  showFace?: boolean;
 }) => {
   const classYear = isCollege ? getClassYear(p.contract) : null;
   // OVR: displayovr may arrive as a numeric string ("75") — always parse to number first so
@@ -576,7 +651,7 @@ export const InfoCells = ({ p, orgAbbrev, isCollege, ageOverride, onPositionOver
   ) : null;
   return (
     <>
-      <NameCell p={p} />
+      <NameCell p={p} onOpen={onOpen} showFace={showFace} />
       <PositionCell p={p} onOverride={onPositionOverride} />
       <td data-label="B/T" className={`${td} text-center`}>{p.bat_hand ?? "—"}/{p.pitch_hand ?? "—"}</td>
       <td data-label="OVR" className={`${td} bb-cell-ovr text-center font-semibold ${ovrResolved?.colorClass ?? ""}`}>
@@ -589,7 +664,7 @@ export const InfoCells = ({ p, orgAbbrev, isCollege, ageOverride, onPositionOver
       ) : isCollege && classYear?.abbrev ? (
         <td data-label="Age" className={`${td} text-center`}>
           <span className="font-medium">{classYear.abbrev}</span>
-          <span className="text-xs text-gray-400 ml-1">({p.age})</span>
+          <span className="text-xs text-(--text-muted) ml-1">({p.age})</span>
         </td>
       ) : (
         <td data-label="Age" className={`${td} text-center`}>{p.age}</td>
@@ -614,7 +689,7 @@ export const AllAttrCells = ({ p, isFuzzed, isCollege }: { p: Player; isFuzzed?:
   return (
     <>
       <td data-label="Type" className={`${td} text-center`}>
-        <span className={`px-1.5 py-0.5 text-xs rounded-sm ${p.ptype === "Pitcher" ? "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300" : "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"}`}>
+        <span className="px-1.5 py-0.5 text-xs rounded-sm bg-(--sport-surface-2) text-(--text-muted)">
           {p.ptype === "Pitcher" ? "P" : "Pos"}
         </span>
       </td>
@@ -650,7 +725,7 @@ export const AllPotCells = ({ p }: { p: Player }) => {
   return (
     <>
       <td data-label="Type" className={`${td} text-center`}>
-        <span className={`px-1.5 py-0.5 text-xs rounded-sm ${p.ptype === "Pitcher" ? "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300" : "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"}`}>
+        <span className="px-1.5 py-0.5 text-xs rounded-sm bg-(--sport-surface-2) text-(--text-muted)">
           {p.ptype === "Pitcher" ? "P" : "Pos"}
         </span>
       </td>
@@ -774,7 +849,7 @@ export const PitchPotCells = ({ p, isFuzzed, potFuzzed }: { p: Player; isFuzzed?
 export const ContractCells = ({ p, isCollege }: { p: Player; isCollege?: boolean }) => {
   const c = p.contract;
   if (!c) {
-    return <><td data-label="Contract" className={`${td} text-center text-gray-400`} colSpan={6}>No contract</td></>;
+    return <><td data-label="Contract" className={`${td} text-center text-(--text-muted)`} colSpan={6}>No contract</td></>;
   }
   const salary = c.current_year_detail?.base_salary;
   const share = c.current_year_detail?.salary_share;
@@ -809,7 +884,7 @@ export const emptyStatsMap: PlayerStatsMap = { batting: new Map(), pitching: new
 
 export const BattingStatsCells = ({ p, statsMap }: { p: Player; statsMap?: PlayerStatsMap }) => {
   const s = statsMap?.batting.get(p.id);
-  if (!s) return <td data-label="Stats" className={`${td} text-center text-gray-400`} colSpan={12}>—</td>;
+  if (!s) return <td data-label="Stats" className={`${td} text-center text-(--text-muted)`} colSpan={12}>—</td>;
   return (
     <>
       <td data-label="G" className={`${td} text-center`}>{s.g}</td>
@@ -830,7 +905,7 @@ export const BattingStatsCells = ({ p, statsMap }: { p: Player; statsMap?: Playe
 
 export const PitchingStatsCells = ({ p, statsMap }: { p: Player; statsMap?: PlayerStatsMap }) => {
   const s = statsMap?.pitching.get(p.id);
-  if (!s) return <td data-label="Stats" className={`${td} text-center text-gray-400`} colSpan={13}>—</td>;
+  if (!s) return <td data-label="Stats" className={`${td} text-center text-(--text-muted)`} colSpan={13}>—</td>;
   return (
     <>
       <td data-label="G" className={`${td} text-center`}>{s.g}</td>
@@ -880,13 +955,13 @@ export const AllPlayersTable = ({ players, orgAbbrev, onPlayerClick, sortConfig,
     ? (hasActions ? ALL_ATTR_GROUPS_COLLEGE : ALL_ATTR_GROUPS_COLLEGE_NO_ACTIONS)
     : (hasActions ? ALL_ATTR_GROUPS : ALL_ATTR_GROUPS_NO_ACTIONS);
   return (
-    <div className="baseball-table-wrapper overflow-x-auto max-h-[70vh] overflow-y-auto">
-      <table className="w-full text-sm text-left">
+    <div className="overflow-x-auto max-h-[70vh] overflow-y-auto">
+      <table data-keep-table className="w-full text-sm text-left">
         <GroupedTableHeader groups={groups} sortConfig={sortConfig} onSort={onSort} />
         <tbody>
           {players.map((p) => (
-            <tr key={p.id} className={`border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer${isPlayerBenched(p) ? " opacity-50" : ""}`} onClick={() => onPlayerClick(p)}>
-              <InfoCells p={p} orgAbbrev={orgAbbrev} isCollege={isCollege} ageOverride={ageOverride?.(p)} onPositionOverride={onPositionOverride} />
+            <tr key={p.id} className={`${sportRowClass} cursor-pointer${isPlayerBenched(p) ? " opacity-50" : ""}`} onClick={() => onPlayerClick(p)}>
+              <InfoCells p={p} orgAbbrev={orgAbbrev} isCollege={isCollege} ageOverride={ageOverride?.(p)} onPositionOverride={onPositionOverride} onOpen={onPlayerClick} showFace={players.length <= FACE_ROW_LIMIT} />
               {category === Attributes && <AllAttrCells p={p} isFuzzed={isFuzzed} isCollege={isCollege} />}
               {category === Contracts && <><ContractCells p={p} isCollege={isCollege} /><td data-label="Stamina" className={`${td} text-center text-xs`}><StaminaBarCell value={p.stamina} isInjured={p.is_injured} /></td></>}
               {category === Stats && <><BattingStatsCells p={p} statsMap={playerStatsMap} /><td data-label="Stamina" className={`${td} text-center text-xs`}><StaminaBarCell value={p.stamina} isInjured={p.is_injured} /></td></>}
@@ -913,13 +988,13 @@ export const PositionTable = ({ players, orgAbbrev, onPlayerClick, sortConfig, o
     ? (hasActions ? POS_POT_GROUPS : POS_POT_GROUPS_NO_ACTIONS)
     : (hasActions ? POS_ATTR_GROUPS : POS_ATTR_GROUPS_NO_ACTIONS);
   return (
-    <div className="baseball-table-wrapper overflow-x-auto max-h-[70vh] overflow-y-auto">
-      <table className="w-full text-sm text-left">
+    <div className="overflow-x-auto max-h-[70vh] overflow-y-auto">
+      <table data-keep-table className="w-full text-sm text-left">
         <GroupedTableHeader groups={groups} sortConfig={sortConfig} onSort={onSort} />
         <tbody>
           {players.map((p) => (
-            <tr key={p.id} className={`border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer${isPlayerBenched(p) ? " opacity-50" : ""}`} onClick={() => onPlayerClick(p)}>
-              <InfoCells p={p} orgAbbrev={orgAbbrev} isCollege={isCollege} ageOverride={ageOverride?.(p)} onPositionOverride={onPositionOverride} />
+            <tr key={p.id} className={`${sportRowClass} cursor-pointer${isPlayerBenched(p) ? " opacity-50" : ""}`} onClick={() => onPlayerClick(p)}>
+              <InfoCells p={p} orgAbbrev={orgAbbrev} isCollege={isCollege} ageOverride={ageOverride?.(p)} onPositionOverride={onPositionOverride} onOpen={onPlayerClick} showFace={players.length <= FACE_ROW_LIMIT} />
               {category === Attributes && <PosAttrCells p={p} isFuzzed={isFuzzed} />}
               {category === Potentials && <PosPotCells p={p} isFuzzed={isFuzzed} potFuzzed={potFuzzed} />}
               {category === Contracts && <><ContractCells p={p} isCollege={isCollege} /><td data-label="Stamina" className={`${td} text-center text-xs`}><StaminaBarCell value={p.stamina} isInjured={p.is_injured} /></td></>}
@@ -947,13 +1022,13 @@ export const PitcherTable = ({ players, orgAbbrev, onPlayerClick, sortConfig, on
     ? (hasActions ? PITCH_POT_GROUPS : PITCH_POT_GROUPS_NO_ACTIONS)
     : (hasActions ? PITCH_ATTR_GROUPS : PITCH_ATTR_GROUPS_NO_ACTIONS);
   return (
-    <div className="baseball-table-wrapper overflow-x-auto max-h-[70vh] overflow-y-auto">
-      <table className="w-full text-sm text-left">
+    <div className="overflow-x-auto max-h-[70vh] overflow-y-auto">
+      <table data-keep-table className="w-full text-sm text-left">
         <GroupedTableHeader groups={groups} sortConfig={sortConfig} onSort={onSort} />
         <tbody>
           {players.map((p) => (
-            <tr key={p.id} className={`border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer${isPlayerBenched(p) ? " opacity-50" : ""}`} onClick={() => onPlayerClick(p)}>
-              <InfoCells p={p} orgAbbrev={orgAbbrev} isCollege={isCollege} ageOverride={ageOverride?.(p)} onPositionOverride={onPositionOverride} />
+            <tr key={p.id} className={`${sportRowClass} cursor-pointer${isPlayerBenched(p) ? " opacity-50" : ""}`} onClick={() => onPlayerClick(p)}>
+              <InfoCells p={p} orgAbbrev={orgAbbrev} isCollege={isCollege} ageOverride={ageOverride?.(p)} onPositionOverride={onPositionOverride} onOpen={onPlayerClick} showFace={players.length <= FACE_ROW_LIMIT} />
               {category === Attributes && <PitchAttrCells p={p} isFuzzed={isFuzzed} />}
               {category === Potentials && <PitchPotCells p={p} isFuzzed={isFuzzed} potFuzzed={potFuzzed} />}
               {category === Contracts && <><ContractCells p={p} isCollege={isCollege} /><td data-label="Stamina" className={`${td} text-center text-xs`}><StaminaBarCell value={p.stamina} isInjured={p.is_injured} /></td></>}

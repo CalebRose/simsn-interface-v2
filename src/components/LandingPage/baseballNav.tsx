@@ -23,6 +23,7 @@ import { getTextColorBasedOnBg } from "../../_utility/getBorderClass";
 import { BaseballOrganization } from "../../models/baseball/baseballModels";
 import { displayLevel, LEVEL_ORDER } from "../../_utility/baseballHelpers";
 import { sportTeamColors } from "../Common/sportTheme";
+import { BaseballPlayerCardProvider } from "../Team/baseball/BaseballPlayerCard";
 
 type BaseballLeague = typeof SimMLB | typeof SimCollegeBaseball;
 
@@ -43,10 +44,11 @@ export const baseballNavGroups = (league: string): SportNavGroup[] => {
         label: "Your organization",
         links: [
           { label: "Roster", path: routes.MLB_TEAM },
+          { label: "Player Movement", path: routes.MLB_MOVEMENT },
           { label: "Gameplan", path: routes.MLB_GAMEPLAN },
           { label: "Finances", path: routes.MLB_FINANCIALS },
           { label: "Injuries", path: routes.MLB_INJURIES },
-          { label: "Training Camp", path: routes.MLB_TRAINING_CAMP },
+          { label: "Spring Training", path: routes.MLB_TRAINING_CAMP },
         ],
       },
       {
@@ -55,6 +57,7 @@ export const baseballNavGroups = (league: string): SportNavGroup[] => {
           { label: "Free Agency", path: routes.MLB_FREE_AGENCY },
           { label: "IFA", path: routes.MLB_IFA },
           { label: "Trades", path: routes.MLB_TRADES },
+          { label: "Pro Scouting", path: routes.MLB_PRO_SCOUTING },
           { label: "Draft", path: routes.MLB_DRAFT_ROOM },
         ],
       },
@@ -62,11 +65,11 @@ export const baseballNavGroups = (league: string): SportNavGroup[] => {
         label: "League",
         links: [
           { label: "Schedule", path: routes.MLB_SCHEDULE },
+          { label: "Calendar", path: routes.MLB_CALENDAR },
           { label: "Statistics", path: routes.MLB_STATS },
-          { label: "Playoffs", path: routes.MLB_PLAYOFFS },
-          { label: "All-Star", path: routes.MLB_ALLSTAR },
+          // The playoffs, the All-Star Game and the WBC are one page.
+          { label: "Postseason", path: routes.MLB_PLAYOFFS },
           { label: "Awards", path: routes.MLB_AWARDS },
-          { label: "WBC", path: routes.MLB_WBC },
         ],
       },
     ];
@@ -77,24 +80,29 @@ export const baseballNavGroups = (league: string): SportNavGroup[] => {
       label: "Your program",
       links: [
         { label: "Roster", path: routes.COLLEGE_BASEBALL_TEAM },
+        { label: "Classes", path: routes.COLLEGE_BASEBALL_CLASSES },
         { label: "Gameplan", path: routes.COLLEGE_BASEBALL_GAMEPLAN },
         { label: "Injuries", path: routes.COLLEGE_BASEBALL_INJURIES },
-        { label: "Training Camp", path: routes.COLLEGE_BASEBALL_TRAINING_CAMP },
+        { label: "Spring Training", path: routes.COLLEGE_BASEBALL_TRAINING_CAMP },
       ],
     },
     {
       label: "Players",
-      links: [{ label: "Recruiting", path: routes.COLLEGE_BASEBALL_RECRUITING }],
+      links: [
+        { label: "Recruiting", path: routes.COLLEGE_BASEBALL_RECRUITING },
+        {
+          label: "Transfer Portal",
+          path: routes.COLLEGE_BASEBALL_TRANSFER_PORTAL,
+        },
+      ],
     },
     {
       label: "League",
       links: [
         { label: "Schedule", path: routes.COLLEGE_BASEBALL_SCHEDULE },
+        { label: "Calendar", path: routes.COLLEGE_BASEBALL_CALENDAR },
         { label: "Statistics", path: routes.COLLEGE_BASEBALL_STATS },
-        {
-          label: "Conf. Tournament",
-          path: routes.COLLEGE_BASEBALL_CONF_TOURNAMENT,
-        },
+        // The conference tournaments are a section of the postseason page.
         { label: "Postseason", path: routes.COLLEGE_BASEBALL_PLAYOFFS },
       ],
     },
@@ -122,13 +130,29 @@ export const useBaseballOrg = (league: string) => {
 export const BaseballBanner: FC<{
   league: string;
   content: SportBannerContent | null;
+  /** The page's own chips, shown after the organisation's record. */
+  facts?: string[] | null;
   slotRef: (element: HTMLDivElement | null) => void;
   rowsRef: (element: HTMLDivElement | null) => void;
-}> = ({ league, content, slotRef, rowsRef }) => {
+  /** Where a page's section tabs go (SportBannerSections). */
+  sectionsRef?: (element: HTMLDivElement | null) => void;
+}> = ({ league, content, facts, slotRef, rowsRef, sectionsRef }) => {
   const { pathname } = useLocation();
   const { currentUser } = useAuthStore();
-  const { seasonContext } = useSimBaseballStore();
+  const { seasonContext, standings } = useSimBaseballStore();
   const { org, team, color, accent } = useBaseballOrg(league);
+  // The user's own team at a glance, unless the page is showing another
+  // team in the banner. Nothing before a game has been played.
+  const standing = team
+    ? standings.find((row) => row.team_id === team.team_id)
+    : undefined;
+  const teamFacts =
+    standing && !content?.title && standing.wins + standing.losses > 0
+      ? [
+          `${standing.wins}-${standing.losses}`,
+          standing.games_back > 0 ? `${standing.games_back} GB` : "",
+        ].filter(Boolean)
+      : [];
   const groups = baseballNavGroups(league);
   const page = sportCurrentLink(pathname, groups)?.label;
   const mlb = league === SimMLB;
@@ -146,6 +170,8 @@ export const BaseballBanner: FC<{
       accent={shownAccent}
       slotRef={slotRef}
       rowsRef={rowsRef}
+      sectionsRef={sectionsRef}
+      facts={[...teamFacts, ...(facts ?? [])]}
       logo={
         content?.logo ??
         (team
@@ -174,25 +200,33 @@ export const BaseballBanner: FC<{
 
 /**
  * Puts the baseball banner at the top of the page inside it. The page needs
- * no change for that: PageContainer shows whatever banner it is given.
+ * no change for that: PageContainer shows whatever banner it is given. It
+ * also holds the one player window every baseball page opens.
  */
 export const BaseballRouteFrame: FC<{
   league: BaseballLeague;
   children: ReactNode;
 }> = ({ league, children }) => {
-  const { host, content, slotRef, rowsRef } = useSportBannerHost();
+  const { host, content, facts, slotRef, rowsRef, sectionsRef } =
+    useSportBannerHost();
   return (
     <PageBannerContext.Provider
       value={
         <BaseballBanner
           league={league}
           content={content}
+          facts={facts}
           slotRef={slotRef}
           rowsRef={rowsRef}
+          sectionsRef={sectionsRef}
         />
       }
     >
-      <SportBannerHostProvider value={host}>{children}</SportBannerHostProvider>
+      <SportBannerHostProvider value={host}>
+        <BaseballPlayerCardProvider league={league}>
+          {children}
+        </BaseballPlayerCardProvider>
+      </SportBannerHostProvider>
     </PageBannerContext.Provider>
   );
 };

@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Border } from "../../../_design/Borders";
 import { Text } from "../../../_design/Typography";
 import { PageContainer } from "../../../_design/Container";
 import {
   SportBannerRows,
+  SportBannerSections,
   useSportBannerContent,
+  useSportSectionTab,
 } from "../../Common/SportBanner";
+import { useBaseballPractice } from "../../../_hooks/useBaseballPractice";
 import {
   BaseballLevelTabs,
   useBaseballOrg,
 } from "../../LandingPage/baseballNav";
-import { TabGroup, Tab } from "../../../_design/Tabs";
 import { SimCollegeBaseball, SimMLB } from "../../../_constants/constants";
 import { getLogo } from "../../../_utility/getLogo";
 import { useSimBaseballStore } from "../../../context/SimBaseballContext";
@@ -18,21 +19,27 @@ import { useAuthStore } from "../../../context/AuthContext";
 import { displayLevel, LEVEL_ORDER } from "../../../_utility/baseballHelpers";
 import { BaseballService } from "../../../_services/baseballService";
 import { Player, PlayerRatings } from "../../../models/baseball/baseballModels";
-import {
-  GAMEPLAN_TABS,
-  DEFENSE_LINEUP_TAB,
-  SAMPLE_LINEUPS_TAB,
-  PITCHING_TAB,
-  PLAYER_STRATEGY_TAB,
-} from "./BaseballGameplanConstants";
-import { DefenseAndLineupTab } from "./tabs/DefenseAndLineupTab";
-import { SampleLineupsTab } from "./tabs/SampleLineupsTab";
-import { PitchingTab } from "./tabs/PitchingTab";
-import { PlayerStrategyTab } from "./tabs/PlayerStrategyTab";
+import { LineupBoard } from "./lineup/LineupBoard";
+import { PitchingStaffBoard } from "./pitching/PitchingStaffBoard";
+import { PlayerTacticsBoard } from "./tactics/PlayerTacticsBoard";
+import { TeamTacticsBoard } from "./tactics/TeamTacticsBoard";
 
 interface BaseballGameplanPageProps {
   league: string;
 }
+
+type GameplanSection = "lineup" | "pitching" | "tactics";
+
+// The gameplan's sections, on the banner: what changes week to week first,
+// what is set once and left last.
+const SECTIONS: ReadonlyArray<readonly [GameplanSection, string]> = [
+  ["lineup", "Lineup & defense"],
+  ["pitching", "Pitching staff"],
+  ["tactics", "Tactics"],
+];
+
+const DISCARD_PROMPT =
+  "You have unsaved gameplan changes. Leave and discard them?";
 
 export const BaseballGameplanPage = ({ league }: BaseballGameplanPageProps) => {
   const { currentUser } = useAuthStore();
@@ -50,8 +57,26 @@ export const BaseballGameplanPage = ({ league }: BaseballGameplanPageProps) => {
     }
   }, [organization?.id, loadBootstrapForOrg]);
 
-  const [selectedTab, setSelectedTab] = useState(DEFENSE_LINEUP_TAB);
+  const [section, setSectionTab] = useSportSectionTab(SECTIONS, "lineup");
   const [selectedLevel, setSelectedLevel] = useState<string | null>(null);
+
+  // The open section holds unsaved work; changing section or level, or
+  // leaving the site, would lose it, so each asks first. Tactics shows two
+  // boards at once, each with its own save, so each reports on its own.
+  const [lineupDirty, setLineupDirty] = useState(false);
+  const [teamTacticsDirty, setTeamTacticsDirty] = useState(false);
+  const [playerTacticsDirty, setPlayerTacticsDirty] = useState(false);
+  const dirty = lineupDirty || teamTacticsDirty || playerTacticsDirty;
+  const mayLeaveLineup = () => !dirty || window.confirm(DISCARD_PROMPT);
+  const setSection = (next: GameplanSection) => {
+    if (next !== section && mayLeaveLineup()) setSectionTab(next);
+  };
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   // Default to highest available level
   const activeLevel = useMemo(() => {
@@ -97,6 +122,8 @@ export const BaseballGameplanPage = ({ league }: BaseballGameplanPageProps) => {
 
   const orgId = organization?.id ?? 0;
   const leagueYearId = seasonContext?.current_league_year_id ?? 0;
+  // Positional familiarity for the organisation's own players.
+  const practice = useBaseballPractice(orgId || null);
 
   const isPotentialsPrecise = (data: any): boolean => {
     if (data.visibility_context?.potentials_precise) return true;
@@ -285,49 +312,83 @@ export const BaseballGameplanPage = ({ league }: BaseballGameplanPageProps) => {
 
   return (
     <PageContainer>
-      <div className="flex-col w-full md:mb-6 px-2 sm:px-4 md:px-0">
+      <div className="flex w-full flex-col gap-2 px-2 md:mb-6 md:px-0">
         <SportBannerRows>
           <BaseballLevelTabs
             league={league}
             org={organization}
             activeLevel={activeLevel}
-            onSelect={(level) =>
-              setSelectedLevel(level === "mlb" ? null : level)
-            }
+            onSelect={(level) => {
+              const next = level === "mlb" ? null : level;
+              if (next !== selectedLevel && mayLeaveLineup()) {
+                setSelectedLevel(next);
+              }
+            }}
             color={bannerColors.color}
             accent={bannerColors.accent}
           />
         </SportBannerRows>
-        {/* Tabs + Content */}
-        <Border classes="p-4">
-          <TabGroup classes="mb-4">
-            {GAMEPLAN_TABS.map((tab) => (
-              <Tab
-                key={tab}
-                label={tab}
-                selected={selectedTab === tab}
-                setSelected={setSelectedTab}
-              />
-            ))}
-          </TabGroup>
+        <SportBannerSections
+          tabs={SECTIONS}
+          value={section}
+          onChange={setSection}
+        />
 
-          {selectedTab === DEFENSE_LINEUP_TAB && activeTeamId && (
-            <DefenseAndLineupTab teamId={activeTeamId} players={levelPlayers} />
-          )}
-          {selectedTab === SAMPLE_LINEUPS_TAB && activeTeamId && (
-            <SampleLineupsTab teamId={activeTeamId} players={levelPlayers} />
-          )}
-          {selectedTab === PITCHING_TAB && activeTeamId && (
-            <PitchingTab teamId={activeTeamId} players={levelPlayers} />
-          )}
-          {selectedTab === PLAYER_STRATEGY_TAB && (
-            <PlayerStrategyTab
-              orgId={organization.id}
-              players={levelPlayers}
-              levelLabel={activeLevel}
-            />
-          )}
-        </Border>
+        {section === "lineup" && activeTeamId && (
+          <LineupBoard
+            // A level is its own team with its own plan.
+            key={activeTeamId}
+            teamId={activeTeamId}
+            players={levelPlayers}
+            practice={practice}
+            onDirtyChange={setLineupDirty}
+          />
+        )}
+        {section === "pitching" && activeTeamId && (
+          <PitchingStaffBoard
+            key={activeTeamId}
+            teamId={activeTeamId}
+            players={levelPlayers}
+            onDirtyChange={setLineupDirty}
+          />
+        )}
+        {section === "tactics" && (
+          // The team's few defaults first, then each player's own settings.
+          <div className="flex flex-col gap-4">
+            {activeTeamId && (
+              <section aria-labelledby="gameplan-team-tactics" className="flex flex-col gap-2">
+                <h2
+                  id="gameplan-team-tactics"
+                  className="px-1 text-left text-base font-semibold text-(--text-primary)"
+                >
+                  Team tactics
+                </h2>
+                <TeamTacticsBoard
+                  key={activeTeamId}
+                  teamId={activeTeamId}
+                  onDirtyChange={setTeamTacticsDirty}
+                />
+              </section>
+            )}
+            <section aria-labelledby="gameplan-player-tactics" className="flex flex-col gap-2">
+              <h2
+                id="gameplan-player-tactics"
+                className="px-1 text-left text-base font-semibold text-(--text-primary)"
+              >
+                Player tactics
+              </h2>
+              {/* Tactics belong to the organisation, so edits to one level's
+                  players are not lost by looking at another's; the level
+                  switch still asks, because the list changes under them. */}
+              <PlayerTacticsBoard
+                orgId={organization.id}
+                players={levelPlayers}
+                levelLabel={activeLevel}
+                onDirtyChange={setPlayerTacticsDirty}
+              />
+            </section>
+          </div>
+        )}
       </div>
     </PageContainer>
   );

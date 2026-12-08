@@ -1257,10 +1257,59 @@ export interface VbCoachLookup {
   }>;
 }
 
+export type VbCalendarStatus = "next" | "scheduled" | "on_hold";
+
+/**
+ * One upcoming step of the league, from GET /leagues/:id/calendar. A college
+ * or a pro league id returns both leagues' steps, each with its LeagueID.
+ */
+export interface VbCalendarEvent {
+  /** Ends with the step's kind: "...:recruiting", "...:portal", "...:draft". */
+  EventID: string;
+  LeagueID: number;
+  Title: string;
+  Category: string;
+  /** ISO UTC. For a match day, its first start window. Null while on hold. */
+  StartsAt: string | null;
+  EndsAt: string | null;
+  Status: VbCalendarStatus;
+  /** In a later season: its date moves if the league is held between seasons. */
+  Projected: boolean;
+  Season: number;
+  Phase: VbPhase;
+  Week: number;
+  Day: number;
+  /** A match day's start windows, ISO UTC. */
+  Windows: string[];
+  Round: string | null;
+}
+
+export interface VbCalendarResponse {
+  LeagueID: number;
+  CollegeLeagueID: number;
+  ProLeagueID: number | null;
+  GeneratedAt: string;
+  TimeZone: string;
+  Categories: Array<{ Key: string; Label: string }>;
+  Events: VbCalendarEvent[];
+}
+
 // Public reads. Season defaults to the league clock's current season.
 export const VolleyballService = {
   getLeagues: () => vbGet<VbLeague[]>("/leagues"),
   getClock: (leagueId: number) => vbGet<VbClock>(`/leagues/${leagueId}/clock`),
+  /** Upcoming league steps. The API allows a window of at most 400 days. */
+  getCalendar: (
+    leagueId: number,
+    window: { from: Date; to: Date; categories?: readonly string[] },
+  ) =>
+    vbGet<VbCalendarResponse>(
+      `/leagues/${leagueId}/calendar${query({
+        From: window.from.toISOString(),
+        To: window.to.toISOString(),
+        Categories: window.categories?.join(","),
+      })}`,
+    ),
   getConferences: (leagueId: number) =>
     vbGet<VbConference[]>(`/leagues/${leagueId}/conferences`),
   getTeams: (leagueId: number) => vbGet<VbTeam[]>(`/teams?LeagueID=${leagueId}`),

@@ -1,4 +1,4 @@
-import { FC, useCallback, useMemo, useState } from "react";
+import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Modal } from "../../../_design/Modal";
 import { Button, ButtonGroup } from "../../../_design/Buttons";
 import { Text } from "../../../_design/Typography";
@@ -9,6 +9,7 @@ import { Player, BaseballSeasonContext } from "../../../models/baseball/baseball
 import { RosterWarning, TransactionPlayerPatch } from "../../../models/baseball/baseballTransactionModels";
 import { ScoutingActionType, ScoutingBudget } from "../../../models/baseball/baseballScoutingModels";
 import { ContractDemand } from "../../../models/baseball/baseballFreeAgencyModels";
+import { TransferPortalState } from "../../../models/baseball/baseballTransferPortalModels";
 import { BaseballService } from "../../../_services/baseballService";
 import { displayLevel, LEVEL_ORDER, LEVEL_TO_NUMERIC, SCOUTING_ACTION_LABELS, SCOUTING_ACTION_COSTS } from "../../../_utility/baseballHelpers";
 import { enqueueSnackbar } from "notistack";
@@ -22,7 +23,6 @@ import { SelectOption } from "../../../_hooks/useSelectStyles";
 export type TransactionAction =
   | "promote"
   | "demote"
-  | "redshirt"
   | "ir_place"
   | "ir_activate"
   | "release"
@@ -94,8 +94,6 @@ export const BaseballTransactionModal: FC<BaseballTransactionModalProps> = (prop
     case "promote":
     case "demote":
       return <MoveToLevelModal {...props} />;
-    case "redshirt":
-      return <RedshirtModal {...props} />;
     case "ir_place":
     case "ir_activate":
     case "release":
@@ -221,6 +219,36 @@ const ConfirmationModal: FC<
   const [isSubmitting, setIsSubmitting] = useState(false);
   const name = `${player.firstname} ${player.lastname}`;
 
+  // A college player cut while the transfer portal is running goes into it
+  // instead of being released outright.
+  const isCollegeCut =
+    type === "release" &&
+    (player.league_level === "college" || player.current_level === 3);
+  const [portal, setPortal] = useState<TransferPortalState | null>(null);
+  const [portalChecked, setPortalChecked] = useState(false);
+  useEffect(() => {
+    if (!isCollegeCut || !isOpen) return;
+    let current = true;
+    setPortalChecked(false);
+    BaseballService.GetTransferPortalState()
+      .then((state) => {
+        if (current) setPortal(state);
+      })
+      .catch((cause: unknown) => {
+        console.error("Baseball roster: transfer portal state failed to load", cause);
+        if (current) setPortal(null);
+      })
+      .finally(() => {
+        if (current) setPortalChecked(true);
+      });
+    return () => {
+      current = false;
+    };
+  }, [isCollegeCut, isOpen]);
+  const toPortal =
+    isCollegeCut &&
+    Boolean(portal?.installed && portal.enabled && portal.status !== "complete");
+
   const config: Record<ConfirmationType, { title: string; warning: string; confirmVariant: "success" | "danger" }> = {
     ir_place: {
       title: `Place ${name} on Injured Reserve?`,
@@ -232,11 +260,23 @@ const ConfirmationModal: FC<
       warning: `${name} will be activated from the injured reserve and returned to active duty.`,
       confirmVariant: "success",
     },
-    release: {
-      title: `Release ${name}?`,
-      warning: `WARNING: ${name} will be released from your organization. Guaranteed money on the contract will continue to flow through your books. This action cannot be undone.`,
-      confirmVariant: "danger",
-    },
+    release: toPortal
+      ? {
+          title: `Cut ${name} to the transfer portal?`,
+          warning: `${name} leaves your program and enters the transfer portal, where other programs can recruit him. You cannot recruit him back this year. This cannot be undone.`,
+          confirmVariant: "danger",
+        }
+      : isCollegeCut
+        ? {
+            title: `Cut ${name}?`,
+            warning: `WARNING: ${name} will be cut from your program. This action cannot be undone.`,
+            confirmVariant: "danger",
+          }
+        : {
+            title: `Release ${name}?`,
+            warning: `WARNING: ${name} will be released from your organization. If no club claims them on waivers, you keep paying the contract until it ends, even after they sign elsewhere. This action cannot be undone.`,
+            confirmVariant: "danger",
+          },
   };
 
   const { title, warning, confirmVariant } = config[type];
@@ -261,6 +301,24 @@ const ConfirmationModal: FC<
         patch = res.player;
         enqueueSnackbar(`${name} activated from IR`, { variant: "success", autoHideDuration: 3000 });
         showRosterWarning(res.roster_warning);
+      } else if (toPortal) {
+        await BaseballService.CutToTransferPortal(
+          orgId,
+          player.id,
+          seasonContext.current_league_year_id,
+        );
+        // Gone from every level of the roster, as a release is.
+        patch = {
+          firstname: player.firstname,
+          lastname: player.lastname,
+          ptype: player.ptype,
+          current_level: null,
+          on_ir: false,
+        };
+        enqueueSnackbar(`${name} is in the transfer portal.`, {
+          variant: "success",
+          autoHideDuration: 4000,
+        });
       } else {
         const res = await BaseballService.ReleasePlayer({
           contract_id: player.contract.id,
@@ -283,7 +341,7 @@ const ConfirmationModal: FC<
       enqueueSnackbar(err?.message || "Transaction failed", { variant: "error", autoHideDuration: 4000 });
     }
     setIsSubmitting(false);
-  }, [player, type, orgId, seasonContext, onSuccess, onClose, name]);
+  }, [player, type, orgId, seasonContext, onSuccess, onClose, name, toPortal]);
 
   return (
     <Modal
@@ -295,86 +353,18 @@ const ConfirmationModal: FC<
           <Button size="sm" variant="danger" onClick={onClose}>
             <Text variant="small">Cancel</Text>
           </Button>
-          <Button size="sm" variant={confirmVariant} onClick={handleConfirm} disabled={isSubmitting}>
-            <Text variant="small">{isSubmitting ? "Processing..." : "Confirm"}</Text>
-          </Button>
-        </ButtonGroup>
-      }
-    >
-      <Text classes={`mb-3 ${type === "release" ? "text-red-500" : ""}`}>{warning}</Text>
-    </Modal>
-  );
-};
-
-// ═══════════════════════════════════════════════
-// Redshirt (college only) — adds a year of eligibility/contract
-// ═══════════════════════════════════════════════
-
-const RedshirtModal: FC<Omit<BaseballTransactionModalProps, "action">> = ({
-  isOpen,
-  onClose,
-  player,
-  seasonContext,
-  onSuccess,
-}) => {
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const name = `${player.firstname} ${player.lastname}`;
-
-  const handleConfirm = useCallback(async () => {
-    if (!player.contract) return;
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const res = await BaseballService.RedshirtPlayer({
-        contract_id: player.contract.id,
-        league_year_id: seasonContext.current_league_year_id,
-      });
-      enqueueSnackbar(
-        `${name} redshirted (${res.years}-year contract)`,
-        { variant: "success", autoHideDuration: 3000 },
-      );
-      onSuccess(player.id, res.player);
-      onClose();
-    } catch (err: any) {
-      // Surface the backend validation message inline (e.g. "Player is already
-      // redshirted", "Cannot redshirt a finished contract").
-      const message = err?.message || "Failed to redshirt player";
-      setError(message);
-      enqueueSnackbar(message, { variant: "error", autoHideDuration: 4000 });
-    }
-    setIsSubmitting(false);
-  }, [player, seasonContext, onSuccess, onClose, name]);
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={`Redshirt ${name}?`}
-      actions={
-        <ButtonGroup>
-          <Button size="sm" variant="danger" onClick={onClose}>
-            <Text variant="small">Cancel</Text>
-          </Button>
           <Button
             size="sm"
-            variant="success"
+            variant={confirmVariant}
             onClick={handleConfirm}
-            disabled={isSubmitting}
+            disabled={isSubmitting || (isCollegeCut && !portalChecked)}
           >
             <Text variant="small">{isSubmitting ? "Processing..." : "Confirm"}</Text>
           </Button>
         </ButtonGroup>
       }
     >
-      <Text classes="mb-3">
-        Redshirt this player? Adds a year to their eligibility/contract.
-      </Text>
-      {error && (
-        <Text variant="small" classes="mt-1 text-red-500">
-          {error}
-        </Text>
-      )}
+      <Text classes={`mb-3 ${type === "release" ? "text-red-500" : ""}`}>{warning}</Text>
     </Modal>
   );
 };
@@ -418,7 +408,8 @@ const BuyoutModal: FC<Omit<BaseballTransactionModalProps, "action">> = ({
         org_id: orgId,
         buyout_amount: numAmount,
         league_year_id: seasonContext.current_league_year_id,
-        game_week_id: seasonContext.current_week_index,
+        // The offseason has no game week; the API books the buyout without one.
+        game_week_id: seasonContext.current_week_index || undefined,
       });
       enqueueSnackbar(
         `${name} bought out for $${(res.buyout_amount / 1_000_000).toFixed(2)}M`,

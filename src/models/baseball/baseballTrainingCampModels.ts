@@ -41,6 +41,9 @@ export interface TrainingCampFocusResponse {
     org_id: number;
     league_year_id: number;
     with_focus: number;
+    /** True once the preseason camp has run: every focus is then final. */
+    camp_applied?: boolean;
+    camp_applied_at?: string | null;
     players: TrainingCampPlayer[];
 }
 

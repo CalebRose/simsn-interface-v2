@@ -1,5 +1,10 @@
-import { useEffect, useState, useMemo } from "react";
-import { Modal } from "../../../_design/Modal";
+import {
+  Dispatch,
+  SetStateAction,
+  useEffect,
+  useState,
+  useMemo,
+} from "react";
 import { TabGroup, Tab } from "../../../_design/Tabs";
 import { Text } from "../../../_design/Typography";
 import { BaseballService } from "../../../_services/baseballService";
@@ -13,6 +18,7 @@ import {
   PbpV2Result,
 } from "../../../models/baseball/baseballStatsModels";
 import { getLogo } from "../../../_utility/getLogo";
+import { BaseballGameReplay } from "./BaseballGameReplay";
 import {
   League,
   SimMLB,
@@ -34,23 +40,38 @@ const POS_DISPLAY: Record<string, string> = {
   startingpitcher: "P",
 };
 
+export type BaseballGameTab = "Box Score" | "Play-by-Play" | "Replay";
+
 interface Props {
-  gameId: number | null;
-  isOpen: boolean;
-  onClose: () => void;
+  gameId: number;
   league: string;
   IsRetro?: boolean;
   onPlayerClick?: (playerId: number) => void;
+  /** The open tab. The page keeps it in the URL, so a link can open the replay. */
+  tab: BaseballGameTab;
+  onTabChange: (tab: BaseballGameTab) => void;
+  /** Start the replay at this matchup number (from the URL). */
+  replayMatchup?: number | null;
 }
 
-export const BaseballBoxScoreModal = ({
+/**
+ * One game: box score, play-by-play and replay. The body of the routed game
+ * page (BaseballGamePage); it used to be a modal over the schedule.
+ */
+export const BaseballGameView = ({
   gameId,
-  isOpen,
-  onClose,
   league,
   IsRetro,
   onPlayerClick,
+  tab: activeTab,
+  onTabChange,
+  replayMatchup,
 }: Props) => {
+  // Tab takes a state setter; ours hands the choice up to the page.
+  const setActiveTab: Dispatch<SetStateAction<string>> = (next) =>
+    onTabChange(
+      (typeof next === "function" ? next(activeTab) : next) as BaseballGameTab,
+    );
   const [boxScore, setBoxScore] = useState<BoxScoreResponse | null>(null);
   const [atBats, setAtBats] = useState<PbpV2AtBat[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -63,21 +84,19 @@ export const BaseballBoxScoreModal = ({
   const [eventsRequested, setEventsRequested] = useState(false);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("Box Score");
+  // The at-bat picked with "Watch" in the play-by-play; the replay starts there.
+  const [replayActionId, setReplayActionId] = useState<number | null>(null);
 
   const leagueType = league === SimMLB ? SimMLB : SimCollegeBaseball;
 
   // Load boxscore (without PBP for speed — PBP comes from the v2 endpoint)
   useEffect(() => {
-    if (!isOpen || !gameId) {
-      setBoxScore(null);
-      setAtBats(null);
-      setEventsBySeq(null);
-      setEventsRequested(false);
-      setError(null);
-      setActiveTab("Box Score");
-      return;
-    }
+    setBoxScore(null);
+    setAtBats(null);
+    setEventsBySeq(null);
+    setEventsRequested(false);
+    setError(null);
+    setReplayActionId(null);
     const load = async () => {
       setIsLoading(true);
       setError(null);
@@ -90,7 +109,7 @@ export const BaseballBoxScoreModal = ({
       setIsLoading(false);
     };
     load();
-  }, [isOpen, gameId]);
+  }, [gameId]);
 
   // Lazy-load the lean v2 at-bat feed when the tab is first selected
   useEffect(() => {
@@ -137,13 +156,10 @@ export const BaseballBoxScoreModal = ({
     : "Box Score";
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={title}
-      maxWidth="max-w-5xl"
-      classes="max-h-[85vh] overflow-y-auto mx-2 sm:mx-auto p-3! sm:p-6!"
-    >
+    <div className="w-full max-w-5xl mx-auto">
+      <Text variant="h5" classes="mb-3">
+        {title}
+      </Text>
       {isLoading && (
         <div className="flex items-center justify-center py-12">
           <Text variant="body" classes="text-gray-400">
@@ -172,6 +188,11 @@ export const BaseballBoxScoreModal = ({
               selected={activeTab === "Play-by-Play"}
               setSelected={setActiveTab}
             />
+            <Tab
+              label="Replay"
+              selected={activeTab === "Replay"}
+              setSelected={setActiveTab}
+            />
           </TabGroup>
 
           {activeTab === "Box Score" && (
@@ -192,11 +213,23 @@ export const BaseballBoxScoreModal = ({
               eventsLoading={eventsLoading}
               onRequestEvents={() => setEventsRequested(true)}
               onPlayerClick={onPlayerClick}
+              onWatch={(seq) => {
+                setReplayActionId(seq);
+                setActiveTab("Replay");
+              }}
+            />
+          )}
+          {/* Mounted only while its tab is open, so playback stops on leaving it. */}
+          {activeTab === "Replay" && (
+            <BaseballGameReplay
+              gameId={gameId}
+              actionId={replayActionId}
+              matchup={replayActionId == null ? replayMatchup : null}
             />
           )}
         </div>
       )}
-    </Modal>
+    </div>
   );
 };
 
@@ -1136,6 +1169,7 @@ const AtBatRow = ({
   events,
   eventsLoading,
   onPlayerClick,
+  onWatch,
 }: {
   ab: PbpV2AtBat;
   awayAbbrev: string;
@@ -1145,6 +1179,7 @@ const AtBatRow = ({
   events?: PbpV2Event[];
   eventsLoading: boolean;
   onPlayerClick?: (playerId: number) => void;
+  onWatch?: (seq: number) => void;
 }) => {
   const scored = (ab.runs_scored?.length ?? 0) > 0;
   const hasError = (ab.result_detail?.errors?.length ?? 0) > 0;
@@ -1184,6 +1219,19 @@ const AtBatRow = ({
           )}
         </div>
 
+        {onWatch && (
+          <button
+            type="button"
+            className="shrink-0 text-[10px] font-semibold text-blue-500 hover:text-blue-400 hover:underline pt-0.5"
+            onClick={(e) => {
+              e.stopPropagation();
+              onWatch(ab.seq);
+            }}
+            title="Watch this at-bat in the replay"
+          >
+            Watch
+          </button>
+        )}
         <span className="text-gray-400 text-[10px] shrink-0 pt-0.5">
           {expanded ? "▼" : "▶"}
         </span>
@@ -1225,6 +1273,7 @@ const PlayByPlayTab = ({
   eventsLoading,
   onRequestEvents,
   onPlayerClick,
+  onWatch,
 }: {
   atBats: PbpV2AtBat[] | null;
   isLoading: boolean;
@@ -1234,6 +1283,7 @@ const PlayByPlayTab = ({
   eventsLoading: boolean;
   onRequestEvents: () => void;
   onPlayerClick?: (playerId: number) => void;
+  onWatch?: (seq: number) => void;
 }) => {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [expandedSeqs, setExpandedSeqs] = useState<Set<number>>(new Set());
@@ -1385,6 +1435,7 @@ const PlayByPlayTab = ({
                         events={events}
                         eventsLoading={eventsLoading}
                         onPlayerClick={onPlayerClick}
+                        onWatch={onWatch}
                       />
                     );
                   })}

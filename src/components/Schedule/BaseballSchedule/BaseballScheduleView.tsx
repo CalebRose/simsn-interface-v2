@@ -1,44 +1,64 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useModal } from "../../../_hooks/useModal";
-import { PlayerModal } from "../../Team/baseball/PlayerModal";
-import { ScoutingBudget } from "../../../models/baseball/baseballScoutingModels";
-import { Border } from "../../../_design/Borders";
-import { Text } from "../../../_design/Typography";
-import { PillButton, ButtonGroup } from "../../../_design/Buttons";
+/**
+ * The baseball schedule: the league's games or one team's, by day, week,
+ * month or season. What is shown is kept in the address, so a view can be
+ * linked to and coming back from a game returns to it.
+ */
+import { FC, useMemo } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { League, SimCollegeBaseball, SimMLB } from "../../../_constants/constants";
 import { PageContainer } from "../../../_design/Container";
-import { SportBannerAside } from "../../Common/SportBanner";
-import { SelectDropdown } from "../../../_design/Select";
 import { SelectOption } from "../../../_hooks/useSelectStyles";
+import {
+  useBaseballScheduleGames,
+  useBaseballScheduleSeason,
+  useBaseballScheduleSummary,
+} from "../../../_hooks/useBaseballSchedule";
+import {
+  LEVEL_ORDER,
+  LEVEL_TO_NUMERIC,
+  NUMERIC_LEVEL_MAP,
+  displayLevel,
+  getPrimaryBaseballTeam,
+  getResultsSeason,
+  knownSeasons,
+} from "../../../_utility/baseballHelpers";
+import {
+  SCHEDULE_DAYS,
+  SchedulePoint,
+  ScheduleSpan,
+  isScheduleDay,
+  nearestWeek,
+  scheduleDayLabel,
+  spanTitle,
+  spanWeekRange,
+  stepSchedule,
+} from "../../../_utility/baseballSchedule";
+import { getLogo } from "../../../_utility/getLogo";
+import { useAuthStore } from "../../../context/AuthContext";
+import { useSimBaseballStore } from "../../../context/SimBaseballContext";
 import {
   BaseballOrganization,
   BaseballSeasonContext,
-  ScheduleGame,
-  ScheduleResponse,
 } from "../../../models/baseball/baseballModels";
-import { SimMLB, SimCollegeBaseball } from "../../../_constants/constants";
-import { getLogo } from "../../../_utility/getLogo";
-import { useSimBaseballStore } from "../../../context/SimBaseballContext";
-import { useAuthStore } from "../../../context/AuthContext";
-import { getPrimaryBaseballTeam, getResultsSeason } from "../../../_utility/baseballHelpers";
-import { BaseballService } from "../../../_services/baseballService";
-import { useTeamColors } from "../../../_hooks/useTeamColors";
-import { isBrightColor } from "../../../_utility/isBrightColor";
 import {
-  type ScheduleViewMode,
-  groupGamesIntoSeries,
-  getGameResult,
-  getSeriesRecord,
-  SUBWEEK_ORDER,
-  SUBWEEK_LABELS,
-  TOTAL_WEEKS,
-  getWeekRangeForMonth,
-} from "./baseballScheduleHelpers";
-import { BaseballBoxScoreModal } from "./BaseballBoxScoreModal";
-import { SeriesDetailCard } from "./SeriesDetailCard";
-
-// ═══════════════════════════════════════════════
-// Props
-// ═══════════════════════════════════════════════
+  SportBannerAside,
+  SportBannerPicker,
+  SportBannerSections,
+  useSportSectionTab,
+} from "../../Common/SportBanner";
+import {
+  SportButton,
+  SportPanel,
+  SportSegmented,
+  SportSelect,
+} from "../../Common/SportKit";
+import { SportEmpty, SportLoad } from "../../Common/SportTable";
+import { baseballGamePath } from "./BaseballGamePage";
+import { BaseballClubLink } from "../../Team/baseball/BaseballClubLink";
+import { LeagueDay, LeagueWeek, TeamGames } from "./schedule/ScheduleGames";
+import { LeagueTable } from "./schedule/ScheduleLeagueTable";
+import { TeamCalendar } from "./schedule/ScheduleTeamCalendar";
+import { ScheduleTeams } from "./schedule/scheduleDisplay";
 
 interface BaseballScheduleViewProps {
   league: string;
@@ -46,994 +66,377 @@ interface BaseballScheduleViewProps {
   seasonContext: BaseballSeasonContext;
 }
 
-// ═══════════════════════════════════════════════
-// Result badge
-// ═══════════════════════════════════════════════
+const SPANS: ReadonlyArray<readonly [ScheduleSpan, string]> = [
+  ["day", "Day"],
+  ["week", "Week"],
+  ["month", "Month"],
+  ["season", "Season"],
+];
 
-const GAME_TYPE_BADGES: Record<string, { label: string; color: string }> = {
-  playoff: {
-    label: "PO",
-    color:
-      "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
-  },
-  allstar: {
-    label: "ASG",
-    color:
-      "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  },
-  wbc: {
-    label: "WBC",
-    color: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  },
-};
+const WHOLE_LEAGUE = "all";
+const COLLEGE_LEVEL = 3;
+const MLB_LEVEL = 9;
+/** Players not assigned to a club play no games. */
+const NO_SCHEDULE = "scraps";
 
-const GameTypeBadge = ({ gameType }: { gameType?: string }) => {
-  if (!gameType || gameType === "regular") return null;
-  const badge = GAME_TYPE_BADGES[gameType];
-  if (!badge) return null;
-  return (
-    <span
-      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm ${badge.color}`}
-    >
-      {badge.label}
-    </span>
-  );
-};
-
-const ResultBadge = ({
-  game,
-  teamId,
-  onClick,
-}: {
-  game: ScheduleGame;
-  teamId: number;
-  onClick?: (gameId: number) => void;
-}) => {
-  const r = getGameResult(game, teamId);
-  if (r.pending) return <span className="text-xs text-gray-400">—</span>;
-  if (r.cancelled) return <span className="text-xs text-gray-400">CAN</span>;
-  const isHome = game.home_team_id === teamId;
-  const teamScore = isHome ? game.home_score : game.away_score;
-  const oppScore = isHome ? game.away_score : game.home_score;
-  const label = r.won ? "W" : r.lost ? "L" : "T";
-  const color = r.won
-    ? "text-green-600 dark:text-green-400"
-    : r.lost
-      ? "text-red-600 dark:text-red-400"
-      : "text-gray-500";
-  const clickable =
-    onClick && game.game_outcome && game.game_outcome !== "CANCELLED";
-  return (
-    <span
-      className={`text-xs font-semibold ${color} ${clickable ? "cursor-pointer hover:underline" : ""}`}
-      onClick={clickable ? () => onClick(game.id) : undefined}
-    >
-      {label} {teamScore}-{oppScore}
-    </span>
-  );
-};
-
-// ═══════════════════════════════════════════════
-// Series card (weekly view)
-// ═══════════════════════════════════════════════
-
-const SeriesCard = ({
-  series,
-  teamId,
-  league,
-  IsRetro,
-  accentColor,
-  compact,
-  onGameClick,
-}: {
-  series: ReturnType<typeof groupGamesIntoSeries>[0];
-  teamId: number;
-  league: string;
-  IsRetro?: boolean;
-  accentColor?: string;
-  compact?: boolean;
-  onGameClick?: (gameId: number) => void;
-}) => {
-  const leagueType = league === SimMLB ? SimMLB : SimCollegeBaseball;
-  const isHome = series.home_team_id === teamId;
-  const oppId = isHome ? series.away_team_id : series.home_team_id;
-  const oppAbbrev = isHome ? series.away_team_abbrev : series.home_team_abbrev;
-  const oppName = isHome ? series.away_team_name : series.home_team_name;
-  const oppLogo = getLogo(leagueType, oppId, IsRetro);
-  const record = getSeriesRecord(series, teamId);
-
-  return (
-    <div
-      className={`rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden ${compact ? "" : "max-w-lg"}`}
-    >
-      {/* Series header */}
-      <div className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
-        {oppLogo && (
-          <img
-            src={oppLogo}
-            className="w-6 h-6 object-contain"
-            alt={oppAbbrev}
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
-          />
-        )}
-        <div className="flex-1 min-w-0">
-          <Text variant="small" classes="font-semibold truncate">
-            {isHome ? "vs" : "@"} {oppName}
-          </Text>
-          <Text
-            variant="small"
-            classes="text-gray-400 dark:text-gray-500 text-xs"
-          >
-            Week {series.season_week} · {series.games.length}-game series
-          </Text>
-        </div>
-        <span
-          className="text-xs font-bold px-2 py-0.5 rounded-sm dark:text-white!"
-          style={
-            accentColor && record.label !== "—"
-              ? { backgroundColor: `${accentColor}15`, color: accentColor }
-              : undefined
-          }
-        >
-          {record.label}
-        </span>
-      </div>
-      {/* Individual games */}
-      <div className="divide-y divide-gray-100 dark:divide-gray-700">
-        {series.games.map((g) => {
-          const isGameHome = g.home_team_id === teamId;
-          return (
-            <div
-              key={g.id}
-              className="flex items-center gap-2 px-2 sm:px-3 py-1.5 text-sm"
-            >
-              <span className="text-xs text-gray-400 w-12">
-                {SUBWEEK_LABELS[g.season_subweek] ?? g.season_subweek}
-              </span>
-              <span className="flex-1 text-gray-600 dark:text-gray-300">
-                {isGameHome ? g.away_team_abbrev : `@ ${g.home_team_abbrev}`}
-              </span>
-              <ResultBadge game={g} teamId={teamId} onClick={onGameClick} />
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-};
-
-// ═══════════════════════════════════════════════
-// Game row (daily view)
-// ═══════════════════════════════════════════════
-
-const GameRow = ({
-  game,
-  teamId,
-  league,
-  IsRetro,
-  onGameClick,
-}: {
-  game: ScheduleGame;
-  teamId: number | null;
-  league: string;
-  IsRetro?: boolean;
-  onGameClick?: (gameId: number) => void;
-}) => {
-  const leagueType = league === SimMLB ? SimMLB : SimCollegeBaseball;
-  const homeLogo = getLogo(leagueType, game.home_team_id, IsRetro);
-  const awayLogo = getLogo(leagueType, game.away_team_id, IsRetro);
-  const completed = !!game.game_outcome;
-
-  const clickable =
-    completed && onGameClick && game.game_outcome !== "CANCELLED";
-
-  return (
-    <div
-      className={`flex items-center gap-3 px-3 py-2 border-b border-gray-100 dark:border-gray-700 last:border-0 ${clickable ? "cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50" : ""}`}
-      onClick={clickable ? () => onGameClick(game.id) : undefined}
-    >
-      {/* Away team */}
-      <div className="flex items-center gap-2 w-40 min-w-0">
-        {awayLogo && (
-          <img
-            src={awayLogo}
-            className="w-5 h-5 object-contain shrink-0"
-            alt=""
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
-          />
-        )}
-        <span
-          className={`text-sm truncate ${game.winning_team_id === game.away_team_id ? "font-bold" : ""}`}
-        >
-          {game.away_team_abbrev}
-        </span>
-      </div>
-      {/* Score or vs */}
-      <div className="w-20 text-center">
-        {completed ? (
-          <span className="text-sm font-semibold">
-            {game.away_score} - {game.home_score}
-          </span>
-        ) : (
-          <span className="text-xs text-gray-400">vs</span>
-        )}
-      </div>
-      {/* Home team */}
-      <div className="flex items-center gap-2 w-40 min-w-0">
-        {homeLogo && (
-          <img
-            src={homeLogo}
-            className="w-5 h-5 object-contain shrink-0"
-            alt=""
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
-          />
-        )}
-        <span
-          className={`text-sm truncate ${game.winning_team_id === game.home_team_id ? "font-bold" : ""}`}
-        >
-          {game.home_team_abbrev}
-        </span>
-      </div>
-      {/* Game type badge */}
-      <GameTypeBadge gameType={game.game_type} />
-      {/* Result badge (when filtered to a team) */}
-      {teamId && (
-        <ResultBadge game={game} teamId={teamId} onClick={onGameClick} />
-      )}
-    </div>
-  );
-};
-
-// ═══════════════════════════════════════════════
-// Calendar cell (monthly view)
-// ═══════════════════════════════════════════════
-
-const CalendarCell = ({
-  game,
-  teamId,
-  onGameClick,
-}: {
-  game?: ScheduleGame;
-  teamId: number | null;
-  onGameClick?: (gameId: number) => void;
-}) => {
-  if (!game) {
-    return (
-      <td className="px-2 py-3 text-center text-gray-300 dark:text-gray-600 text-xs border border-gray-100 dark:border-gray-700">
-        —
-      </td>
-    );
-  }
-
-  if (!teamId) {
-    return (
-      <td className="px-2 py-3 text-center text-xs border border-gray-100 dark:border-gray-700">
-        {game.away_team_abbrev} @ {game.home_team_abbrev}
-      </td>
-    );
-  }
-
-  const isHome = game.home_team_id === teamId;
-  const oppAbbrev = isHome ? game.away_team_abbrev : game.home_team_abbrev;
-  const prefix = isHome ? "vs" : "@";
-  const r = getGameResult(game, teamId);
-  const teamScore = isHome ? game.home_score : game.away_score;
-  const oppScore = isHome ? game.away_score : game.home_score;
-
-  let bgColor = "";
-  let textColor = "";
-  if (r.won) {
-    bgColor = "bg-green-50 dark:bg-green-900/20";
-    textColor = "text-green-700 dark:text-green-400";
-  } else if (r.lost) {
-    bgColor = "bg-red-50 dark:bg-red-900/20";
-    textColor = "text-red-700 dark:text-red-400";
-  } else if (r.cancelled) {
-    bgColor = "bg-gray-100 dark:bg-gray-800";
-    textColor = "text-gray-400";
-  }
-
-  const clickable = onGameClick && !r.pending && !r.cancelled;
-
-  return (
-    <td
-      className={`px-2 py-2 text-center border border-gray-100 dark:border-gray-700 ${bgColor} ${clickable ? "cursor-pointer hover:opacity-80" : ""}`}
-      onClick={clickable ? () => onGameClick(game.id) : undefined}
-    >
-      <div className="text-xs font-medium">
-        {prefix} {oppAbbrev}
-      </div>
-      {game.game_type && game.game_type !== "regular" && (
-        <GameTypeBadge gameType={game.game_type} />
-      )}
-      {r.pending ? (
-        <div className="text-xs text-gray-400 mt-0.5">—</div>
-      ) : (
-        <div className={`text-xs font-semibold mt-0.5 ${textColor}`}>
-          {r.cancelled
-            ? "CAN"
-            : `${r.won ? "W" : r.lost ? "L" : "T"} ${teamScore}-${oppScore}`}
-        </div>
-      )}
-    </td>
-  );
-};
-
-// ═══════════════════════════════════════════════
-// Main component
-// ═══════════════════════════════════════════════
-
-export const BaseballScheduleView = ({
+export const BaseballScheduleView: FC<BaseballScheduleViewProps> = ({
   league,
   organization,
   seasonContext,
-}: BaseballScheduleViewProps) => {
+}) => {
   const { currentUser } = useAuthStore();
   const { allTeams } = useSimBaseballStore();
+  const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
+  const college = league === SimCollegeBaseball;
 
-  const isCollege = league === SimCollegeBaseball;
-  const primaryTeam = getPrimaryBaseballTeam(organization);
-  const defaultTeamId = primaryTeam?.team_id ?? null;
-
-  // --- Player modal ---
-  const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
-  const [modalPlayerId, setModalPlayerId] = useState<number | null>(null);
-  const [scoutingBudget, setScoutingBudget] = useState<ScoutingBudget | null>(
-    null,
-  );
-  const orgId = organization.id;
-  const leagueYearId = seasonContext.current_league_year_id;
-
-  const refreshBudget = useCallback(() => {
-    if (orgId && leagueYearId) {
-      BaseballService.GetScoutingBudget(orgId, leagueYearId)
-        .then(setScoutingBudget)
-        .catch(() => {});
-    }
-  }, [orgId, leagueYearId]);
-
-  useEffect(() => {
-    refreshBudget();
-  }, [refreshBudget]);
-
-  const openPlayerModal = useCallback(
-    (playerId: number) => {
-      setModalPlayerId(playerId);
-      handleOpenModal();
-    },
-    [handleOpenModal],
-  );
-
-  // --- Team color theming ---
-  const teamColorsById = useMemo(() => {
-    const map: Record<number, { colorOne: string; colorTwo: string }> = {};
-    for (const t of allTeams ?? []) {
-      map[t.team_id] = {
-        colorOne: t.color_one ?? "#4B5563",
-        colorTwo: t.color_two ?? "#4B5563",
-      };
-    }
-    return map;
-  }, [allTeams]);
-
-  const teamColors = useTeamColors(
-    primaryTeam?.color_one ?? undefined,
-    primaryTeam?.color_two ?? undefined,
-    primaryTeam?.color_three ?? undefined,
-  );
-  let headerColor = teamColors.One;
-  let borderColor = teamColors.Two;
-  if (isBrightColor(headerColor)) {
-    [headerColor, borderColor] = [borderColor, headerColor];
-  }
-
-  // During the offseason the calendar is on Y+1 (week 0, no games yet), so the
-  // schedule shows the last season with results, opened on the full season.
+  // During the offseason the calendar is on next year, which has no results
+  // yet, so the page opens on the last season played, as a whole.
   const resultsSeason = getResultsSeason(seasonContext);
-  const scheduleYear = resultsSeason.leagueYear;
-  const currentWeek = resultsSeason.isPastSeason
-    ? null
-    : seasonContext.current_week_index;
-
-  // --- State ---
-  const [viewMode, setViewMode] = useState<ScheduleViewMode>(
-    resultsSeason.isPastSeason ? "season" : "weekly",
-  );
-  const [selectedWeek, setSelectedWeek] = useState(
-    currentWeek && currentWeek > 0 ? currentWeek : 1,
-  );
-  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(
-    defaultTeamId,
-  );
-  const [selectedSubweek, setSelectedSubweek] = useState<string>("a");
-  const [scheduleData, setScheduleData] = useState<ScheduleResponse | null>(
-    null,
-  );
-  const [isLoading, setIsLoading] = useState(true);
-  const [boxScoreGameId, setBoxScoreGameId] = useState<number | null>(null);
-
-  // --- League level ---
-  const defaultLevel = isCollege ? 3 : 9;
-
-  // --- Team options ---
-  const teamOptions = useMemo(() => {
-    const leagueLevel = defaultLevel;
-    const teams = (allTeams ?? []).filter((t) => t.team_level === leagueLevel);
-    const opts: SelectOption[] = [{ value: "__all__", label: "All Teams" }];
-    for (const t of teams.sort((a, b) =>
-      a.team_full_name.localeCompare(b.team_full_name),
-    )) {
-      opts.push({ value: String(t.team_id), label: t.team_full_name });
-    }
-    return opts;
-  }, [allTeams, defaultLevel]);
-
-  const selectedTeamOption = useMemo(() => {
-    if (!selectedTeamId)
-      return teamOptions.find((o) => o.value === "__all__") ?? null;
-    return teamOptions.find((o) => o.value === String(selectedTeamId)) ?? null;
-  }, [teamOptions, selectedTeamId]);
-
-  // --- Fetch schedule ---
-  const fetchSchedule = useCallback(
-    async (weekStart?: number, weekEnd?: number) => {
-      setIsLoading(true);
-      try {
-        const data = await BaseballService.GetSchedule({
-          season_year: scheduleYear,
-          league_level: defaultLevel,
-          team_id: selectedTeamId ?? undefined,
-          week_start: weekStart,
-          week_end: weekEnd,
-          page_size: 500,
-        });
-        setScheduleData(data);
-      } catch (e) {
-        console.error("Failed to load schedule", e);
-      }
-      setIsLoading(false);
-    },
-    [scheduleYear, defaultLevel, selectedTeamId],
+  const [span, setSpan] = useSportSectionTab(
+    SPANS,
+    resultsSeason.isPastSeason ? "season" : "week",
   );
 
-  // Refetch when view/week/month/team changes
-  useEffect(() => {
-    if (viewMode === "weekly" || viewMode === "daily") {
-      fetchSchedule(selectedWeek, selectedWeek);
-    } else {
-      // season: fetch everything
-      fetchSchedule(1, TOTAL_WEEKS);
-    }
-  }, [viewMode, selectedWeek, fetchSchedule]);
-
-  // --- Derived data ---
-  const games = scheduleData?.games ?? [];
-
-  const weeklySeriesList = useMemo(() => {
-    const weekGames = games.filter((g) => g.season_week === selectedWeek);
-    return groupGamesIntoSeries(weekGames);
-  }, [games, selectedWeek]);
-
-  const dailyGames = useMemo(() => {
-    return games.filter(
-      (g) =>
-        g.season_week === selectedWeek && g.season_subweek === selectedSubweek,
+  /** Changes what is shown; a null value goes back to the default. */
+  const show = (changes: Record<string, string | number | null>) =>
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(changes)) {
+          if (value === null) next.delete(key);
+          else next.set(key, String(value));
+        }
+        return next;
+      },
+      { replace: true },
     );
-  }, [games, selectedWeek, selectedSubweek]);
 
-  // --- Logo ---
+  // ── Level (an MLB organisation's clubs each have a schedule) ──
+  const orgLevels = college
+    ? []
+    : LEVEL_ORDER.filter((key) => key !== NO_SCHEDULE && organization.teams?.[key]).map(
+        (key) => [LEVEL_TO_NUMERIC[key], displayLevel(key)] as const,
+      );
+  const askedLevel = Number(search.get("level"));
+  const level = college
+    ? COLLEGE_LEVEL
+    : orgLevels.some(([value]) => value === askedLevel)
+      ? askedLevel
+      : MLB_LEVEL;
 
-  // --- Available subweeks for the current week ---
-  const availableSubweeks = useMemo(() => {
-    const subs = new Set(
-      games
-        .filter((g) => g.season_week === selectedWeek)
-        .map((g) => g.season_subweek),
-    );
-    // Always show all 4 days so navigation is consistent
-    return SUBWEEK_ORDER.filter((s) => subs.has(s));
-  }, [games, selectedWeek]);
+  // ── Teams ──
+  const levelTeams = useMemo(
+    () =>
+      (allTeams ?? [])
+        .filter((team) => team.team_level === level)
+        .sort((a, b) => a.team_full_name.localeCompare(b.team_full_name)),
+    [allTeams, level],
+  );
+  const teamById = useMemo(
+    () => new Map(levelTeams.map((team) => [team.team_id, team])),
+    [levelTeams],
+  );
+  const ownTeamId = college
+    ? getPrimaryBaseballTeam(organization)?.team_id
+    : organization.teams?.[NUMERIC_LEVEL_MAP[level]]?.team_id;
+  const ownTeam = ownTeamId ? teamById.get(ownTeamId) : undefined;
+  const askedTeam = search.get("team");
+  const teamId =
+    askedTeam === WHOLE_LEAGUE
+      ? null
+      : teamById.has(Number(askedTeam))
+        ? Number(askedTeam)
+        : (ownTeam?.team_id ?? null);
 
-  // Reset subweek when week changes
-  useEffect(() => {
-    setSelectedSubweek("a");
-  }, [selectedWeek]);
-
-  // --- Navigation helpers ---
-  const navigateDay = (direction: 1 | -1) => {
-    const currentIdx = SUBWEEK_ORDER.indexOf(selectedSubweek);
-    const newIdx = currentIdx + direction;
-    if (newIdx >= 0 && newIdx < SUBWEEK_ORDER.length) {
-      setSelectedSubweek(SUBWEEK_ORDER[newIdx]);
-    } else if (direction === -1 && selectedWeek > 1) {
-      setSelectedWeek((w) => w - 1);
-      setSelectedSubweek(SUBWEEK_ORDER[SUBWEEK_ORDER.length - 1]);
-    } else if (direction === 1 && selectedWeek < TOTAL_WEEKS) {
-      setSelectedWeek((w) => w + 1);
-      setSelectedSubweek(SUBWEEK_ORDER[0]);
-    }
+  const teams: ScheduleTeams = {
+    name: (id, fallback) => teamById.get(id)?.team_full_name ?? fallback,
+    logo: (id) =>
+      getLogo((college ? SimCollegeBaseball : SimMLB) as League, id, currentUser?.IsRetro),
+    conference: (id) => teamById.get(id)?.conference ?? null,
+    openGame: (gameId) => navigate(baseballGamePath(league, gameId)),
+    openTeam: (id) => show({ team: id }),
   };
 
-  const navigatorLabel =
-    viewMode === "daily" ? "Day" : viewMode === "season" ? "Season" : "Week";
+  // ── Season ──
+  const askedSeason = Number(search.get("season"));
+  const seasonYear = askedSeason > 0 ? askedSeason : resultsSeason.leagueYear;
+  const season = useBaseballScheduleSeason(seasonYear, level, teamId);
+  const seasonYears = [
+    ...new Set([
+      ...(season.seasons ?? []),
+      ...knownSeasons(seasonContext).map((known) => known.year),
+      seasonYear,
+    ]),
+  ].sort((a, b) => b - a);
+  const seasonOptions: SelectOption[] = seasonYears.map((year) => ({
+    value: String(year),
+    label: String(year),
+  }));
 
-  // --- Calendar grid data for monthly + season views ---
-  const calendarGameMap = useMemo(() => {
-    if (viewMode !== "season") return new Map<string, ScheduleGame>();
-    const map = new Map<string, ScheduleGame>();
-    for (const g of games) {
-      const key = `${g.season_week}-${g.season_subweek}`;
-      if (selectedTeamId) {
-        if (
-          g.home_team_id === selectedTeamId ||
-          g.away_team_id === selectedTeamId
-        ) {
-          map.set(key, g);
+  // ── Where in the season ──
+  const weeks = season.weeks ?? [];
+  const currentWeek =
+    seasonYear === seasonContext.league_year && seasonContext.current_week_index > 0
+      ? seasonContext.current_week_index
+      : null;
+  const askedWeek = Number(search.get("week"));
+  const askedDay = search.get("day");
+  const point: SchedulePoint = {
+    week: nearestWeek(weeks, askedWeek > 0 ? askedWeek : (currentWeek ?? weeks[0] ?? 1)),
+    day: isScheduleDay(askedDay) ? askedDay : "a",
+  };
+  const goTo = (to: SchedulePoint) => show({ week: to.week, day: to.day });
+  const previous = stepSchedule(span, point, -1, weeks);
+  const next = stepSchedule(span, point, 1, weeks);
+  const title = spanTitle(span, point, seasonYear);
+  const range = spanWeekRange(span, point, weeks);
+
+  // ── Conference (college, league-wide) ──
+  const conferences = useMemo(
+    () =>
+      [
+        ...new Set(
+          levelTeams
+            .map((team) => team.conference)
+            .filter((name): name is string => Boolean(name)),
+        ),
+      ].sort(),
+    [levelTeams],
+  );
+  const askedConference = search.get("conf");
+  const conference =
+    !college || teamId !== null || askedConference === WHOLE_LEAGUE
+      ? null
+      : conferences.includes(askedConference ?? "")
+        ? askedConference
+        : (ownTeam?.conference ?? null);
+
+  // ── Data: a list of games, or (league-wide months and seasons) a summary ──
+  const ready = season.weeks !== null && weeks.length > 0;
+  const summarised = teamId === null && (span === "month" || span === "season");
+  const gamesAnswer = useBaseballScheduleGames(
+    ready && !summarised
+      ? {
+          seasonYear,
+          leagueLevel: level,
+          teamId,
+          weeks: range,
+          day: span === "day" ? point.day : undefined,
         }
-      } else {
-        if (!map.has(key)) map.set(key, g);
-      }
-    }
-    return map;
-  }, [games, selectedTeamId, viewMode]);
+      : null,
+  );
+  const summaryAnswer = useBaseballScheduleSummary(
+    ready && summarised ? { seasonYear, leagueLevel: level, weeks: range } : null,
+    conference,
+  );
+  const games =
+    conference === null
+      ? gamesAnswer.games
+      : gamesAnswer.games.filter(
+          (game) =>
+            teams.conference(game.home_team_id) === conference ||
+            teams.conference(game.away_team_id) === conference,
+        );
 
-  // --- Render ---
+  const teamOptions: SelectOption[] = [
+    { value: WHOLE_LEAGUE, label: "Whole league" },
+    ...levelTeams.map((team) => ({
+      value: String(team.team_id),
+      label: team.team_full_name,
+    })),
+  ];
+  const conferenceOptions: SelectOption[] = [
+    { value: WHOLE_LEAGUE, label: "All conferences" },
+    ...conferences.map((name) => ({ value: name, label: name })),
+  ];
+
   return (
     <PageContainer>
-      <div className="flex-col w-[95vw] sm:w-[90vw] md:w-full md:mb-6 px-2">
-        {/* The page's controls sit on the banner; the banner names the page. */}
+      <div className="flex w-full flex-col gap-2 px-2 md:mb-6 md:px-0">
         <SportBannerAside>
-          <div className="w-full sm:w-72">
-            <SelectDropdown
-              options={teamOptions}
-              value={selectedTeamOption}
-              onChange={(opt) => {
-                if (!opt) return;
-                const v = (opt as SelectOption).value;
-                setSelectedTeamId(v === "__all__" ? null : Number(v));
-              }}
-              isSearchable
-              placeholder="Filter by team..."
-              styles={{
-                control: (base: any, state: any) => ({
-                  ...base,
-                  minWidth: "14rem",
-                  backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
-                  borderColor: state.isFocused ? borderColor : "#4A5568",
-                }),
-              }}
-            />
-          </div>
-        </SportBannerAside>
-
-        {/* Controls */}
-        <Border
-          classes="p-4 mb-2"
-          styles={{ borderTop: `3px solid ${headerColor}` }}
-        >
-          <div className="flex flex-wrap items-center gap-4">
-            {/* View mode */}
-            <div>
-              <Text variant="small" classes="font-semibold mb-1">
-                View
-              </Text>
-              <ButtonGroup>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={viewMode === "daily"}
-                  onClick={() => setViewMode("daily")}
-                >
-                  <Text variant="small">Daily</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={viewMode === "weekly"}
-                  onClick={() => setViewMode("weekly")}
-                >
-                  <Text variant="small">Weekly</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={viewMode === "season"}
-                  onClick={() => setViewMode("season")}
-                >
-                  <Text variant="small">Season</Text>
-                </PillButton>
-              </ButtonGroup>
-            </div>
-
-            {resultsSeason.isPastSeason && (
-              <Text variant="small" classes="text-gray-500 dark:text-gray-400">
-                Offseason: showing the {scheduleYear} season.
-              </Text>
-            )}
-
-            {/* Navigator (hidden for season — shows everything) */}
-            {viewMode !== "season" && (
-              <div className="flex items-center gap-2">
-                <Text variant="small" classes="font-semibold">
-                  {navigatorLabel}
-                </Text>
-
-                {/* Daily: sequential day navigation across weeks */}
-                {viewMode === "daily" && (
-                  <>
-                    <button
-                      onClick={() => navigateDay(-1)}
-                      disabled={selectedWeek <= 1 && selectedSubweek === "a"}
-                      className="px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-30 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer disabled:cursor-default"
-                    >
-                      ←
-                    </button>
-                    <span className="text-sm font-semibold min-w-32 text-center">
-                      Week {selectedWeek} · {SUBWEEK_LABELS[selectedSubweek]}
-                    </span>
-                    <button
-                      onClick={() => navigateDay(1)}
-                      disabled={
-                        selectedWeek >= TOTAL_WEEKS && selectedSubweek === "d"
-                      }
-                      className="px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-30 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer disabled:cursor-default"
-                    >
-                      →
-                    </button>
-                  </>
-                )}
-
-                {/* Weekly: week-by-week navigation */}
-                {viewMode === "weekly" && (
-                  <>
-                    <button
-                      onClick={() => setSelectedWeek((w) => Math.max(1, w - 1))}
-                      disabled={selectedWeek <= 1}
-                      className="px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-30 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer disabled:cursor-default"
-                    >
-                      ←
-                    </button>
-                    <span className="text-sm font-semibold min-w-12 text-center">
-                      {selectedWeek}
-                    </span>
-                    <button
-                      onClick={() =>
-                        setSelectedWeek((w) => Math.min(TOTAL_WEEKS, w + 1))
-                      }
-                      disabled={selectedWeek >= TOTAL_WEEKS}
-                      className="px-2 py-1 rounded-sm border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-30 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer disabled:cursor-default"
-                    >
-                      →
-                    </button>
-                  </>
-                )}
-
-                {/* Current week indicator */}
-                {viewMode === "weekly" &&
-                  selectedWeek === currentWeek && (
-                    <span className="text-xs text-green-600 dark:text-green-400 font-medium">
-                      Current
-                    </span>
-                  )}
-              </div>
-            )}
-
-            {/* Day selector pills (daily view) */}
-            {viewMode === "daily" && (
-              <div>
-                <Text variant="small" classes="font-semibold mb-1">
-                  Jump to
-                </Text>
-                <ButtonGroup>
-                  {SUBWEEK_ORDER.map((sw) => (
-                    <PillButton
-                      key={sw}
-                      variant="primaryOutline"
-                      isSelected={selectedSubweek === sw}
-                      onClick={() => setSelectedSubweek(sw)}
-                    >
-                      <Text variant="small">{SUBWEEK_LABELS[sw]}</Text>
-                    </PillButton>
-                  ))}
-                </ButtonGroup>
-              </div>
-            )}
-          </div>
-        </Border>
-
-        {/* Content */}
-        <Border
-          classes="p-4"
-          styles={{ borderTop: `3px solid ${headerColor}` }}
-        >
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Text variant="body" classes="text-gray-500 dark:text-gray-400">
-                Loading schedule...
-              </Text>
-            </div>
-          ) : (
-            <>
-              {/* Weekly view */}
-              {viewMode === "weekly" &&
-                (weeklySeriesList.length === 0 ? (
-                  <Text
-                    variant="body-small"
-                    classes="text-gray-400 py-8 text-center"
-                  >
-                    No games found for Week {selectedWeek}.
-                  </Text>
-                ) : (
-                  <div className="flex flex-col gap-4">
-                    {weeklySeriesList.map((series) => (
-                      <SeriesDetailCard
-                        key={`${series.season_week}-${series.home_team_id}-${series.away_team_id}`}
-                        series={series}
-                        teamId={selectedTeamId ?? series.home_team_id}
-                        league={league}
-                        isRetro={currentUser?.IsRetro}
-                        accentColor={headerColor}
-                        teamColorsById={teamColorsById}
-                        onGameClick={setBoxScoreGameId}
-                      />
-                    ))}
-                  </div>
-                ))}
-
-              {/* Daily view */}
-              {viewMode === "daily" &&
-                (dailyGames.length === 0 ? (
-                  <Text
-                    variant="body-small"
-                    classes="text-gray-400 py-8 text-center"
-                  >
-                    No games on {SUBWEEK_LABELS[selectedSubweek]} of Week{" "}
-                    {selectedWeek}.
-                  </Text>
-                ) : (
-                  <div className="flex flex-col gap-4">
-                    {dailyGames.map((g) => (
-                      <SeriesDetailCard
-                        key={g.id}
-                        series={{
-                          season_week: g.season_week,
-                          home_team_id: g.home_team_id,
-                          home_team_abbrev: g.home_team_abbrev,
-                          home_team_name: g.home_team_name,
-                          away_team_id: g.away_team_id,
-                          away_team_abbrev: g.away_team_abbrev,
-                          away_team_name: g.away_team_name,
-                          games: [g],
-                        }}
-                        teamId={selectedTeamId ?? g.home_team_id}
-                        league={league}
-                        isRetro={currentUser?.IsRetro}
-                        accentColor={headerColor}
-                        teamColorsById={teamColorsById}
-                        onGameClick={setBoxScoreGameId}
-                      />
-                    ))}
-                  </div>
-                ))}
-
-              {/* Season calendar grid */}
-              {viewMode === "season" && (
-                <div className="overflow-x-auto space-y-6">
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map(
-                    (monthNum) => {
-                      const [mStart, mEnd] = getWeekRangeForMonth(monthNum);
-                      const weeks: number[] = [];
-                      for (let w = mStart; w <= mEnd; w++) weeks.push(w);
-
-                      // Month record
-                      let monthW = 0,
-                        monthL = 0;
-                      if (selectedTeamId) {
-                        for (const wk of weeks) {
-                          for (const sw of SUBWEEK_ORDER) {
-                            const g = calendarGameMap.get(`${wk}-${sw}`);
-                            if (g) {
-                              const r = getGameResult(g, selectedTeamId);
-                              if (r.won) monthW++;
-                              else if (r.lost) monthL++;
-                            }
-                          }
-                        }
-                      }
-
-                      return (
-                        <div key={monthNum}>
-                          {/* Month header */}
-                          <div
-                            className="flex items-center justify-between px-3 py-2 rounded-t-lg"
-                            style={{ backgroundColor: `${headerColor}15` }}
-                          >
-                            <Text variant="body" classes="font-bold">
-                              Month {monthNum}
-                            </Text>
-                            {selectedTeamId && (monthW > 0 || monthL > 0) && (
-                              <span
-                                className="text-sm font-semibold dark:text-white!"
-                                style={{ color: headerColor }}
-                              >
-                                {monthW}-{monthL}
-                              </span>
-                            )}
-                          </div>
-                          <table className="w-full border-collapse">
-                            <thead>
-                              <tr className="border-b-2 border-gray-200 dark:border-gray-600">
-                                <th className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase text-left">
-                                  Week
-                                </th>
-                                {SUBWEEK_ORDER.map((sw) => (
-                                  <th
-                                    key={sw}
-                                    className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase text-center min-w-20"
-                                  >
-                                    {SUBWEEK_LABELS[sw]}
-                                  </th>
-                                ))}
-                                {selectedTeamId && (
-                                  <th className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase text-center">
-                                    Record
-                                  </th>
-                                )}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {weeks.map((weekNum) => {
-                                const isCurrent =
-                                  weekNum === currentWeek;
-                                let weekRecord = "";
-                                if (selectedTeamId) {
-                                  let w = 0,
-                                    l = 0;
-                                  for (const sw of SUBWEEK_ORDER) {
-                                    const g = calendarGameMap.get(
-                                      `${weekNum}-${sw}`,
-                                    );
-                                    if (g) {
-                                      const r = getGameResult(
-                                        g,
-                                        selectedTeamId,
-                                      );
-                                      if (r.won) w++;
-                                      else if (r.lost) l++;
-                                    }
-                                  }
-                                  if (w > 0 || l > 0) weekRecord = `${w}-${l}`;
-                                }
-                                return (
-                                  <tr
-                                    key={weekNum}
-                                    className={
-                                      isCurrent
-                                        ? "bg-blue-50/50 dark:bg-blue-900/10"
-                                        : ""
-                                    }
-                                  >
-                                    <td className="px-3 py-2 text-sm font-medium whitespace-nowrap border border-gray-100 dark:border-gray-700">
-                                      Wk {weekNum}
-                                      {isCurrent && (
-                                        <span className="ml-1 text-xs text-green-600 dark:text-green-400">
-                                          ●
-                                        </span>
-                                      )}
-                                    </td>
-                                    {SUBWEEK_ORDER.map((sw) => (
-                                      <CalendarCell
-                                        key={sw}
-                                        game={calendarGameMap.get(
-                                          `${weekNum}-${sw}`,
-                                        )}
-                                        teamId={selectedTeamId}
-                                        onGameClick={setBoxScoreGameId}
-                                      />
-                                    ))}
-                                    {selectedTeamId && (
-                                      <td className="px-3 py-2 text-sm text-center font-medium border border-gray-100 dark:border-gray-700">
-                                        {weekRecord || "—"}
-                                      </td>
-                                    )}
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                            {/* Month summary footer */}
-                            {selectedTeamId && (
-                              <tfoot>
-                                <tr className="border-t-2 border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-800/50">
-                                  <td
-                                    className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase"
-                                    colSpan={SUBWEEK_ORDER.length + 1}
-                                  >
-                                    Month {monthNum} Total
-                                  </td>
-                                  <td className="px-3 py-2 text-sm text-center font-bold">
-                                    {monthW > 0 || monthL > 0
-                                      ? `${monthW}-${monthL}`
-                                      : "—"}
-                                  </td>
-                                </tr>
-                              </tfoot>
-                            )}
-                          </table>
-                        </div>
-                      );
-                    },
-                  )}
-
-                  {/* Season totals */}
-                  {selectedTeamId && (
-                    <div
-                      className="flex items-center justify-between px-4 py-3 rounded-lg"
-                      style={{
-                        backgroundColor: `${headerColor}20`,
-                        border: `2px solid ${headerColor}`,
-                      }}
-                    >
-                      <Text variant="body" classes="font-bold">
-                        Season Total
-                      </Text>
-                      <span
-                        className="text-base font-bold dark:text-white!"
-                        style={{ color: headerColor }}
-                      >
-                        {(() => {
-                          let w = 0,
-                            l = 0;
-                          for (let wk = 1; wk <= TOTAL_WEEKS; wk++) {
-                            for (const sw of SUBWEEK_ORDER) {
-                              const g = calendarGameMap.get(`${wk}-${sw}`);
-                              if (g && selectedTeamId) {
-                                const r = getGameResult(g, selectedTeamId);
-                                if (r.won) w++;
-                                else if (r.lost) l++;
-                              }
-                            }
-                          }
-                          return w > 0 || l > 0 ? `${w}-${l}` : "—";
-                        })()}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </Border>
-
-        {/* Box Score Modal */}
-        <BaseballBoxScoreModal
-          gameId={boxScoreGameId}
-          isOpen={boxScoreGameId !== null}
-          onClose={() => setBoxScoreGameId(null)}
-          league={league}
-          IsRetro={currentUser?.IsRetro}
-          onPlayerClick={openPlayerModal}
-        />
-
-        {/* Player Modal */}
-        {modalPlayerId != null && (
-          <PlayerModal
-            isOpen={isModalOpen}
-            onClose={() => {
-              setModalPlayerId(null);
-              handleCloseModal();
+          <SportBannerPicker
+            aria-label="Team"
+            options={teamOptions}
+            value={
+              teamOptions.find(
+                (option) => option.value === (teamId === null ? WHOLE_LEAGUE : String(teamId)),
+              ) ?? null
+            }
+            onChange={(option) => {
+              if (option) show({ team: (option as SelectOption).value });
             }}
-            playerId={modalPlayerId}
-            orgId={orgId}
-            leagueYearId={leagueYearId}
-            scoutingBudget={scoutingBudget}
-            onBudgetChanged={refreshBudget}
-            league={league === SimMLB ? SimMLB : SimCollegeBaseball}
-            context="scouting"
+            isSearchable
           />
-        )}
+        </SportBannerAside>
+        <SportBannerSections tabs={SPANS} value={span} onChange={setSpan} label="Span" />
+
+        <SportPanel>
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-left">
+            <div className="w-24">
+              <SportSelect
+                aria-label="Season"
+                options={seasonOptions}
+                value={seasonOptions.find((option) => option.value === String(seasonYear)) ?? null}
+                onChange={(option) => {
+                  if (!option) return;
+                  const year = Number((option as SelectOption).value);
+                  show({
+                    season: year === resultsSeason.leagueYear ? null : year,
+                    week: null,
+                    day: null,
+                  });
+                }}
+              />
+            </div>
+            {orgLevels.length > 1 && (
+              <SportSegmented
+                options={orgLevels}
+                value={level}
+                onChange={(value) =>
+                  show({ level: value === MLB_LEVEL ? null : value, team: null })
+                }
+                label="Level"
+              />
+            )}
+            {college && teamId === null && (
+              <div className="w-56">
+                <SportSelect
+                  aria-label="Conference"
+                  options={conferenceOptions}
+                  value={
+                    conferenceOptions.find(
+                      (option) => option.value === (conference ?? WHOLE_LEAGUE),
+                    ) ?? null
+                  }
+                  onChange={(option) => {
+                    if (option) show({ conf: (option as SelectOption).value });
+                  }}
+                  isSearchable
+                />
+              </div>
+            )}
+            {span !== "season" && (
+              <div className="flex items-center gap-1">
+                <SportButton
+                  size="sm"
+                  variant="secondary"
+                  disabled={!previous}
+                  aria-label={`Previous ${span}`}
+                  onClick={() => previous && goTo(previous)}
+                >
+                  ‹
+                </SportButton>
+                <span className="min-w-28 text-center text-sm font-semibold">{title}</span>
+                <SportButton
+                  size="sm"
+                  variant="secondary"
+                  disabled={!next}
+                  aria-label={`Next ${span}`}
+                  onClick={() => next && goTo(next)}
+                >
+                  ›
+                </SportButton>
+              </div>
+            )}
+            {span === "day" && (
+              <SportSegmented
+                options={SCHEDULE_DAYS.map((day) => [day, scheduleDayLabel(day)] as const)}
+                value={point.day}
+                onChange={(day) => show({ week: point.week, day })}
+                label="Day of the week"
+              />
+            )}
+            {span !== "season" && currentWeek !== null && point.week !== currentWeek && (
+              <SportButton
+                size="sm"
+                variant="secondary"
+                onClick={() => show({ week: null, day: null })}
+              >
+                Go to this week
+              </SportButton>
+            )}
+            {seasonYear !== seasonContext.league_year && (
+              <span className="text-xs text-(--text-muted)">
+                {resultsSeason.isPastSeason && seasonYear === resultsSeason.leagueYear
+                  ? `Offseason: the ${seasonYear} season is the last one played.`
+                  : `A past season.`}
+              </span>
+            )}
+            {teamId !== null && (
+              <BaseballClubLink teamId={teamId} classes="ml-auto text-sm">
+                {teams.name(teamId, "This team")}: club page
+              </BaseballClubLink>
+            )}
+          </div>
+        </SportPanel>
+
+        <SportLoad loading={season.loading && season.weeks === null} error={season.error} rows={8}>
+          {weeks.length === 0 ? (
+            <SportPanel>
+              <SportEmpty>
+                {teamId === null
+                  ? `No games are scheduled for ${seasonYear} at this level yet.`
+                  : `This team has no games scheduled for ${seasonYear} yet.`}
+              </SportEmpty>
+            </SportPanel>
+          ) : summarised ? (
+            <SportLoad
+              loading={summaryAnswer.loading && !summaryAnswer.summary}
+              error={summaryAnswer.error}
+              rows={10}
+            >
+              <LeagueTable
+                rows={summaryAnswer.summary?.rows ?? []}
+                teams={teams}
+                by={span === "month" ? "week" : "month"}
+                title={conference ? `${title} · ${conference}` : title}
+              />
+            </SportLoad>
+          ) : (
+            <SportLoad loading={gamesAnswer.loading} error={gamesAnswer.error} rows={8}>
+              {gamesAnswer.partial && (
+                <SportPanel>
+                  <SportEmpty>
+                    There are more games than one page holds, so some are
+                    missing. Narrow to a conference or a team.
+                  </SportEmpty>
+                </SportPanel>
+              )}
+              {teamId !== null && (span === "day" || span === "week") && (
+                <TeamGames
+                  games={games}
+                  teamId={teamId}
+                  teams={teams}
+                  when={span === "day" ? "on this day" : "this week"}
+                />
+              )}
+              {teamId !== null && (span === "month" || span === "season") && (
+                <TeamCalendar
+                  games={games}
+                  teamId={teamId}
+                  teams={teams}
+                  title={title}
+                  currentWeek={currentWeek}
+                />
+              )}
+              {teamId === null && span === "day" && (
+                <LeagueDay
+                  games={games}
+                  teams={teams}
+                  title={conference ? `${title} · ${conference}` : title}
+                />
+              )}
+              {teamId === null && span === "week" && (
+                <LeagueWeek
+                  games={games}
+                  teams={teams}
+                  title={conference ? `${title} · ${conference}` : title}
+                />
+              )}
+            </SportLoad>
+          )}
+        </SportLoad>
       </div>
     </PageContainer>
   );

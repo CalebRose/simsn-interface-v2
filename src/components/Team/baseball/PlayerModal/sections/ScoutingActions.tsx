@@ -1,13 +1,14 @@
-import { FC, memo } from "react";
-import { Text } from "../../../../../_design/Typography";
-import { Border } from "../../../../../_design/Borders";
-import { PillButton } from "../../../../../_design/Buttons";
-import type { ScoutingBudget } from "../../../../../models/baseball/baseballScoutingModels";
-import type { ScoutingPlayerResponse } from "../../../../../models/baseball/baseballScoutingModels";
+import { FC } from "react";
 import {
-  SCOUTING_ACTION_LABELS,
   SCOUTING_ACTION_COSTS,
+  SCOUTING_ACTION_LABELS,
 } from "../../../../../_utility/baseballHelpers";
+import type {
+  ScoutingBudget,
+  ScoutingPlayerResponse,
+} from "../../../../../models/baseball/baseballScoutingModels";
+import { SportButton, SportChip } from "../../../../Common/SportKit";
+import { PlayerPanel } from "./playerPanels";
 
 interface ScoutingActionsProps {
   visibility: ScoutingPlayerResponse["visibility"];
@@ -16,55 +17,55 @@ interface ScoutingActionsProps {
   onUnlock: (actionType: string) => void;
 }
 
-export const ScoutingActions: FC<ScoutingActionsProps> = memo(
-  ({ visibility, scoutingBudget, isUnlocking, onUnlock }) => {
-    if (
-      !visibility ||
-      (visibility.available_actions.length === 0 &&
-        visibility.unlocked.length === 0)
-    ) {
-      return null;
-    }
-
-    return (
-      <Border classes="p-3">
-        <Text variant="small" classes="font-semibold mb-2">
-          Scouting Actions
-        </Text>
-        <div className="flex gap-2 flex-wrap">
-          {visibility.unlocked.map((action) => (
-            <PillButton key={action} variant="primaryOutline" disabled>
-              <Text variant="small" classes="text-gray-400 line-through">
-                {SCOUTING_ACTION_LABELS[action] ?? action} ✓
-              </Text>
-            </PillButton>
-          ))}
-          {visibility.available_actions.map((action) => (
-            <PillButton
+/**
+ * What the viewer's scouts can still find out about a player, at a cost in
+ * scouting points, and what they already have.
+ */
+export const ScoutingActions: FC<ScoutingActionsProps> = ({
+  visibility,
+  scoutingBudget,
+  isUnlocking,
+  onUnlock,
+}) => {
+  if (
+    !visibility ||
+    (visibility.available_actions.length === 0 && visibility.unlocked.length === 0)
+  ) {
+    return null;
+  }
+  return (
+    <PlayerPanel
+      title="Scouting"
+      aside={
+        scoutingBudget
+          ? `${scoutingBudget.remaining_points} of ${scoutingBudget.total_points} points left`
+          : undefined
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {visibility.unlocked.map((action) => (
+          <SportChip key={action}>
+            Done: {SCOUTING_ACTION_LABELS[action] ?? action}
+          </SportChip>
+        ))}
+        {visibility.available_actions.map((action) => {
+          const cost = SCOUTING_ACTION_COSTS[action];
+          const short = scoutingBudget != null && scoutingBudget.remaining_points < (cost ?? 0);
+          return (
+            <SportButton
               key={action}
-              variant="primaryOutline"
-              disabled={
-                isUnlocking ||
-                (scoutingBudget != null &&
-                  scoutingBudget.remaining_points <
-                    (SCOUTING_ACTION_COSTS[action] ?? 0))
-              }
+              size="xs"
+              variant="secondary"
+              disabled={isUnlocking || short}
+              title={short ? "Not enough scouting points left" : undefined}
               onClick={() => onUnlock(action)}
             >
-              <Text variant="small">
-                {SCOUTING_ACTION_LABELS[action] ?? action} (
-                {SCOUTING_ACTION_COSTS[action] ?? "?"} pts)
-              </Text>
-            </PillButton>
-          ))}
-        </div>
-        {scoutingBudget && (
-          <Text variant="xs" classes="text-gray-400 mt-1">
-            Budget: {scoutingBudget.remaining_points} /{" "}
-            {scoutingBudget.total_points} pts remaining
-          </Text>
-        )}
-      </Border>
-    );
-  },
-);
+              {SCOUTING_ACTION_LABELS[action] ?? action}
+              {cost != null ? ` · ${cost} points` : ""}
+            </SportButton>
+          );
+        })}
+      </div>
+    </PlayerPanel>
+  );
+};

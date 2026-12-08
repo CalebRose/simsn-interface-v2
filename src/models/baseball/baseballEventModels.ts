@@ -12,6 +12,22 @@ export interface BracketTeam {
 
 export type SeriesStatus = "pending" | "active" | "complete";
 
+/** One game of a playoff series, played or still to play. */
+export interface PlayoffSeriesGame {
+  game_id: number;
+  /** 1 for the series' first game. */
+  game_number: number;
+  season_week: number;
+  season_subweek: string;
+  home_team_id: number;
+  away_team_id: number;
+  played: boolean;
+  home_score: number | null;
+  away_score: number | null;
+  winning_team_id: number | null;
+  game_outcome: string | null;
+}
+
 export interface PlayoffSeries {
   series_id: number;
   conference: string | null; // "AL" | "NL" | null
@@ -22,6 +38,8 @@ export interface PlayoffSeries {
   series_length: number;
   status: SeriesStatus;
   winner: { id: number; abbrev: string } | null;
+  /** The series' games in order. Absent from older league servers. */
+  games?: PlayoffSeriesGame[];
 }
 
 export interface CWSBracketEntry {
@@ -32,10 +50,42 @@ export interface CWSBracketEntry {
   losses: number;
   eliminated: boolean;
   bracket_side: "winners" | "losers" | "eliminated";
+  /** The 64-team tournament: where the team was placed and how far it got. */
+  national_seed?: number | null;
+  regional_no?: number | null;
+  regional_seed?: number | null;
+  stage?: string | null;
 }
 
 export interface ConferenceTournamentData {
   rounds: Record<string, PlayoffSeries[]>;
+  /** The bracket's depth from its field size, known before it is played. */
+  total_rounds?: number;
+}
+
+/** Four teams playing double elimination: a regional, or half of the World Series. */
+export interface NcaaGroup {
+  group: string;
+  teams: CWSBracketEntry[];
+  /** Keyed by round: REG_G1, REG_WF... or MCWS_G1, MCWS_WF... */
+  rounds: Record<string, PlayoffSeries[]>;
+  champion: { id: number; abbrev: string } | null;
+  complete: boolean;
+}
+
+export interface NcaaRegional extends NcaaGroup {
+  regional_no: number;
+  host: string | null;
+  national_seed: number | null;
+}
+
+/** The college national tournament, by stage (GET playoffs/bracket, level 3). */
+export interface NcaaTournament {
+  regionals: NcaaRegional[];
+  super_regionals: (PlayoffSeries & { sr?: string | null })[];
+  mcws: Partial<Record<"A" | "B", NcaaGroup>>;
+  final: PlayoffSeries | null;
+  champion: { id: number; abbrev: string } | null;
 }
 
 export interface PlayoffBracketResponse {
@@ -44,6 +94,7 @@ export interface PlayoffBracketResponse {
   rounds: Record<string, PlayoffSeries[]>;
   cws_bracket?: CWSBracketEntry[];
   conf_tournaments?: Record<string, ConferenceTournamentData>;
+  ncaa?: NcaaTournament;
 }
 
 // --- Conference Tournament Admin responses ---
@@ -170,9 +221,13 @@ export interface AllStarGameResult {
   away_team_id: number;
   winning_team_id: number;
   game_outcome: string;
+  /** Which league was at home and away, and which won ("AL" or "NL"). */
+  home_label?: string;
+  away_label?: string;
+  winner_label?: string;
 }
 
-export type AllStarStatus = "setup" | "roster_ready" | "complete";
+export type AllStarStatus = "setup" | "roster_ready" | "complete" | "completed";
 
 export interface AllStarResultsResponse {
   event_id: number;

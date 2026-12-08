@@ -1,186 +1,250 @@
-import { FC, useCallback, useEffect, useMemo, useState } from "react";
+import { FC, useEffect, useState } from "react";
+import { enqueueSnackbar } from "notistack";
 import { Modal } from "../../../../_design/Modal";
-import { Text } from "../../../../_design/Typography";
-import { Border } from "../../../../_design/Borders";
-import { Button, ButtonGroup } from "../../../../_design/Buttons";
-import { stepPresets } from "../../../Common/MoneyInput";
-import { CurrencyInput } from "../FreeAgency/CurrencyInput";
 import { BaseballService } from "../../../../_services/baseballService";
-import { useSnackbar } from "notistack";
-import type { IFAAuctionPhase, IFAMyOffer } from "../../../../models/baseball/baseballIFAModels";
+import {
+  IFAPhase,
+  IFA_PHASE_LABELS,
+  ifaOfferProblems,
+  ifaPoolForOffer,
+} from "../../../../_utility/baseballIFA";
+import { formatMoney } from "../../../../_utility/baseballMoney";
+import { displayLevelFromId } from "../../../../_utility/baseballHelpers";
+import { IFARules } from "../../../../models/baseball/baseballIFAModels";
+import { MoneyInput, stepPresets } from "../../../Common/MoneyInput";
+import { SportButton } from "../../../Common/SportKit";
+import { SportFact } from "../../../Common/SportTable";
+import { gameplanError } from "../../../Gameplan/BaseballGameplan/gameplanControls";
+import { IFAStars } from "./ifaDisplay";
 
-interface IFAOfferModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+/** The player an offer is for, and where the club stands with him. */
+export interface IFAOfferTarget {
+  playerId: number;
   playerName: string;
-  auctionId: number;
-  phase: IFAAuctionPhase;
   starRating: number;
   slotValue: number;
-  existingOffer: IFAMyOffer | null;
-  orgId: number;
-  leagueYearId: number;
-  poolRemaining: number;
-  onSuccess: () => void;
+  /** Null when nobody has opened an auction for him yet. */
+  auctionId: number | null;
+  phase: IFAPhase | null;
+  /** The club's active offer, which a new one replaces. */
+  myBonus: number | null;
 }
 
-const formatCurrency = (val: number): string => {
-  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(1)}M`;
-  if (val >= 1_000) return `$${(val / 1_000).toFixed(0)}K`;
-  return `$${val.toLocaleString()}`;
-};
+interface IFAOfferModalProps {
+  target: IFAOfferTarget;
+  orgId: number;
+  leagueYearId: number;
+  /** The club's pool left after its other commitments. */
+  poolRemaining: number;
+  rules: IFARules | undefined;
+  username: string | undefined;
+  onClose: () => void;
+  /** Called after an offer is made, changed or withdrawn. */
+  onDone: () => void;
+}
 
+/**
+ * One number to decide: the signing bonus. The contract itself is fixed by
+ * the league. Offering on a player nobody has bid on opens his auction.
+ */
 export const IFAOfferModal: FC<IFAOfferModalProps> = ({
-  isOpen,
-  onClose,
-  playerName,
-  auctionId,
-  phase,
-  starRating,
-  slotValue,
-  existingOffer,
+  target,
   orgId,
   leagueYearId,
   poolRemaining,
-  onSuccess,
+  rules,
+  username,
+  onClose,
+  onDone,
 }) => {
-  const { enqueueSnackbar } = useSnackbar();
-  const isUpdate = existingOffer != null;
-
-  const [bonus, setBonus] = useState(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
+  const [bonus, setBonus] = useState<number | null>(target.myBonus ?? target.slotValue);
+  const [working, setWorking] = useState<"offer" | "withdraw" | null>(null);
   useEffect(() => {
-    if (isOpen) {
-      setBonus(existingOffer ? existingOffer.bonus : slotValue);
-    }
-  }, [isOpen, existingOffer, slotValue]);
+    setBonus(target.myBonus ?? target.slotValue);
+  }, [target]);
 
-  // For updates, available pool includes the current committed amount
-  const effectiveRemaining = isUpdate
-    ? poolRemaining + (existingOffer?.bonus ?? 0)
-    : poolRemaining;
+  const isChange = target.myBonus !== null;
+  const available = ifaPoolForOffer(poolRemaining, target.myBonus);
+  const amount = bonus ?? 0;
+  const problems = ifaOfferProblems({
+    bonus: amount,
+    slotValue: target.slotValue,
+    poolRemaining,
+    existingBonus: target.myBonus,
+    phase: target.phase,
+  });
+  const unchanged = isChange && amount === target.myBonus;
+  const canWithdraw = isChange && target.phase === "open" && target.auctionId !== null;
 
-  const errors = useMemo(() => {
-    const errs: string[] = [];
-    if (bonus < slotValue) {
-      errs.push(`Bonus must be at least ${formatCurrency(slotValue)} (slot value)`);
-    }
-    if (bonus > effectiveRemaining) {
-      errs.push(`Bonus exceeds available pool (${formatCurrency(effectiveRemaining)})`);
-    }
-    if (isUpdate && existingOffer && (phase === "listening" || phase === "finalize")) {
-      if (bonus < existingOffer.bonus) {
-        errs.push("Cannot decrease bonus in this phase");
-      }
-    }
-    return errs;
-  }, [bonus, slotValue, effectiveRemaining, isUpdate, existingOffer, phase]);
-
-  const handleConfirm = useCallback(async () => {
-    if (errors.length > 0) return;
-    setIsSubmitting(true);
+  const submit = async () => {
+    if (problems.length > 0 || unchanged) return;
+    setWorking("offer");
     try {
-      await BaseballService.SubmitIFAOffer(auctionId, {
-        org_id: orgId,
-        bonus,
-        league_year_id: leagueYearId,
-        executed_by: "user",
-      });
+      if (target.auctionId === null) {
+        await BaseballService.StartIFAAuction({
+          player_id: target.playerId,
+          league_year_id: leagueYearId,
+          org_id: orgId,
+          bonus: amount,
+          executed_by: username,
+        });
+      } else {
+        await BaseballService.SubmitIFAOffer(target.auctionId, {
+          org_id: orgId,
+          bonus: amount,
+          league_year_id: leagueYearId,
+          executed_by: username,
+        });
+      }
       enqueueSnackbar(
-        `${isUpdate ? "Updated" : "Submitted"} offer for ${playerName} — ${formatCurrency(bonus)}`,
+        `${isChange ? "Offer changed" : "Offer made"}: ${target.playerName}, ${formatMoney(amount)}.`,
         { variant: "success", autoHideDuration: 4000 },
       );
-      onSuccess();
+      onDone();
       onClose();
-    } catch (err: any) {
-      enqueueSnackbar(err?.message || "Offer failed", { variant: "error", autoHideDuration: 4000 });
+    } catch (cause: unknown) {
+      console.error(
+        `Baseball IFA: offer on player ${target.playerId} by org ${orgId} failed`,
+        cause,
+      );
+      enqueueSnackbar(gameplanError(cause, "The offer did not go through."), {
+        variant: "error",
+        autoHideDuration: 6000,
+      });
+    } finally {
+      setWorking(null);
     }
-    setIsSubmitting(false);
-  }, [errors, auctionId, orgId, bonus, leagueYearId, isUpdate, playerName, onSuccess, onClose, enqueueSnackbar]);
+  };
 
-  if (!isOpen) return null;
+  const withdraw = async () => {
+    if (target.auctionId === null) return;
+    setWorking("withdraw");
+    try {
+      await BaseballService.WithdrawIFAOffer(target.auctionId, orgId);
+      enqueueSnackbar(`Offer for ${target.playerName} withdrawn.`, {
+        variant: "success",
+        autoHideDuration: 4000,
+      });
+      onDone();
+      onClose();
+    } catch (cause: unknown) {
+      console.error(
+        `Baseball IFA: withdrawing the offer on auction ${target.auctionId} failed`,
+        cause,
+      );
+      enqueueSnackbar(gameplanError(cause, "The offer could not be withdrawn."), {
+        variant: "error",
+        autoHideDuration: 6000,
+      });
+    } finally {
+      setWorking(null);
+    }
+  };
 
   return (
     <Modal
-      isOpen={isOpen}
+      isOpen
       onClose={onClose}
-      title={`${isUpdate ? "Update" : "Make"} Offer: ${playerName}`}
-      maxWidth="sm:max-w-xl min-[1025px]:max-w-[40vw]"
+      title={`${isChange ? "Change your offer" : "Offer"}: ${target.playerName}`}
+      maxWidth="sm:max-w-xl"
       mobileSheet
       closeOnOutsideClick={false}
       footer={
-        <div className="text-start">
-          <Text variant="small">
-            Bonus: <strong>{formatCurrency(bonus)}</strong>
-            <span className="text-gray-400"> · pool left after: {formatCurrency(Math.max(0, effectiveRemaining - bonus))}</span>
-          </Text>
-          {errors.map((err) => (
-            <Text key={err} variant="xs" classes="mt-1 text-red-500">{err}</Text>
+        <div className="text-left text-sm">
+          <div>
+            Pool left after this offer:{" "}
+            <strong className={available - amount < 0 ? "text-(--accent-error)" : ""}>
+              {formatMoney(available - amount)}
+            </strong>
+          </div>
+          {problems.map((problem) => (
+            <div key={problem} role="alert" className="mt-1 text-xs text-(--accent-error)">
+              {problem}
+            </div>
           ))}
         </div>
       }
       actions={
-        <ButtonGroup>
-          <Button size="sm" variant="danger" onClick={onClose}>
-            <Text variant="small">Cancel</Text>
-          </Button>
-          <Button
+        <div className="flex flex-wrap justify-end gap-2">
+          {canWithdraw && (
+            <SportButton
+              size="sm"
+              variant="danger"
+              disabled={working !== null}
+              onClick={withdraw}
+            >
+              {working === "withdraw" ? "Withdrawing…" : "Withdraw offer"}
+            </SportButton>
+          )}
+          <SportButton size="sm" variant="secondary" onClick={onClose}>
+            Cancel
+          </SportButton>
+          <SportButton
             size="sm"
-            variant={errors.length === 0 ? "success" : "warning"}
-            onClick={handleConfirm}
-            disabled={errors.length > 0 || isSubmitting}
+            variant="success"
+            disabled={problems.length > 0 || unchanged || working !== null}
+            onClick={submit}
           >
-            <Text variant="small">{isSubmitting ? "Processing..." : isUpdate ? "Update Offer" : "Submit Offer"}</Text>
-          </Button>
-        </ButtonGroup>
+            {working === "offer" ? "Sending…" : isChange ? "Change offer" : "Make offer"}
+          </SportButton>
+        </div>
       }
     >
-      {/* Player Info */}
-      <Border direction="col" classes="p-3 mb-4 text-start">
-        <Text variant="h6" classes="mb-2">Player Info</Text>
-        <div className="flex flex-wrap gap-x-6 gap-y-1">
-          <Text variant="small">Stars: <strong>{"★".repeat(starRating)}{"☆".repeat(5 - starRating)}</strong></Text>
-          <Text variant="small">Slot Value (min): <strong>{formatCurrency(slotValue)}</strong></Text>
+      <div className="flex flex-col gap-4 text-left text-(--text-primary)">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <SportFact label="Rating">
+            <IFAStars stars={target.starRating} />
+          </SportFact>
+          <SportFact label="Slot value">{formatMoney(target.slotValue)}</SportFact>
+          <SportFact label="Your pool">{formatMoney(available)}</SportFact>
+          <SportFact label="Auction">
+            {target.phase ? IFA_PHASE_LABELS[target.phase] : "Not opened"}
+          </SportFact>
         </div>
-      </Border>
 
-      {/* Current offer */}
-      {isUpdate && existingOffer && (
-        <Border direction="col" classes="p-3 mb-4 text-start">
-          <Text variant="h6" classes="mb-2">Current Offer</Text>
-          <Text variant="small">Bonus: <strong>{formatCurrency(existingOffer.bonus)}</strong></Text>
-        </Border>
-      )}
-
-      {/* Pool + Phase */}
-      <Border direction="col" classes="p-3 mb-4 text-start">
-        <Text variant="small" classes="font-semibold mb-1">
-          Pool Available: {formatCurrency(effectiveRemaining)}
-        </Text>
-        <Text variant="small" classes="text-gray-400">
-          Phase: <span className="font-semibold capitalize">{phase}</span>
-        </Text>
-      </Border>
-
-      {/* Bonus input */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2 text-start">
-        <CurrencyInput
+        <MoneyInput
           id="ifa-offer-bonus"
           label="Signing bonus"
           value={bonus}
           onChange={setBonus}
+          invalid={problems.length > 0}
           presets={[
-            { label: "Slot value", apply: () => slotValue },
-            ...stepPresets(10_000, 100_000),
-            { label: "Whole pool", apply: () => effectiveRemaining },
+            { label: "Slot value", apply: () => target.slotValue },
+            ...stepPresets(50_000, 250_000),
+            { label: "Whole pool", apply: () => Math.max(0, available) },
           ]}
         />
-        <div className="flex flex-col justify-start">
-          <Text variant="xs" classes="text-gray-400 mb-1">Contract Terms (fixed)</Text>
-          <Text variant="small">5 years at $40,000/year</Text>
-          <Text variant="small">Assigned to Level 4 (Low Minors)</Text>
-        </div>
+
+        <ul className="list-disc pl-5 text-xs text-(--text-muted)">
+          {isChange && (
+            <li>
+              Your offer stands at {formatMoney(target.myBonus ?? 0)}.{" "}
+              {target.phase === "open"
+                ? "While the auction is open you can raise it, lower it or withdraw it."
+                : "It can only be raised now."}
+            </li>
+          )}
+          {target.auctionId === null && (
+            <li>
+              Nobody has offered on him yet. Your offer opens his auction to
+              every club.
+            </li>
+          )}
+          <li>
+            Rival clubs see that you are bidding, never how much. The bonus is
+            held from your pool until the auction ends, and paid from your
+            cash if he signs.
+          </li>
+          {rules && (
+            <li>
+              The contract is fixed: {rules.contract_years} years at{" "}
+              {formatMoney(rules.salary_per_year)} a year. He joins your
+              minor leagues (
+              {displayLevelFromId(rules.target_level) || `level ${rules.target_level}`}
+              ) and you place him from there.
+            </li>
+          )}
+        </ul>
       </div>
     </Modal>
   );

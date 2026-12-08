@@ -48,6 +48,7 @@ import {
 import { VbChoice, vbFieldClass, VbMoneyInput, VbSaveBar, useVbManaged } from "./VbManage";
 import { VbPlayerLink } from "./VbPlayerCard";
 import { VbPageShell } from "./VbPageShell";
+import { VbCalendarCountdown } from "./VolleyballCalendarPage";
 import { vbFamilies, VbGrade, vbGradeRank } from "./VbGrades";
 
 /** A season dropdown; `season` is undefined until the user picks one. */
@@ -518,7 +519,16 @@ const FreeAgencyBody: FC = () => {
 
 export const VolleyballFreeAgencyPage: FC = () => (
   <VbPageShell kind="pro" title="Free Agency">
-    {() => <FreeAgencyBody />}
+    {() => (
+      <>
+        <VbCalendarCountdown
+          kind="pro"
+          categories={["pro_offseason"]}
+          kinds={["free_agency"]}
+        />
+        <FreeAgencyBody />
+      </>
+    )}
   </VbPageShell>
 );
 
@@ -1535,6 +1545,15 @@ const DraftBody: FC = () => {
 
 export const VolleyballDraftPage: FC = () => (
   <VbPageShell kind="pro" title="Draft">
-    {() => <DraftBody />}
+    {() => (
+      <>
+        <VbCalendarCountdown
+          kind="pro"
+          categories={["pro_offseason"]}
+          kinds={["draft"]}
+        />
+        <DraftBody />
+      </>
+    )}
   </VbPageShell>
 );

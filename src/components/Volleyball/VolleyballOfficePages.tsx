@@ -33,6 +33,7 @@ import {
 import { vbLabel, vbMoney, vbShare } from "./vbFormatting";
 import { VbChoice } from "./VbManage";
 import { VbPageShell } from "./VbPageShell";
+import { VbCalendarCountdown } from "./VolleyballCalendarPage";
 import { useVbTeamPicker } from "./VbTeamPicker";
 import { VbCoachLink } from "./VbCoachLink";
 import {
@@ -185,7 +186,16 @@ const CarouselBody: FC<{ league: VbLeague }> = ({ league }) => {
 
 export const VolleyballCarouselPage: FC = () => (
   <VbPageShell kind="college" title="Coaching Changes">
-    {(league) => <CarouselBody league={league} />}
+    {(league) => (
+      <>
+        <VbCalendarCountdown
+          kind="college"
+          categories={["offseason"]}
+          kinds={["staff_market"]}
+        />
+        <CarouselBody league={league} />
+      </>
+    )}
   </VbPageShell>
 );
 

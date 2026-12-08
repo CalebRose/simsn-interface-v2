@@ -1,26 +1,50 @@
+/**
+ * The baseball player window: a quick check of one player, opened from his
+ * name anywhere. Who he is and his id, his ratings as the viewer's scouts
+ * have them, his latest season, his injuries, his awards and his contract.
+ * Everything else about him is on his player page, one press away.
+ *
+ * The same window serves free agency (with what he is asking and an offer
+ * button), international signings (the auction) and recruiting (the high
+ * school scouting steps).
+ */
 import { FC } from "react";
-import { Modal } from "../../../../_design/Modal";
-import { Text } from "../../../../_design/Typography";
-import { Button, ButtonGroup } from "../../../../_design/Buttons";
-import { Tab, TabGroup } from "../../../../_design/Tabs";
+import { useNavigate } from "react-router-dom";
 import { SimCollegeBaseball } from "../../../../_constants/constants";
-import type { ScoutingBudget } from "../../../../models/baseball/baseballScoutingModels";
+import { Modal } from "../../../../_design/Modal";
+import { UnderlineTabs } from "../../../../_design/UnderlineTabs";
+import {
+  useBaseballPlayerAwards,
+  useBaseballPlayerInjuries,
+} from "../../../../_hooks/useBaseballPlayer";
+import { ratingScaleNote } from "../../../../_utility/baseballFreeAgency";
+import { knownSeasons } from "../../../../_utility/baseballHelpers";
+import {
+  baseballPlayerPath,
+  headerFromFreeAgent,
+  headerFromProspect,
+  headerFromScouting,
+} from "../../../../_utility/baseballPlayer";
+import { useSimBaseballStore } from "../../../../context/SimBaseballContext";
 import type { FAPlayerDetailResponse } from "../../../../models/baseball/baseballFreeAgencyModels";
 import type { IFAAuctionDetail } from "../../../../models/baseball/baseballIFAModels";
-
+import type { ScoutingBudget } from "../../../../models/baseball/baseballScoutingModels";
+import { SportButton } from "../../../Common/SportKit";
+import { SportEmpty, SportLoad } from "../../../Common/SportTable";
 import { HSScoutingContent } from "../BaseballScouting/HSScoutingContent";
-import { usePlayerModalData, type PlayerModalContext } from "./usePlayerModalData";
-import { PlayerModalHeader } from "./PlayerModalHeader";
-import { ScoutingActions } from "./sections/ScoutingActions";
+import { PlayerHeader } from "./PlayerHeader";
+import { FamiliaritySection } from "./sections/FamiliaritySection";
 import { FreeAgencyInfo } from "./sections/FreeAgencyInfo";
+import { PlayerNote } from "./sections/playerPanels";
+import { ScoutingActions } from "./sections/ScoutingActions";
 import { AttributesTab } from "./tabs/AttributesTab";
-import { PotentialsTab } from "./tabs/PotentialsTab";
+import { AuctionTab } from "./tabs/AuctionTab";
+import { AwardsTab } from "./tabs/AwardsTab";
 import { ContractTab } from "./tabs/ContractTab";
 import { InjuriesTab } from "./tabs/InjuriesTab";
-import { StatisticsTab } from "./tabs/StatisticsTab";
-import { AwardsTab } from "./tabs/AwardsTab";
-import { AuctionTab } from "./tabs/AuctionTab";
-import "../baseballMobile.css";
+import { PotentialsTab } from "./tabs/PotentialsTab";
+import { SeasonTab } from "./tabs/SeasonTab";
+import { usePlayerModalData, type PlayerModalContext } from "./usePlayerModalData";
 
 export interface PlayerModalProps {
   isOpen: boolean;
@@ -48,6 +72,8 @@ export interface PlayerModalProps {
   initialTab?: string;
 }
 
+type WindowTab = "Attributes" | "Potentials" | "Season" | "Injuries" | "Awards" | "Contract";
+
 export const PlayerModal: FC<PlayerModalProps> = ({
   isOpen,
   onClose,
@@ -67,6 +93,8 @@ export const PlayerModal: FC<PlayerModalProps> = ({
   onWithdraw,
   initialTab,
 }) => {
+  const navigate = useNavigate();
+  const { seasonContext } = useSimBaseballStore();
   const data = usePlayerModalData({
     initialTab,
     playerId,
@@ -79,17 +107,13 @@ export const PlayerModal: FC<PlayerModalProps> = ({
     onBudgetChanged,
     onScouted,
   });
-
   const {
     player,
     faDetail: faDetailFetched,
     ifaDetail,
-    injuryHistory,
-    awards,
     isLoading,
+    loadError,
     isUnlocking,
-    injuryLoading,
-    awardsLoading,
     scoutingAction,
     selectedTab,
     setSelectedTab,
@@ -97,249 +121,223 @@ export const PlayerModal: FC<PlayerModalProps> = ({
     handleScoutFA,
   } = data;
 
-  // Use prop-provided faDetail when available, fall back to fetched
-  const faDetail = faDetailProp ?? faDetailFetched;
+  // His injuries are asked for with the window: the header says if he is
+  // hurt now. His awards wait for their tab.
+  const shownId = isOpen ? ifaDetail?.player_id || playerId || null : null;
+  const injuries = useBaseballPlayerInjuries(shownId);
+  const awards = useBaseballPlayerAwards(selectedTab === "Awards" ? shownId : null);
 
   if (!isOpen) return null;
 
+  // Use prop-provided faDetail when available, fall back to fetched
+  const faDetail = faDetailProp ?? faDetailFetched;
   const isCollege = league === SimCollegeBaseball;
   const bio = player?.bio;
   const vis = player?.visibility;
+  // A free agent's ratings and what the club has unlocked on him come from
+  // his free agency record: the scouting view does not track unlocks for a
+  // player without a club, so it would keep showing estimates.
+  const faView = context === "freeAgency" && faDetail ? faDetail : null;
 
-  // Build title
-  let title = "Loading...";
-  if (context === "ifa" && ifaDetail) {
-    title = ifaDetail.player_name;
-  } else if (bio) {
-    title = `#${bio.id} ${bio.firstname} ${bio.lastname}`;
-  } else if (context === "freeAgency" && faDetail) {
-    title = `${faDetail.bio.firstname} ${faDetail.bio.lastname}`;
-  }
+  const title =
+    context === "ifa" && ifaDetail
+      ? ifaDetail.player_name
+      : bio
+        ? `${bio.firstname} ${bio.lastname}`
+        : faDetail
+          ? `${faDetail.bio.firstname} ${faDetail.bio.lastname}`
+          : "Player";
 
-  // Build footer actions
-  const buildActions = () => {
-    if (context === "ifa" && ifaDetail) {
-      const myOffer = ifaDetail.offers.find((o) => o.is_mine);
-      const canOffer =
-        ifaStatus === "active" && ifaDetail.phase !== "completed";
-      const canWithdraw =
-        ifaStatus === "active" &&
-        ifaDetail.phase === "open" &&
-        myOffer?.status === "active";
-      return (
-        <ButtonGroup>
-          <Button size="sm" variant="primaryOutline" onClick={onClose}>
-            <Text variant="small">Close</Text>
-          </Button>
-          {canWithdraw && onWithdraw && (
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => onWithdraw(ifaDetail.auction_id)}
-            >
-              <Text variant="small">Withdraw</Text>
-            </Button>
+  const visit = shownId ? (
+    <SportButton
+      variant="secondary"
+      onClick={() => {
+        onClose();
+        navigate(baseballPlayerPath(league, shownId));
+      }}
+    >
+      Visit player page
+    </SportButton>
+  ) : null;
+
+  const ifaOffer = ifaDetail?.offers.find((offer) => offer.is_mine);
+  const actions = (
+    <>
+      {visit}
+      {context === "ifa" && ifaDetail ? (
+        <>
+          {ifaStatus === "active" &&
+            ifaDetail.phase === "open" &&
+            ifaOffer?.status === "active" &&
+            onWithdraw && (
+              <SportButton variant="danger" onClick={() => onWithdraw(ifaDetail.auction_id)}>
+                Withdraw offer
+              </SportButton>
+            )}
+          {ifaStatus === "active" && ifaDetail.phase !== "completed" && onMakeOfferIFA && (
+            <SportButton variant="success" onClick={() => onMakeOfferIFA(ifaDetail)}>
+              {ifaOffer ? "Change offer" : "Make an offer"}
+            </SportButton>
           )}
-          {canOffer && onMakeOfferIFA && (
-            <Button
-              size="sm"
-              variant="success"
-              onClick={() => onMakeOfferIFA(ifaDetail)}
-            >
-              <Text variant="small">
-                {myOffer ? "Update Offer" : "Make Offer"}
-              </Text>
-            </Button>
-          )}
-        </ButtonGroup>
-      );
-    }
+        </>
+      ) : (
+        onMakeOffer &&
+        faDetail?.auction && (
+          <SportButton variant="success" onClick={() => onMakeOffer(faDetail)}>
+            {faDetail.auction.my_offer ? "Change offer" : "Make an offer"}
+          </SportButton>
+        )
+      )}
+      <SportButton variant="secondary" onClick={onClose}>
+        Close
+      </SportButton>
+    </>
+  );
 
-    return (
-      <ButtonGroup>
-        <Button size="sm" variant="danger" onClick={onClose}>
-          <Text variant="small">Close</Text>
-        </Button>
-        {onMakeOffer && faDetail?.auction && (
-          <Button
-            size="sm"
-            variant="success"
-            onClick={() => onMakeOffer(faDetail)}
-          >
-            <Text variant="small">
-              {faDetail.auction.my_offer ? "Update Offer" : "Make Offer"}
-            </Text>
-          </Button>
-        )}
-      </ButtonGroup>
-    );
-  };
-
-  // Determine maxWidth based on context
-  const maxWidth =
-    context === "ifa"
-      ? "min-[1025px]:max-w-[50vw]"
-      : context === "freeAgency" && !player
-        ? "max-w-3xl"
-        : "max-w-2xl";
+  const tabs: ReadonlyArray<readonly [WindowTab, string]> = [
+    ["Attributes", "Ratings"],
+    ["Potentials", "Potential"],
+    ["Season", "Season"],
+    ["Injuries", "Injuries"],
+    ...(isCollege ? [] : ([["Awards", "Awards"]] as const)),
+    ["Contract", isCollege ? "Eligibility" : "Contract"],
+  ];
+  const tab: WindowTab = tabs.some(([key]) => key === selectedTab)
+    ? (selectedTab as WindowTab)
+    : "Attributes";
+  const nothing = !player && !ifaDetail && !faDetail;
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={title}
-      maxWidth={maxWidth}
-      actions={buildActions()}
-    >
-      {isLoading || (!player && !ifaDetail && !faDetail) ? (
-        <div className="flex items-center justify-center py-12">
-          <Text variant="body" classes="text-gray-500 dark:text-gray-400">
-            Loading player data...
-          </Text>
-        </div>
-      ) : context === "ifa" && ifaDetail ? (
-        /* IFA auction content */
-        <div className="space-y-4">
-          <PlayerModalHeader
-            player={null}
-            faDetail={null}
-            ifaDetail={ifaDetail}
-            context="ifa"
-            league={league}
-            playerId={playerId}
-          />
-          <AuctionTab detail={ifaDetail} />
-        </div>
-      ) : context === "freeAgency" && faDetail && !player ? (
-        /* FA-only content (standalone FA modal, no scouting data) */
-        <div className="space-y-4">
-          <PlayerModalHeader
-            player={null}
-            faDetail={faDetail}
-            ifaDetail={null}
-            context="freeAgency"
-            league={league}
-            playerId={playerId}
-          />
-          <FreeAgencyInfo
-            faDetail={faDetail}
-            scoutingAction={scoutingAction}
-            onScoutFA={handleScoutFA}
-          />
-        </div>
-      ) : player && vis?.pool === "hs" ? (
-        /* HS scouting content */
-        <HSScoutingContent
-          player={player}
-          orgId={orgId}
-          leagueYearId={leagueYearId}
-          scoutingBudget={scoutingBudget ?? null}
-          isUnlocking={isUnlocking}
-          onUnlock={handleUnlock}
-        />
-      ) : player ? (
-        /* Standard scouting/FA+scouting content */
-        <div className="flex flex-col gap-3">
-          <PlayerModalHeader
-            player={player}
-            faDetail={faDetail}
-            ifaDetail={null}
-            context={context}
-            league={league}
-            playerId={playerId}
-          />
-
-          <ScoutingActions
-            visibility={vis!}
-            scoutingBudget={scoutingBudget ?? null}
-            isUnlocking={isUnlocking}
-            onUnlock={handleUnlock}
-          />
-
-          {/* Tab Bar */}
-          <TabGroup classes="mb-0">
-            <Tab
-              label="Attributes"
-              selected={selectedTab === "Attributes"}
-              setSelected={setSelectedTab}
-            />
-            <Tab
-              label="Potentials"
-              selected={selectedTab === "Potentials"}
-              setSelected={setSelectedTab}
-            />
-            <Tab
-              label="Contract"
-              selected={selectedTab === "Contract"}
-              setSelected={setSelectedTab}
-            />
-            <Tab
-              label="Injuries"
-              selected={selectedTab === "Injuries"}
-              setSelected={setSelectedTab}
-            />
-            <Tab
-              label="Statistics"
-              selected={selectedTab === "Statistics"}
-              setSelected={setSelectedTab}
-            />
-            {!isCollege && (
-              <Tab
-                label="Awards"
-                selected={selectedTab === "Awards"}
-                setSelected={setSelectedTab}
+    <Modal isOpen={isOpen} onClose={onClose} title={title} maxWidth="max-w-3xl" actions={actions}>
+      {nothing && loadError ? (
+        <SportEmpty tone="error">{loadError}</SportEmpty>
+      ) : (
+        <SportLoad loading={isLoading || nothing} rows={8}>
+          {context === "ifa" && ifaDetail ? (
+            <div className="flex flex-col gap-3">
+              <PlayerHeader
+                info={headerFromProspect(ifaDetail)}
+                league={league}
+                injuries={injuries.data}
               />
-            )}
-          </TabGroup>
-
-          {/* Tab Content */}
-          {selectedTab === "Attributes" && (
-            <AttributesTab
-              pool={vis?.pool}
-              letterGrades={player.letter_grades}
-              attributes={player.attributes}
-              ptype={bio?.ptype ?? "Position"}
-              bio={bio!}
-              visibilityContext={player.visibility_context}
-              displayFormat={player.display_format}
-              unlocked={vis?.unlocked}
+              <AuctionTab detail={ifaDetail} />
+            </div>
+          ) : context === "freeAgency" && faDetail && !player ? (
+            <div className="flex flex-col gap-3">
+              <PlayerHeader
+                info={headerFromFreeAgent(playerId, faDetail.bio, faDetail.demand?.war)}
+                league={league}
+                injuries={injuries.data}
+              />
+              <FreeAgencyInfo
+                faDetail={faDetail}
+                scoutingAction={scoutingAction}
+                onScoutFA={handleScoutFA}
+              />
+            </div>
+          ) : player && vis?.pool === "hs" ? (
+            <HSScoutingContent
+              player={player}
+              orgId={orgId}
+              leagueYearId={leagueYearId}
+              scoutingBudget={scoutingBudget ?? null}
+              isUnlocking={isUnlocking}
+              onUnlock={handleUnlock}
             />
-          )}
+          ) : player && bio ? (
+            <div className="flex flex-col gap-3">
+              <PlayerHeader
+                info={headerFromScouting(
+                  playerId,
+                  player,
+                  context === "freeAgency" ? "Free agent" : undefined,
+                )}
+                league={league}
+                contract={player.contract}
+                injuries={injuries.data}
+              />
 
-          {selectedTab === "Potentials" && (
-            <PotentialsTab
-              potentials={player.potentials}
-              ptype={bio?.ptype ?? "Position"}
-              bio={bio!}
-              visibilityContext={player.visibility_context}
-              displayFormat={player.display_format}
-            />
-          )}
+              {/* A free agent has no club, and the scouting view offers no
+                  actions for a player without one; his free agency record
+                  carries them. */}
+              {context === "freeAgency" && faDetail?.scouting ? (
+                <ScoutingActions
+                  visibility={{
+                    pool: "pro",
+                    unlocked: faDetail.scouting.unlocked ?? [],
+                    available_actions: faDetail.scouting.available_actions ?? [],
+                  }}
+                  scoutingBudget={scoutingBudget ?? null}
+                  isUnlocking={scoutingAction !== null}
+                  onUnlock={(action) =>
+                    handleScoutFA(action as "pro_attrs_precise" | "pro_potential_precise")
+                  }
+                />
+              ) : (
+                <ScoutingActions
+                  visibility={vis!}
+                  scoutingBudget={scoutingBudget ?? null}
+                  isUnlocking={isUnlocking}
+                  onUnlock={handleUnlock}
+                />
+              )}
 
-          {selectedTab === "Contract" && (
-            <ContractTab
-              contract={player.contract}
-              isCollege={isCollege}
-              faDetail={faDetail}
-            />
-          )}
+              <UnderlineTabs
+                tabs={tabs}
+                value={tab}
+                onChange={(key) => setSelectedTab(key)}
+              />
 
-          {selectedTab === "Injuries" && (
-            <InjuriesTab
-              injuryHistory={injuryHistory}
-              injuryLoading={injuryLoading}
-            />
-          )}
-
-          {selectedTab === "Statistics" && (
-            <StatisticsTab player={player} />
-          )}
-
-          {selectedTab === "Awards" && !isCollege && (
-            <AwardsTab awards={awards} awardsLoading={awardsLoading} />
-          )}
-        </div>
-      ) : null}
+              {tab === "Attributes" && (
+                <>
+                  <PlayerNote>{ratingScaleNote(player.contract?.current_level)}</PlayerNote>
+                  <FamiliaritySection
+                    playerId={playerId}
+                    orgId={orgId}
+                    attributes={faView?.ratings ?? player.attributes}
+                    letterGrades={player.letter_grades}
+                  />
+                  <AttributesTab
+                    pool={vis?.pool}
+                    letterGrades={player.letter_grades}
+                    attributes={faView?.ratings ?? player.attributes}
+                    ptype={bio.ptype ?? "Position"}
+                    bio={bio}
+                    visibilityContext={player.visibility_context}
+                    displayFormat={player.display_format}
+                    unlocked={faView?.scouting?.unlocked ?? vis?.unlocked}
+                    crossRole="folded"
+                  />
+                </>
+              )}
+              {tab === "Potentials" && (
+                <PotentialsTab
+                  potentials={faView?.potentials ?? player.potentials}
+                  ptype={bio.ptype ?? "Position"}
+                  bio={bio}
+                  visibilityContext={player.visibility_context}
+                  displayFormat={player.display_format}
+                  unlocked={faView?.scouting?.unlocked ?? vis?.unlocked}
+                  crossRole="folded"
+                />
+              )}
+              {tab === "Season" && (
+                <SeasonTab player={player} seasons={knownSeasons(seasonContext)} />
+              )}
+              {tab === "Injuries" && <InjuriesTab injuries={injuries} />}
+              {tab === "Awards" && <AwardsTab awards={awards} />}
+              {tab === "Contract" && (
+                <ContractTab
+                  contract={player.contract}
+                  isCollege={isCollege}
+                  faDetail={faDetail}
+                  playerId={playerId || undefined}
+                />
+              )}
+            </div>
+          ) : null}
+        </SportLoad>
+      )}
     </Modal>
   );
 };

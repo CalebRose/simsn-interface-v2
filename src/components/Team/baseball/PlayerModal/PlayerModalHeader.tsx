@@ -1,10 +1,10 @@
 import { FC, memo, useMemo } from "react";
 import { Text } from "../../../../_design/Typography";
 import { Logo } from "../../../../_design/Logo";
-import PlayerPicture from "../../../../_utility/usePlayerFaces";
+import { SportPlayerFace } from "../../../Common/SportPlayerFace";
+import { useBaseballFace } from "../../../../_hooks/useBaseballFaces";
 import { getLogo } from "../../../../_utility/getLogo";
 import { SimMLB, SimCollegeBaseball } from "../../../../_constants/constants";
-import type { League } from "../../../../_constants/constants";
 import type { ScoutingPlayerResponse } from "../../../../models/baseball/baseballScoutingModels";
 import type { IFAAuctionDetail } from "../../../../models/baseball/baseballIFAModels";
 import type { FAPlayerDetailResponse } from "../../../../models/baseball/baseballFreeAgencyModels";
@@ -30,6 +30,9 @@ export const PlayerModalHeader: FC<PlayerModalHeaderProps> = memo(
     const { currentUser } = useAuthStore();
 
     const isFreeAgent = context === "freeAgency" || context === "ifa";
+    // Rostered players' faces come with the bootstrap; a player with no
+    // club (a free agent, a prospect) is fetched by id.
+    const face = useBaseballFace(playerId);
 
     const team = useMemo(() => {
       if (isFreeAgent) return null;
@@ -51,7 +54,8 @@ export const PlayerModalHeader: FC<PlayerModalHeaderProps> = memo(
     // IFA header
     if (context === "ifa" && ifaDetail) {
       return (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+          <SportPlayerFace face={face} classes="h-20 w-20" />
           <BioField label="Age" value={String(ifaDetail.age)} />
           <BioField
             label="Type"
@@ -77,7 +81,8 @@ export const PlayerModalHeader: FC<PlayerModalHeaderProps> = memo(
     if (context === "freeAgency" && faDetail && !player) {
       const bio = faDetail.bio;
       return (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 mb-4 text-sm text-gray-300">
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-(--text-primary)">
+          <SportPlayerFace face={face} classes="h-20 w-20" />
           <span>
             Age: <strong>{bio.age}</strong>
           </span>
@@ -109,14 +114,19 @@ export const PlayerModalHeader: FC<PlayerModalHeaderProps> = memo(
       <div className="flex gap-4">
         {/* Player Face + Team Logo */}
         <div className="flex flex-col items-center shrink-0">
-          <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-            <PlayerPicture
-              player={player}
-              playerID={playerId}
-              league={league as League}
-              team={team}
-            />
-          </div>
+          <SportPlayerFace
+            face={face}
+            colors={
+              team
+                ? {
+                    one: team.color_one,
+                    two: team.color_two,
+                    three: team.color_three,
+                  }
+                : null
+            }
+            classes="h-24 w-24 sm:h-32 sm:w-32"
+          />
           {isFreeAgent ? (
             <span className="mt-1 text-xs font-semibold text-gray-400">
               Free Agent

@@ -1,4 +1,14 @@
-import { ButtonHTMLAttributes, CSSProperties, FC, ReactNode } from "react";
+import {
+  ButtonHTMLAttributes,
+  CSSProperties,
+  FC,
+  ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { GroupBase, Props as SelectProps } from "react-select";
 import { SelectDropdown } from "../../_design/Select";
 import { SelectOption } from "../../_hooks/useSelectStyles";
@@ -319,3 +329,75 @@ export const SportSelect = <IsMulti extends boolean = false>(
     styles={{ ...sportSelectStyles, ...(props.styles ?? {}) } as never}
   />
 );
+
+/**
+ * A short explanation behind a "?" beside a heading: it opens on hover, on
+ * keyboard focus or on a tap, and Escape closes it. The note is drawn above
+ * the page, so a panel that scrolls sideways does not clip it.
+ */
+export const SportInfoTip: FC<{
+  /** The button's accessible name: "Why bonus pools differ". */
+  label: string;
+  children: ReactNode;
+}> = ({ label, children }) => {
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const open = place !== null;
+  const show = () => {
+    const box = button.current?.getBoundingClientRect();
+    if (!box) return;
+    const width = Math.min(288, window.innerWidth * 0.8);
+    setPlace({
+      top: box.bottom + 4,
+      // Keep the note on screen near the right-hand edge.
+      left: Math.max(8, Math.min(box.left, window.innerWidth - width - 8)),
+    });
+  };
+  const hide = () => setPlace(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPlace(null);
+    };
+    // The note is placed once; a scroll would leave it behind.
+    const onMove = () => setPlace(null);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
+    };
+  }, [open]);
+  return (
+    <span className="inline-flex align-middle" onMouseEnter={show} onMouseLeave={hide}>
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onClick={() => (open ? hide() : show())}
+        onFocus={show}
+        onBlur={hide}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full border-0 bg-(--sport-surface-2) p-0 text-xs font-bold normal-case text-(--text-muted) hover:border-0 hover:bg-(--sport-surface-2) hover:text-(--text-primary)"
+      >
+        ?
+      </button>
+      {place &&
+        createPortal(
+          <span
+            id={id}
+            role="tooltip"
+            style={{ top: place.top, left: place.left }}
+            className="fixed z-[1000] w-72 max-w-[80vw] rounded-md border border-(--sport-divider) bg-(--sport-surface) px-3 py-2 text-left text-xs font-normal normal-case tracking-normal text-(--text-primary) shadow-(--sport-shadow)"
+          >
+            {children}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
+};

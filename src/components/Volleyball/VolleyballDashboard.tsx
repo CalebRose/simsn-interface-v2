@@ -38,6 +38,8 @@ import { VbInboxPanel } from "./VbInbox";
 import { vbChronological } from "./VolleyballTeamTabs";
 import { useVbAiringRefresh, vbAiring, vbAiringLabel } from "./VbBroadcast";
 import { LiveBadge, sportStatePill } from "../Common/sportTheme";
+import { LeagueCalendarComingUp } from "../Common/LeagueCalendar";
+import { useVolleyballCalendarSource } from "../../_hooks/useLeagueCalendar";
 
 const NEXT_MATCHES = 3;
 
@@ -56,6 +58,7 @@ export const VbTeamDashboard: FC<VbTeamDashboardProps> = ({ team, kind }) => {
   const clock = useVbClock(kind);
   const paths = vbPaths(kind);
   useVbTeams(kind); // opponents' names and logos
+  const calendarSource = useVolleyballCalendarSource(kind);
   const schedule = useVbResource(
     clock ? `team-schedule:${team.TeamID}:${clock.Season}` : null,
     () => VolleyballService.getTeamSchedule(team.TeamID, clock!.Season),
@@ -108,79 +111,92 @@ export const VbTeamDashboard: FC<VbTeamDashboardProps> = ({ team, kind }) => {
       {/* The inbox beside the team's schedule: the last result, then what is next. */}
       <div className="grid items-start gap-3 lg:grid-cols-[3fr_2fr]">
         <VbInboxPanel kind={kind} color={team.ColorOne} />
-        <VbPanel title="Schedule" color={team.ColorOne}>
-          <VbLoad loading={schedule.loading} error={schedule.error} rows={4}>
-            <table data-keep-table className={vbTableClass}>
-              <tbody>
-                {lastMatch && lastResult && (
-                  <tr className={vbRowClass}>
-                    <td className={`${vbCell} text-(--text-muted)`}>
-                      {vbMatchWhen(lastMatch)}
-                    </td>
-                    <td className={vbCell}>
-                      {opponent(lastMatch.HomeTeamID, lastMatch.AwayTeamID)}
-                    </td>
-                    <td className={`${vbCell} text-right`}>
-                      <span
-                        {...vbLinkProps(() =>
-                          navigate(paths.match(lastMatch.MatchID)),
-                        )}
-                        className={`inline-flex items-center gap-1.5 ${vbLinkClass}`}
-                        title={vbSetScores(lastMatch, team.TeamID)}
-                      >
-                        <span
-                          className={`rounded-sm px-1.5 py-px text-[0.6rem] font-bold ${sportStatePill[lastResult.WinnerTeamID === team.TeamID ? "win" : "loss"]}`}
-                        >
-                          {lastResult.WinnerTeamID === team.TeamID ? "W" : "L"}
-                        </span>
-                        <span className="tabular-nums">
-                          {lastMatch.HomeTeamID === team.TeamID
-                            ? `${lastResult.SetsHome}–${lastResult.SetsAway}`
-                            : `${lastResult.SetsAway}–${lastResult.SetsHome}`}
-                        </span>
-                      </span>
-                    </td>
-                  </tr>
-                )}
-                {nextMatches.map((match) => {
-                  const airing = vbAiring(match, now);
-                  return (
-                    <tr key={match.MatchID} className={vbRowClass}>
-                      <td className={vbCell}>{vbMatchWhen(match)}</td>
+        {/* The team's schedule, then what the league does next. */}
+        <div className="flex min-w-0 flex-col gap-3">
+          <VbPanel title="Schedule" color={team.ColorOne}>
+            <VbLoad loading={schedule.loading} error={schedule.error} rows={4}>
+              <table data-keep-table className={vbTableClass}>
+                <tbody>
+                  {lastMatch && lastResult && (
+                    <tr className={vbRowClass}>
+                      <td className={`${vbCell} text-(--text-muted)`}>
+                        {vbMatchWhen(lastMatch)}
+                      </td>
                       <td className={vbCell}>
-                        {opponent(match.HomeTeamID, match.AwayTeamID)}
+                        {opponent(lastMatch.HomeTeamID, lastMatch.AwayTeamID)}
                       </td>
                       <td className={`${vbCell} text-right`}>
                         <span
                           {...vbLinkProps(() =>
-                            navigate(paths.match(match.MatchID)),
+                            navigate(paths.match(lastMatch.MatchID)),
                           )}
-                          className={vbLinkClass}
+                          className={`inline-flex items-center gap-1.5 ${vbLinkClass}`}
+                          title={vbSetScores(lastMatch, team.TeamID)}
                         >
-                          {airing?.state === "live" ? (
-                            <LiveBadge label="Watch live" />
-                          ) : airing ? (
-                            vbAiringLabel(airing)
-                          ) : (
-                            "Preview"
-                          )}
+                          <span
+                            className={`rounded-sm px-1.5 py-px text-[0.6rem] font-bold ${sportStatePill[lastResult.WinnerTeamID === team.TeamID ? "win" : "loss"]}`}
+                          >
+                            {lastResult.WinnerTeamID === team.TeamID ? "W" : "L"}
+                          </span>
+                          <span className="tabular-nums">
+                            {lastMatch.HomeTeamID === team.TeamID
+                              ? `${lastResult.SetsHome}–${lastResult.SetsAway}`
+                              : `${lastResult.SetsAway}–${lastResult.SetsHome}`}
+                          </span>
                         </span>
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            {!lastMatch && !nextMatches.length && (
-              <VbEmpty>No matches are scheduled yet.</VbEmpty>
-            )}
-            {lastMatch && !nextMatches.length && (
-              <div className="px-3 py-2 text-left text-xs text-(--text-muted)">
-                No more matches are scheduled this season.
-              </div>
-            )}
-          </VbLoad>
-        </VbPanel>
+                  )}
+                  {nextMatches.map((match) => {
+                    const airing = vbAiring(match, now);
+                    return (
+                      <tr key={match.MatchID} className={vbRowClass}>
+                        <td className={vbCell}>{vbMatchWhen(match)}</td>
+                        <td className={vbCell}>
+                          {opponent(match.HomeTeamID, match.AwayTeamID)}
+                        </td>
+                        <td className={`${vbCell} text-right`}>
+                          <span
+                            {...vbLinkProps(() =>
+                              navigate(paths.match(match.MatchID)),
+                            )}
+                            className={vbLinkClass}
+                          >
+                            {airing?.state === "live" ? (
+                              <LiveBadge label="Watch live" />
+                            ) : airing ? (
+                              vbAiringLabel(airing)
+                            ) : (
+                              "Preview"
+                            )}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {!lastMatch && !nextMatches.length && (
+                <VbEmpty>No matches are scheduled yet.</VbEmpty>
+              )}
+              {lastMatch && !nextMatches.length && (
+                <div className="px-3 py-2 text-left text-xs text-(--text-muted)">
+                  No more matches are scheduled this season.
+                </div>
+              )}
+            </VbLoad>
+          </VbPanel>
+          <LeagueCalendarComingUp
+            source={calendarSource}
+            gameCategories={
+              kind === "college"
+                ? ["college_matches", "college_postseason"]
+                : ["pro_matches", "pro_postseason"]
+            }
+            calendarPath={paths.calendar}
+            accent={team.ColorOne}
+          />
+        </div>
       </div>
     </div>
   );

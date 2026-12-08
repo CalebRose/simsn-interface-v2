@@ -27,7 +27,11 @@ import {
   AUCTION_PHASE_LABELS,
   OFFER_STATUS_INFO,
 } from "../../../../models/baseball/baseballFreeAgencyModels";
-import { formatMoney } from "../BaseballFinancials/financialConstants";
+import { formatMoney } from "../../../../_utility/baseballMoney";
+import {
+  ageWeighting,
+  offerHold,
+} from "../../../../_utility/baseballFreeAgency";
 
 const MLB_LEVEL = 9;
 
@@ -46,15 +50,17 @@ const PRO_LEVEL_OPTIONS = [
 /** Money compared to the cent, so a restored 41M/3 offer equals the API's 13,666,666.67. */
 const cents = (n: number) => Math.round(n * 100);
 
-/** How a player weighs yearly average vs total value at his age (free agency guide). */
-const ageWeighting = (age: number) =>
-  age <= 28
-    ? { aav: 30, total: 70, hint: "He values total guaranteed money, so more years help." }
-    : age <= 31
-      ? { aav: 50, total: 50, hint: "He weighs value per year and total value equally." }
-      : age <= 33
-        ? { aav: 70, total: 30, hint: "He leans toward value per year over total value." }
-        : { aav: 85, total: 15, hint: "He is almost entirely after the highest value per year." };
+/** What each stage allows, shown above the form. */
+const STAGE_RULES: Partial<Record<AuctionPhase, string>> = {
+  open: "Open: any club can offer, and you can change or withdraw yours. Once a club has bid, new clubs have until the next advance to join.",
+  listening:
+    "Listening: only clubs already bidding can act. You can raise your offer's value per year but not lower or withdraw it. At the next advance only the top three offers stay in.",
+  finalize:
+    "Final three: this is the last chance to raise. He signs with the best remaining offer at the next advance.",
+};
+
+const errorMessage = (cause: unknown, fallback: string): string =>
+  cause instanceof Error && cause.message ? cause.message : fallback;
 
 interface FAOfferModalProps {
   isOpen: boolean;
@@ -68,7 +74,15 @@ interface FAOfferModalProps {
   orgId: number;
   leagueYearId: number;
   gameWeekId: number;
+  /** The round (offseason) or game week (in season) the auctions count in. */
+  currentWeek: number;
+  /**
+   * What this offer may commit: the club's free cash, plus what its current
+   * offer on this auction already holds. Null while it is loading.
+   */
   availableBudget: number | null;
+  /** True when an active offer holds its first-season salary as well as its bonus. */
+  holdsFirstSalary?: boolean;
   onSuccess: () => void;
 }
 
@@ -84,7 +98,9 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
   orgId,
   leagueYearId,
   gameWeekId,
+  currentWeek,
   availableBudget,
+  holdsFirstSalary = true,
   onSuccess,
 }) => {
   const { enqueueSnackbar } = useSnackbar();
@@ -119,19 +135,27 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
 
   // Reset on open. New offers start at his ask; an active offer is restored
-  // (the API doesn't return per-year salaries, so they're spread evenly,
-  // which keeps the same total and yearly average).
+  // as it was made: its own salaries and level when the API sent them, an
+  // even spread of the same total otherwise.
   useEffect(() => {
     if (!isOpen) return;
     setConfirmWithdraw(false);
     if (hasActiveOffer && existingOffer) {
       const y = Math.min(Math.max(existingOffer.years, 1), MAX_CONTRACT_YEARS);
-      const perYear = Math.round(
-        (existingOffer.total_value - existingOffer.bonus) / y,
+      const perYear = Math.max(
+        Math.round((existingOffer.total_value - existingOffer.bonus) / y),
+        0,
       );
+      const sent = existingOffer.salaries;
+      const lastSent = sent?.length ? sent[sent.length - 1] : perYear;
       setYears(y);
       setBonus(existingOffer.bonus);
-      setSalaries(Array(MAX_CONTRACT_YEARS).fill(Math.max(perYear, 0)));
+      setSalaries(
+        Array.from({ length: MAX_CONTRACT_YEARS }, (_, index) =>
+          sent?.length ? (sent[index] ?? lastSent) : perYear,
+        ),
+      );
+      setLevelId(existingOffer.level_id ?? MLB_LEVEL);
     } else {
       setYears(demandMinYears);
       setSalaries(Array(MAX_CONTRACT_YEARS).fill(Math.max(demandMinAav, vetMin ?? 0)));
@@ -146,7 +170,7 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
   const value = offerValue(salaries, years, bonus, rules);
   const valuePerYear = years > 0 ? value / years : 0;
   // What an active offer reserves against the club's cash.
-  const heldAmount = bonus + (salaries[0] ?? 0);
+  const heldAmount = offerHold(bonus, salaries[0] ?? 0, holdsFirstSalary);
   // The current offer as he values it; older payloads lack offer_value.
   const existingValuePerYear =
     existingOffer && existingOffer.years > 0
@@ -178,15 +202,6 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
     }
     for (let i = 0; i < years; i++) {
       if (salaries[i] < 0) errs.push(`Year ${i + 1} salary cannot be negative`);
-      if (i > 0 && salaries[i] < salaries[i - 1]) {
-        errs.push(`Year ${i + 1} salary cannot be less than Year ${i}`);
-      }
-      if (i > 0 && salaries[i] > salaries[i - 1]) {
-        const maxRaise = Math.max(salaries[i - 1], 2_000_000);
-        if (salaries[i] - salaries[i - 1] > maxRaise) {
-          errs.push(`Year ${i + 1} raise exceeds max (${formatMoney(maxRaise)})`);
-        }
-      }
     }
     const floor = floorError(salaries, years, rules);
     if (floor) errs.push(floor);
@@ -201,9 +216,10 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
         `${ASK_ERROR}: value ${formatMoney(Math.round(value))} vs his minimum total of ${formatMoney(demandMinTotal)}`,
       );
     }
-    if (availableBudget != null && heldAmount > availableBudget) {
+    // Cash limits bonuses, not offers: a deal with no bonus needs none.
+    if (bonus > 0 && availableBudget != null && heldAmount > availableBudget) {
       errs.push(
-        `This offer holds ${formatMoney(heldAmount)} but only ${formatMoney(availableBudget)} is available`,
+        `An offer with a bonus holds ${formatMoney(heldAmount)} but you can commit only ${formatMoney(Math.max(availableBudget, 0))}. Without a bonus it needs no cash.`,
       );
     }
     if (isUpdate && existingOffer && !canLowerValue && cents(valuePerYear) < cents(existingValuePerYear)) {
@@ -252,7 +268,7 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
         level_id: levelId,
         league_year_id: leagueYearId,
         game_week_id: gameWeekId,
-        current_week: gameWeekId,
+        current_week: currentWeek,
         executed_by: "user",
       });
       enqueueSnackbar(
@@ -261,16 +277,17 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
       );
       onSuccess();
       onClose();
-    } catch (err: any) {
+    } catch (cause) {
       // The server's message names the rule (and, for money, the cash and
       // reserved amounts), so show it as is.
-      enqueueSnackbar(err?.message || "Offer failed", {
+      console.error(`Free agency: offer on auction ${auctionId} failed`, cause);
+      enqueueSnackbar(errorMessage(cause, "The offer could not be submitted."), {
         variant: "error",
         autoHideDuration: 8000,
       });
     }
     setIsSubmitting(false);
-  }, [errors, auctionId, orgId, years, salaries, bonus, levelId, leagueYearId, gameWeekId, isUpdate, playerName, onSuccess, onClose, enqueueSnackbar]);
+  }, [errors, auctionId, orgId, years, salaries, bonus, levelId, leagueYearId, gameWeekId, currentWeek, isUpdate, playerName, onSuccess, onClose, enqueueSnackbar]);
 
   const handleWithdraw = useCallback(async () => {
     if (!confirmWithdraw) {
@@ -286,8 +303,9 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
       );
       onSuccess();
       onClose();
-    } catch (err: any) {
-      enqueueSnackbar(err?.message || "Withdraw failed", {
+    } catch (cause) {
+      console.error(`Free agency: withdraw on auction ${auctionId} failed`, cause);
+      enqueueSnackbar(errorMessage(cause, "The offer could not be withdrawn."), {
         variant: "error",
         autoHideDuration: 8000,
       });
@@ -388,7 +406,7 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
           </div>
           {weighting && (
             <Text variant="xs" classes="mt-2 text-gray-400">
-              How he chooses: at {age}, he weighs value per year {weighting.aav}% and
+              How he chooses: at {age}, he weighs value per year {weighting.perYear}% and
               total value {weighting.total}%. {weighting.hint}
             </Text>
           )}
@@ -400,6 +418,11 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
         <Border direction="col" classes="p-3 mb-4 text-start">
           <Text variant="small" classes="font-semibold">{blockedReason}</Text>
         </Border>
+      )}
+      {!blockedReason && STAGE_RULES[phase] && (
+        <p className="mb-3 rounded-lg bg-(--sport-surface-2) px-3 py-2 text-left text-xs text-(--text-primary)">
+          {STAGE_RULES[phase]}
+        </p>
       )}
       {!blockedReason && pastStatus && (
         <Text variant="xs" classes="mb-3 text-gray-400">
@@ -445,7 +468,6 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
               salaries={salaries}
               onChange={setSalaries}
               idPrefix="fa-offer"
-              raiseLaterYears
               minSalary={rules.minSalary}
               onFillToAsk={demandMinAav > 0 || demandMinTotal > 0 ? handleFillToAsk : undefined}
             />
@@ -494,25 +516,20 @@ export const FAOfferModal: FC<FAOfferModalProps> = ({
           {/* Money held */}
           <Border direction="col" classes="p-3 text-start">
             <Text variant="small" classes="font-semibold mb-1">
-              Paid at signing: {formatMoney(bonus)}
+              This offer holds {formatMoney(heldAmount)}
               {availableBudget != null && (
-                <span className="font-normal text-gray-400"> of {formatMoney(availableBudget)} cash available</span>
+                <span className="font-normal text-(--text-muted)">
+                  {" "}
+                  of the {formatMoney(Math.max(availableBudget, 0))} you can commit
+                </span>
               )}
             </Text>
-            <Text variant="small" classes="mb-1">
-              This offer holds {formatMoney(heldAmount)} while active
-            </Text>
-            <Text variant="xs" classes="text-gray-400">
-              Signing bonus plus first-season salary, held while the offer is active.
-            </Text>
-            {availableBudget != null && (
-              <Text variant="xs" classes="text-gray-400 mt-1">
-                Cash available for signings: {formatMoney(availableBudget)}, less
-                what your other active offers hold.
-              </Text>
-            )}
-            <Text variant="xs" classes="text-gray-400 mt-1">
-              Stage: <span className="font-semibold">{AUCTION_PHASE_LABELS[phase] ?? phase}</span>
+            <Text variant="xs" classes="text-(--text-muted)">
+              {holdsFirstSalary
+                ? "An active offer holds its signing bonus plus the first season's salary until the auction ends."
+                : "An active offer holds its signing bonus until the auction ends."}{" "}
+              The bonus ({formatMoney(bonus)}) is paid at signing. An offer
+              with no bonus can be made whatever your cash.
             </Text>
           </Border>
         </>

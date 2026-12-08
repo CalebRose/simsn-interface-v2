@@ -1,16 +1,24 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { baseball_ws } from "../../../_constants/urls";
 import { BaseballService } from "../../../_services/baseballService";
+import { ApiError } from "../../../_helper/fetchHelper";
 import {
   BaseballDraftState,
+  DraftStateWithAutomation,
   BaseballDraftPick,
   BaseballDraftWSMessage,
   DraftPhase,
   RoundMode,
 } from "../../../models/baseball/baseballDraftModels";
 
+/** How often the page checks the draft itself, in case a socket event is missed. */
+const LIVE_POLL_MS = 15000;
+const IDLE_POLL_MS = 60000;
+
 export interface UseBaseballDraftStateReturn {
-  draftState: BaseballDraftState | null;
+  draftState: DraftStateWithAutomation | null;
+  /** True when the league has not set this year's draft up yet. */
+  notSetUp: boolean;
   boardPicks: BaseballDraftPick[];
   currentPick: BaseballDraftPick | null;
   phase: DraftPhase;
@@ -37,7 +45,8 @@ export interface UseBaseballDraftStateReturn {
 export const useBaseballDraftState = (
   leagueYearId: number | null,
 ): UseBaseballDraftStateReturn => {
-  const [draftState, setDraftState] = useState<BaseballDraftState | null>(null);
+  const [draftState, setDraftState] = useState<DraftStateWithAutomation | null>(null);
+  const [notSetUp, setNotSetUp] = useState(false);
   const [boardPicks, setBoardPicks] = useState<BaseballDraftPick[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -127,9 +136,14 @@ export const useBaseballDraftState = (
     try {
       const state = await BaseballService.GetDraftState(leagueYearId);
       setDraftState(state);
+      setNotSetUp(false);
       syncTimer(state);
       setError(null);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        setNotSetUp(true);
+        return;
+      }
       setError("Failed to load draft state");
       console.error("Draft state fetch error:", err);
     }
@@ -189,6 +203,12 @@ export const useBaseballDraftState = (
           break;
         }
 
+        case "draft_autopilot_changed": {
+          // A club (or the admin) changed who is on autopilot.
+          refetchState();
+          break;
+        }
+
         case "draft_trade_proposed":
         case "draft_trade_rejected": {
           setTradeVersion((v) => v + 1);
@@ -229,11 +249,18 @@ export const useBaseballDraftState = (
         ]);
         setDraftState(state);
         setBoardPicks(board.picks);
+        setNotSetUp(false);
         syncTimer(state);
         setError(null);
       } catch (err) {
-        setError("Failed to load draft state");
-        console.error("Draft init error:", err);
+        if (err instanceof ApiError && err.status === 400) {
+          // No draft for this league year yet: not an error to show.
+          setNotSetUp(true);
+          setError(null);
+        } else {
+          setError("Failed to load draft state");
+          console.error("Draft init error:", err);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -302,8 +329,22 @@ export const useBaseballDraftState = (
     };
   }, [leagueYearId]);
 
+  // The socket carries every pick, but a missed event would leave the page
+  // behind, so the draft is also read on a timer: often while picks are
+  // being made, rarely otherwise.
+  useEffect(() => {
+    if (!leagueYearId) return;
+    const every = phase === "IN_PROGRESS" ? LIVE_POLL_MS : IDLE_POLL_MS;
+    const timer = setInterval(() => {
+      refetchStateRef.current();
+      refetchBoardRef.current();
+    }, every);
+    return () => clearInterval(timer);
+  }, [leagueYearId, phase]);
+
   return {
     draftState,
+    notSetUp,
     boardPicks,
     currentPick,
     phase,
