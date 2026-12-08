@@ -59,6 +59,10 @@ export interface FAPoolParams {
     max_age?: number;
     area?: string;
     has_auction?: string;
+    /** How he signs: through an auction (6+ service years) or at a tier price. Applied before pagination. */
+    path?: "auction" | "sign";
+    /** One tier. Applied before pagination. */
+    fa_type?: FAType;
 }
 
 export type FAOfferStatus = "active" | "outbid" | "withdrawn" | "won" | "lost" | "failed";
@@ -81,6 +85,10 @@ export interface FAPlayerOffer {
     /** The offer valued as the player sees it: salaries + bonus x (1 + bonus_value_premium). total_value and aav stay cash. */
     offer_value?: number;
     status: FAOfferStatus;
+    /** Salary for each season of the offer. */
+    salaries?: number[];
+    /** Level the player would be assigned to (4 to 9). */
+    level_id?: number;
 }
 
 export interface FAPlayerAuction {
@@ -89,6 +97,11 @@ export interface FAPlayerAuction {
     min_aav: number;
     offer_count: number;
     my_offer: FAPlayerOffer | null;
+    min_total_value?: number;
+    min_years?: number;
+    max_years?: number;
+    /** Round (week, in season) the current stage began; see AuctionBoardEntry. */
+    phase_started_week?: number;
 }
 
 export interface FAPlayerDemand {
@@ -188,6 +201,11 @@ export interface AuctionBoardEntry {
     competing_teams: string[];
     my_offer: FAPlayerOffer | null;
     entered_week: number;
+    /**
+     * Round (week, in season) the current stage began. The auction can move
+     * at an advance only when the new round number is greater than this.
+     */
+    phase_started_week?: number;
     /** The ask when he entered free agency; min_aav is the live ask. */
     initial_min_aav?: number;
     /** How many times the ask has dropped 10%. */
@@ -198,9 +216,79 @@ export interface AuctionBoardEntry {
     auction_league_year_id?: number;
     listed_position: string | null;
     arm_angle: string | null;
+    /** Display bio (name, hands, height, overall); the board sends it with the ratings. */
+    bio?: {
+        displayovr?: number | string | null;
+        bat_hand?: string;
+        pitch_hand?: string;
+        area?: string;
+    };
     ratings: Record<string, any>;
     potentials: Record<string, any>;
     scouting: FAPlayerScouting;
+}
+
+// ── One club's offers (GET fa-auction/my-offers) ─────────────
+
+export interface FABudget {
+    /** The club's signing budget. */
+    available: number;
+    /** What its active offers reserve. */
+    held: number;
+    /** What a new offer may still commit. */
+    free: number;
+    /** False when the league does not reserve active offers against cash. */
+    reserves_offers: boolean;
+    /** True when an offer holds its first-season salary as well as its bonus. */
+    holds_first_salary: boolean;
+}
+
+export interface FAMyOffer {
+    offer_id: number;
+    auction_id: number;
+    player_id: number;
+    player_name: string;
+    player_type: "Pitcher" | "Position";
+    age: number;
+    war: number;
+    status: FAOfferStatus;
+    /** Why a winning offer could not be completed, when status is "failed". */
+    fail_reason: string | null;
+    years: number;
+    bonus: number;
+    salaries: number[];
+    total_value: number;
+    aav: number;
+    level_id: number;
+    offer_value: number;
+    /** What this offer holds against the club's cash right now; 0 once it is out. */
+    commitment: number;
+    submitted_week: number;
+    last_updated_week: number;
+    auction: {
+        phase: AuctionPhase;
+        /** False once the auction has closed. */
+        is_active: boolean;
+        phase_started_week: number;
+        entered_week: number;
+        league_year_id: number;
+        min_aav: number;
+        min_total_value: number;
+        min_years: number;
+        max_years: number;
+        /** Rival clubs still bidding, alphabetical. Amounts are never sent. */
+        competing_teams: string[];
+        outcome: string | null;
+        /** Club he signed with, once closed. */
+        signed_with: string | null;
+    };
+}
+
+export interface FAMyOffersResponse {
+    org_id: number;
+    league_year_id: number;
+    budget: FABudget;
+    offers: FAMyOffer[];
 }
 
 // ── Player Detail Modal ───────────────────────────────────────
@@ -317,13 +405,23 @@ export interface FASignRequest {
     executed_by?: string;
 }
 
+/** Sent with a signing that leaves a level over its roster limit. */
+export interface FARosterWarning {
+    count: number;
+    max_roster: number;
+    min_roster?: number;
+    over_limit: boolean;
+    under_limit?: boolean;
+}
+
 export interface FASignResponse {
     transaction_id: number;
     contract_id: number;
     player_id: number;
     years: number;
     bonus: number;
-    roster_warning: string | null;
+    /** The API sends the roster count object; older payloads typed it as text. */
+    roster_warning: FARosterWarning | string | null;
 }
 
 // ── Inline Scouting ───────────────────────────────────────────
@@ -367,6 +465,8 @@ export interface MarketSummary {
         years: number;
         age: number;
         source: "fa_auction" | "direct_signing" | "extension" | "arb_renewal";
+        /** When it was signed, in real time (ISO, UTC). Absent from older servers. */
+        signed_at?: string | null;
     }[];
 }
 

@@ -5,6 +5,7 @@ import { Border } from "../../../../_design/Borders";
 import { Button, ButtonGroup } from "../../../../_design/Buttons";
 import { BaseballService } from "../../../../_services/baseballService";
 import { useSnackbar } from "notistack";
+import { formatMoney } from "../../../../_utility/baseballMoney";
 import { FA_TYPE_LABELS } from "../../../../models/baseball/baseballFreeAgencyModels";
 import type { FAPlayer } from "./faPlayerAdapter";
 import { CurrencyInput } from "./CurrencyInput";
@@ -107,27 +108,18 @@ export const FASignModal: FC<FASignModalProps> = ({
     }
     for (let i = 0; i < years; i++) {
       if (salaries[i] < 0) errs.push(`Year ${i + 1} salary cannot be negative`);
-      if (i > 0 && salaries[i] < salaries[i - 1]) {
-        errs.push(`Year ${i + 1} salary cannot be less than Year ${i}`);
-      }
-      if (i > 0 && salaries[i] > salaries[i - 1]) {
-        const maxRaise = Math.max(salaries[i - 1], 2_000_000);
-        if (salaries[i] - salaries[i - 1] > maxRaise) {
-          errs.push(`Year ${i + 1} raise exceeds max ($${maxRaise.toLocaleString()})`);
-        }
-      }
     }
     const floor = floorError(salaries, years, rules);
     if (floor) errs.push(floor);
     if (bonus < 0) errs.push("Bonus cannot be negative");
     if (availableBudget != null && bonus > availableBudget) {
       errs.push(
-        `Bonus is paid at signing but only $${availableBudget.toLocaleString()} is available`,
+        `Bonus is paid at signing but only ${formatMoney(Math.max(availableBudget, 0))} is available`,
       );
     }
     if (demandMinAav > 0 && totalValue > 0 && Math.round(valuePerYear) < Math.round(demandMinAav)) {
       errs.push(
-        `${ASK_ERROR}: value per year $${Math.round(valuePerYear).toLocaleString()} vs $${demandMinAav.toLocaleString()}`,
+        `${ASK_ERROR}: value per year ${formatMoney(Math.round(valuePerYear))} vs ${formatMoney(demandMinAav)}`,
       );
     }
     return errs;
@@ -165,19 +157,24 @@ export const FASignModal: FC<FASignModalProps> = ({
         executed_by: "user",
       });
       enqueueSnackbar(
-        `Signed ${player.firstname} ${player.lastname} — ${years}yr, $${Math.round(totalValue / years).toLocaleString()} a year in cash`,
+        `Signed ${player.firstname} ${player.lastname}: ${years} yr, ${formatMoney(Math.round(totalValue / years))} a year in cash`,
         { variant: "success", autoHideDuration: 4000 },
       );
-      if (res.roster_warning) {
-        enqueueSnackbar(res.roster_warning, {
-          variant: "warning",
-          autoHideDuration: 6000,
-        });
+      // The API sends the roster count, not a sentence.
+      const warning = res.roster_warning;
+      if (warning) {
+        enqueueSnackbar(
+          typeof warning === "string"
+            ? warning
+            : `That level now has ${warning.count} players; its limit is ${warning.max_roster}. Move or release someone before the next game.`,
+          { variant: "warning", autoHideDuration: 8000 },
+        );
       }
       onSuccess();
       onClose();
-    } catch (err: any) {
-      enqueueSnackbar(err?.message || "Signing failed", {
+    } catch (cause) {
+      console.error(`Free agency: signing player ${player.id} failed`, cause);
+      enqueueSnackbar(cause instanceof Error && cause.message ? cause.message : "The signing could not be completed.", {
         variant: "error",
         autoHideDuration: 4000,
       });
@@ -269,11 +266,11 @@ export const FASignModal: FC<FASignModalProps> = ({
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
           <span>
             Min value per year:{" "}
-            <strong>${demandMinAav.toLocaleString()}</strong>
+            <strong>{formatMoney(demandMinAav)}</strong>
           </span>
           {vetMin != null && (
             <span>
-              MLB salary floor: <strong>${vetMin.toLocaleString()}</strong> a season
+              MLB salary floor: <strong>{formatMoney(vetMin)}</strong> a season
             </span>
           )}
           <span>
@@ -308,7 +305,6 @@ export const FASignModal: FC<FASignModalProps> = ({
           salaries={salaries}
           onChange={setSalaries}
           idPrefix="fa-sign"
-          raiseLaterYears
           minSalary={rules.minSalary}
           onFillToAsk={demandMinAav > 0 ? handleFillToAsk : undefined}
         />
@@ -336,9 +332,9 @@ export const FASignModal: FC<FASignModalProps> = ({
           />
           <BonusHint rules={valueRules(premium, vetMin)} />
           <p className="mt-1 text-sm">
-            Paid at signing: <strong>${bonus.toLocaleString()}</strong>
+            Paid at signing: <strong>{formatMoney(bonus)}</strong>
             {availableBudget != null && (
-              <span className="text-gray-400"> of ${availableBudget.toLocaleString()} cash available</span>
+              <span className="text-(--text-muted)"> of {formatMoney(Math.max(availableBudget, 0))} cash available</span>
             )}
           </p>
         </div>

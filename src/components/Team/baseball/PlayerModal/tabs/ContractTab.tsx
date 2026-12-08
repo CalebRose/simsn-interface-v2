@@ -1,259 +1,133 @@
-import { FC, memo } from "react";
-import { Text } from "../../../../../_design/Typography";
-import { Border } from "../../../../../_design/Borders";
-import { formatMoney, faPhaseBadge } from "../utils/playerModalUtils";
+import { FC } from "react";
+import { COLLEGE_SEASONS, seasonsLeft } from "../../../../../_utility/baseballClass";
 import { getClassYear } from "../../../../../_utility/baseballHelpers";
+import { formatMoney } from "../../../../../_utility/baseballMoney";
 import type { FAPlayerDetailResponse } from "../../../../../models/baseball/baseballFreeAgencyModels";
+import type { PlayerContract } from "../../../../../models/baseball/baseballModels";
+import { SportChip } from "../../../../Common/SportKit";
+import { SportFact } from "../../../../Common/SportTable";
+import { ContractShares } from "../../Trades/ContractShares";
+import { PlayerNote, PlayerPanel } from "../sections/playerPanels";
 
 interface ContractTabProps {
-  contract?: any;
+  contract?: PlayerContract | null;
   isCollege: boolean;
   faDetail?: FAPlayerDetailResponse | null;
+  /** Given for a pro player under contract, to show who pays his salary. */
+  playerId?: number;
 }
 
-export const ContractTab: FC<ContractTabProps> = memo(
-  ({ contract, isCollege, faDetail }) => {
-    const hasFAData =
-      faDetail &&
-      (faDetail.demand ||
-        faDetail.contract_history?.length ||
-        faDetail.auction);
+const factGrid = "grid grid-cols-2 gap-3 sm:grid-cols-4";
 
-    // Current contract section (MLB) — shown for both FA and standard views
-    const renderCurrentContract = () => {
-      if (!contract || isCollege) return null;
-      const salary = contract.current_year_detail?.base_salary;
-      const salaryDisplay = salary != null ? formatMoney(salary) : "—";
-      const bonusDisplay = contract.bonus ? formatMoney(contract.bonus) : "—";
+const CurrentContract: FC<{ contract: PlayerContract }> = ({ contract }) => {
+  const salary = contract.current_year_detail?.base_salary;
+  return (
+    <PlayerPanel title="Current contract">
+      <div className={factGrid}>
+        <SportFact label="Term">
+          Year {contract.current_year} of {contract.years}
+        </SportFact>
+        <SportFact label="Salary this year">
+          {salary != null ? formatMoney(salary) : "–"}
+        </SportFact>
+        {contract.bonus > 0 && (
+          <SportFact label="Signing bonus">{formatMoney(contract.bonus)}</SportFact>
+        )}
+        {contract.is_extension && <SportFact label="Kind">Extension</SportFact>}
+        {contract.on_ir && <SportFact label="Roster">On the injured list</SportFact>}
+      </div>
+    </PlayerPanel>
+  );
+};
 
-      return (
-        <Border classes="p-3">
-          <Text variant="small" classes="font-semibold mb-3">
-            Current Contract
-          </Text>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div className="flex flex-col">
-              <Text
-                variant="body"
-                classes="mb-1 whitespace-nowrap font-semibold"
-              >
-                Term
-              </Text>
-              <Text variant="small">
-                Yr {contract.current_year} of {contract.years}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text
-                variant="body"
-                classes="mb-1 whitespace-nowrap font-semibold"
-              >
-                Salary
-              </Text>
-              <Text variant="small">{salaryDisplay}</Text>
-            </div>
-            {contract.bonus > 0 && (
-              <div className="flex flex-col">
-                <Text
-                  variant="body"
-                  classes="mb-1 whitespace-nowrap font-semibold"
-                >
-                  Bonus
-                </Text>
-                <Text variant="small">{bonusDisplay}</Text>
-              </div>
-            )}
-            {contract.on_ir && (
-              <div className="flex flex-col">
-                <Text
-                  variant="body"
-                  classes="mb-1 whitespace-nowrap font-semibold"
-                >
-                  IL Status
-                </Text>
-                <Text
-                  variant="small"
-                  classes="text-red-600 dark:text-red-400 font-semibold"
-                >
-                  On IL
-                </Text>
-              </div>
-            )}
-          </div>
-        </Border>
-      );
-    };
+/**
+ * What a player is signed for. A college player has eligibility instead; a
+ * free agent also shows what he is asking, his past deals and his auction.
+ */
+export const ContractTab: FC<ContractTabProps> = ({ contract, isCollege, faDetail, playerId }) => {
+  const market =
+    faDetail && (faDetail.demand || faDetail.contract_history?.length || faDetail.auction)
+      ? faDetail
+      : null;
 
-    // FA mode — show current contract, demands, contract history, and auction status
-    if (hasFAData) {
-      const { demand, contract_history, auction } = faDetail;
-      return (
-        <div className="space-y-3">
-          {/* Current Contract (the contract a claiming team would adopt) */}
-          {renderCurrentContract()}
-
-          {/* Demands */}
-          {demand && (
-            <Border classes="p-3">
-              <Text variant="small" classes="font-semibold mb-2">
-                Demands
-              </Text>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                <div className="flex flex-col">
-                  <Text
-                    variant="body"
-                    classes="mb-1 whitespace-nowrap font-semibold"
-                  >
-                    Min AAV
-                  </Text>
-                  <Text variant="small">{formatMoney(demand.min_aav)}</Text>
-                </div>
-                <div className="flex flex-col">
-                  <Text
-                    variant="body"
-                    classes="mb-1 whitespace-nowrap font-semibold"
-                  >
-                    Years
-                  </Text>
-                  <Text variant="small">
-                    {demand.min_years}–{demand.max_years ?? 5}
-                  </Text>
-                </div>
-                <div className="flex flex-col">
-                  <Text
-                    variant="body"
-                    classes="mb-1 whitespace-nowrap font-semibold"
-                  >
-                    WAR
-                  </Text>
-                  <Text variant="small">{demand.war}</Text>
-                </div>
-              </div>
-            </Border>
-          )}
-
-          {/* Contract History */}
-          {contract_history && contract_history.length > 0 && (
-            <Border classes="p-3">
-              <Text variant="small" classes="font-semibold mb-2">
-                Contract History
-              </Text>
-              <div className="space-y-1">
-                {contract_history.map((ch, i) => (
-                  <Text key={i} variant="small">
-                    {ch.org} — {ch.years}yr, {formatMoney(ch.salary)}/yr
-                    {ch.bonus > 0 && ` + ${formatMoney(ch.bonus)} bonus`}
-                    {ch.is_extension ? " (ext)" : ""}
-                    {ch.is_buyout ? " (buyout)" : ""}
-                    {" — signed "}
-                    {ch.signed_year}
-                  </Text>
-                ))}
-              </div>
-            </Border>
-          )}
-
-          {/* Auction Status */}
-          {auction && (
-            <Border classes="p-3">
-              <div className="flex items-center gap-2 mb-2">
-                <Text variant="small" classes="font-semibold">
-                  Auction Status
-                </Text>
-                {faPhaseBadge(auction.phase)}
-              </div>
-              <Text variant="small">{auction.offer_count} offer(s)</Text>
-              {auction.competing_teams.length > 0 && (
-                <Text variant="small">
-                  Competing: {auction.competing_teams.join(", ")}
-                </Text>
-              )}
-              {auction.my_offer ? (
-                <Text
-                  variant="small"
-                  classes="text-green-600 dark:text-green-400"
-                >
-                  Your offer: {auction.my_offer.years}yr,{" "}
-                  {formatMoney(auction.my_offer.aav)} AAV
-                </Text>
-              ) : (
-                <Text variant="small" classes="text-gray-400">
-                  No offer submitted
-                </Text>
-              )}
-            </Border>
-          )}
-        </div>
-      );
-    }
-
-    // Standard mode — existing contract display
+  if (isCollege) {
     if (!contract) {
       return (
-        <Border classes="p-3">
-          <Text variant="xs" classes="text-gray-400">
-            No contract data available.
-          </Text>
-        </Border>
+        <PlayerPanel>
+          <PlayerNote>He is not on a college roster.</PlayerNote>
+        </PlayerPanel>
       );
     }
-
-    if (isCollege) {
-      const classYear = getClassYear(contract);
-      return (
-        <Border classes="p-3">
-          <Text variant="small" classes="font-semibold mb-3">
-            Eligibility
-          </Text>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div className="flex flex-col">
-              <Text
-                variant="body"
-                classes="mb-1 whitespace-nowrap font-semibold"
-              >
-                Class
-              </Text>
-              <Text variant="small">{classYear.label || "—"}</Text>
-            </div>
-            <div className="flex flex-col">
-              <Text
-                variant="body"
-                classes="mb-1 whitespace-nowrap font-semibold"
-              >
-                Year
-              </Text>
-              <Text variant="small">
-                {contract.current_year} of {contract.years}
-              </Text>
-            </div>
-            {contract.is_extension && (
-              <div className="flex flex-col">
-                <Text
-                  variant="body"
-                  classes="mb-1 whitespace-nowrap font-semibold"
-                >
-                  Redshirt
-                </Text>
-                <Text
-                  variant="small"
-                  classes="text-yellow-600 dark:text-yellow-400"
-                >
-                  Yes
-                </Text>
-              </div>
-            )}
-          </div>
-        </Border>
-      );
-    }
-
-    // MLB contract (non-FA)
-    return renderCurrentContract() ?? (
-      <Border classes="p-3">
-        <Text variant="xs" classes="text-gray-400">
-          No contract data available.
-        </Text>
-      </Border>
+    return (
+      <PlayerPanel title="Eligibility">
+        <div className={factGrid}>
+          <SportFact label="Class">{getClassYear(contract).label || "–"}</SportFact>
+          <SportFact label="Seasons left">
+            {seasonsLeft(contract.years, contract.current_year)} of {COLLEGE_SEASONS}, this one
+            included
+          </SportFact>
+        </div>
+      </PlayerPanel>
     );
-  },
-);
+  }
+
+  if (!contract && !market) {
+    return (
+      <PlayerPanel>
+        <PlayerNote>He is not under contract.</PlayerNote>
+      </PlayerPanel>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {contract && <CurrentContract contract={contract} />}
+      {/* Draws itself only when more than one club pays his salary. */}
+      {contract && !market && playerId ? <ContractShares playerId={playerId} /> : null}
+
+      {market?.demand && (
+        <PlayerPanel title="What he is asking">
+          <div className={factGrid}>
+            <SportFact label="At least, a year">{formatMoney(Number(market.demand.min_aav))}</SportFact>
+            <SportFact label="Years">
+              {market.demand.min_years} to {market.demand.max_years ?? 5}
+            </SportFact>
+            <SportFact label="WAR last season">{market.demand.war}</SportFact>
+          </div>
+        </PlayerPanel>
+      )}
+
+      {market && market.contract_history?.length > 0 && (
+        <PlayerPanel title="Past contracts">
+          <ul className="flex flex-col gap-1 text-sm">
+            {market.contract_history.map((deal, index) => (
+              <li key={index}>
+                <span className="font-semibold">{deal.org}</span>, signed {deal.signed_year}:{" "}
+                {deal.years} {deal.years === 1 ? "year" : "years"} at {formatMoney(deal.salary)} a year
+                {deal.bonus > 0 ? `, ${formatMoney(deal.bonus)} bonus` : ""}
+                {deal.is_extension ? " (extension)" : ""}
+                {deal.is_buyout ? " (bought out)" : ""}
+              </li>
+            ))}
+          </ul>
+        </PlayerPanel>
+      )}
+
+      {market?.auction && (
+        <PlayerPanel title="Auction" aside={<SportChip>{market.auction.phase}</SportChip>}>
+          <div className={factGrid}>
+            <SportFact label="Offers">{market.auction.offer_count}</SportFact>
+            <SportFact label="Clubs bidding">
+              {market.auction.competing_teams.join(", ") || "–"}
+            </SportFact>
+            <SportFact label="Your offer">
+              {market.auction.my_offer
+                ? `${market.auction.my_offer.years} yr, ${formatMoney(market.auction.my_offer.aav)} a year`
+                : "None"}
+            </SportFact>
+          </div>
+        </PlayerPanel>
+      )}
+    </div>
+  );
+};

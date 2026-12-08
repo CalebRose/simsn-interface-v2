@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { exportToCsv } from "../../../_utility/csvExport";
 import {
   INFO_HEADERS, ALL_ATTR_HEADERS,
@@ -8,15 +9,18 @@ import {
   playerPotRow, playerContractRow, playerBattingStatsRow, playerPitchingStatsRow,
   buildFullExportRow,
 } from "../../../_utility/rosterCsvExport";
-import { Border } from "../../../_design/Borders";
 import { Text } from "../../../_design/Typography";
-import { PillButton, ButtonGroup } from "../../../_design/Buttons";
 import { PageContainer } from "../../../_design/Container";
 import {
   SportBannerAside,
   SportBannerPicker,
   useSportBannerContent,
+  SportBannerRows,
+  SportBannerSections,
 } from "../../Common/SportBanner";
+import { SportButton, SportPanel, SportSegmented } from "../../Common/SportKit";
+import { SportEmpty, SportLoad } from "../../Common/SportTable";
+import { BaseballLevelTabs } from "../../LandingPage/baseballNav";
 import { SelectOption } from "../../../_hooks/useSelectStyles";
 import {
   Player,
@@ -39,7 +43,6 @@ import { useSimBaseballStore, invalidateBootstrapCache } from "../../../context/
 import { useAuthStore } from "../../../context/AuthContext";
 import {
   displayLevel,
-  displayTeamName,
   LEVEL_ORDER,
   getResultsSeason,
   normalizePlayer,
@@ -69,6 +72,7 @@ import {
 import { useTeamColors } from "../../../_hooks/useTeamColors";
 import { isBrightColor } from "../../../_utility/isBrightColor";
 import { PlayerModal } from "./PlayerModal";
+import { ForcedMoveNotice } from "./Movement/ForcedMoveNotice";
 import "./baseballMobile.css";
 import {
   ScoutingActionType,
@@ -123,7 +127,7 @@ const QuickActionButtons = ({
       {/* Scouting */}
       {!isCollege && (
         <button
-          className={`${actionBtn} ${attrsPrecise ? "bg-gray-600/20 text-gray-500 line-through cursor-not-allowed" : "bg-blue-600/20 text-blue-400 hover:bg-blue-600/40"}`}
+          className={`${actionBtn} ${attrsPrecise ? "bg-(--sport-surface-2) text-(--text-muted) line-through cursor-not-allowed" : "bg-(--accent-primary)/15 text-(--accent-primary) hover:bg-(--accent-primary)/30"}`}
           onClick={
             attrsPrecise
               ? undefined
@@ -139,7 +143,7 @@ const QuickActionButtons = ({
         </button>
       )}
       <button
-        className={`${actionBtn} ${potsPrecise ? "bg-gray-600/20 text-gray-500 line-through cursor-not-allowed" : "bg-blue-600/20 text-blue-400 hover:bg-blue-600/40"}`}
+        className={`${actionBtn} ${potsPrecise ? "bg-(--sport-surface-2) text-(--text-muted) line-through cursor-not-allowed" : "bg-(--accent-primary)/15 text-(--accent-primary) hover:bg-(--accent-primary)/30"}`}
         onClick={
           potsPrecise
             ? undefined
@@ -163,7 +167,7 @@ const QuickActionButtons = ({
       {/* Movement — own org only, pro only */}
       {isOwnOrg && canMove && !isCollege && (
         <button
-          className={`${actionBtn} bg-green-600/20 text-green-400 hover:bg-green-600/40`}
+          className={`${actionBtn} bg-(--accent-success)/15 text-(--accent-success) hover:bg-(--accent-success)/30`}
           onClick={() => onTransaction(player, "promote")}
           title="Move to Level"
           aria-label="Move to Level"
@@ -173,7 +177,7 @@ const QuickActionButtons = ({
       )}
       {isOwnOrg && hasContract && !onIR && !isCollege && (
         <button
-          className={`${actionBtn} bg-green-600/20 text-green-400 hover:bg-green-600/40`}
+          className={`${actionBtn} bg-(--accent-success)/15 text-(--accent-success) hover:bg-(--accent-success)/30`}
           onClick={() => onTransaction(player, "ir_place")}
           title="Place on IR"
           aria-label="Place on IR"
@@ -183,7 +187,7 @@ const QuickActionButtons = ({
       )}
       {isOwnOrg && hasContract && onIR && !isCollege && (
         <button
-          className={`${actionBtn} bg-green-600/20 text-green-400 hover:bg-green-600/40`}
+          className={`${actionBtn} bg-(--accent-success)/15 text-(--accent-success) hover:bg-(--accent-success)/30`}
           onClick={() => onTransaction(player, "ir_activate")}
           title="Activate from IR"
           aria-label="Activate from IR"
@@ -196,25 +200,16 @@ const QuickActionButtons = ({
       {isOwnOrg && hasContract && (
         <>
           <button
-            className={`${actionBtn} bg-red-600/20 text-red-400 hover:bg-red-600/40`}
+            className={`${actionBtn} bg-(--accent-error)/15 text-(--accent-error) hover:bg-(--accent-error)/30`}
             onClick={() => onTransaction(player, "release")}
             title={isCollege ? "Cut" : "Release"}
             aria-label={isCollege ? "Cut player" : "Release player"}
           >
             {isCollege ? "Cut" : "Rel"}
           </button>
-          {isCollege ? (
+          {isCollege ? null : extension?.has_extension ? (
             <button
-              className={`${actionBtn} bg-orange-600/20 text-orange-400 hover:bg-orange-600/40`}
-              onClick={() => onTransaction(player, "redshirt")}
-              title="Redshirt"
-              aria-label="Redshirt player"
-            >
-              Redshirt
-            </button>
-          ) : extension?.has_extension ? (
-            <button
-              className={`${actionBtn} bg-purple-600/20 text-purple-400 cursor-default`}
+              className={`${actionBtn} bg-(--sport-surface-2) text-(--text-muted) cursor-default`}
               disabled
               title="Extension signed — takes over when the current contract ends"
               aria-label="Extension signed"
@@ -223,7 +218,7 @@ const QuickActionButtons = ({
             </button>
           ) : extension?.extension_eligible ? (
             <button
-              className={`${actionBtn} bg-purple-600/20 text-purple-400 hover:bg-purple-600/40`}
+              className={`${actionBtn} bg-(--sport-surface-2) text-(--text-primary) hover:bg-(--accent-primary)/20`}
               onClick={() => onTransaction(player, "extend")}
               title="Offer contract extension"
               aria-label="Extend contract"
@@ -233,7 +228,7 @@ const QuickActionButtons = ({
           ) : null}
           {!isCollege && (
             <button
-              className={`${actionBtn} bg-orange-600/20 text-orange-400 hover:bg-orange-600/40`}
+              className={`${actionBtn} bg-(--accent-warning)/20 text-(--accent-warning) hover:bg-(--accent-warning)/35`}
               onClick={() => onTransaction(player, "buyout")}
               title="Buyout"
               aria-label="Buyout contract"
@@ -246,72 +241,6 @@ const QuickActionButtons = ({
     </div>
   );
 };
-
-// ═══════════════════════════════════════════════
-// Team Selector Card
-// ═══════════════════════════════════════════════
-
-const TeamSelectorCard = ({
-  isSelected,
-  onClick,
-  label,
-  sublabel,
-  logoSrc,
-  playerCount,
-  accentColor,
-}: {
-  isSelected: boolean;
-  onClick: () => void;
-  label: string;
-  sublabel?: string;
-  logoSrc?: string;
-  playerCount?: number;
-  accentColor?: string;
-}) => (
-  <button
-    onClick={onClick}
-    className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 transition-all cursor-pointer min-w-32
-      ${
-        !isSelected
-          ? "border-gray-200 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-400 bg-white dark:bg-gray-800"
-          : "shadow-xs"
-      }`}
-    style={
-      isSelected
-        ? { borderColor: accentColor, backgroundColor: `${accentColor}15` }
-        : undefined
-    }
-  >
-    {logoSrc && (
-      <img
-        src={logoSrc}
-        className="w-8 h-8 object-contain shrink-0"
-        alt=""
-        onError={(e) => {
-          (e.target as HTMLImageElement).style.display = "none";
-        }}
-      />
-    )}
-    <div className="flex flex-col items-start text-left">
-      <span
-        className="text-sm font-medium leading-tight"
-        style={isSelected && accentColor ? { color: accentColor } : undefined}
-      >
-        {label}
-      </span>
-      {sublabel && (
-        <span className="text-xs text-gray-500 dark:text-gray-400">
-          {sublabel}
-        </span>
-      )}
-      {playerCount !== undefined && (
-        <span className="text-xs text-gray-400 dark:text-gray-500">
-          {playerCount} players
-        </span>
-      )}
-    </div>
-  </button>
-);
 
 // ═══════════════════════════════════════════════
 // Main page component
@@ -337,7 +266,12 @@ export const BaseballTeamPage = ({ league }: BaseballTeamPageProps) => {
   const userOrg = league === SimMLB ? mlbOrganization : collegeOrganization;
 
   // --- Org selector ---
-  const [viewedOrgId, setViewedOrgId] = useState<string | null>(null);
+  // A club page links here with ?org=<id>: the page opens on that organization.
+  const [search] = useSearchParams();
+  const askedOrgId = search.get("org");
+  const [viewedOrgId, setViewedOrgId] = useState<string | null>(() =>
+    askedOrgId && /^\d+$/.test(askedOrgId) ? askedOrgId : null,
+  );
   const [allOrgPlayers, setAllOrgPlayers] = useState<Player[]>([]);
   const [isLoadingAll, setIsLoadingAll] = useState(false);
 
@@ -384,12 +318,18 @@ export const BaseballTeamPage = ({ league }: BaseballTeamPageProps) => {
     setIsLoadingOrg(false);
   }, []);
 
-  // Load bootstrap for user's org on mount
+  // Load bootstrap on mount: the organization asked for in the address when
+  // it is one of this league's, else the user's own.
   useEffect(() => {
-    if (userOrg?.id && viewedOrgId == null) {
-      setIsLoadingOrg(true);
-      loadBootstrapForOrg(userOrg.id).then(processBootstrapResult);
-    }
+    if (!userOrg?.id || isAllView) return;
+    const asked =
+      viewedOrgId != null &&
+      (organizations ?? []).some(
+        (org) => org.id === Number(viewedOrgId) && org.league === leagueKey,
+      );
+    if (viewedOrgId != null && !asked) setViewedOrgId(null);
+    setIsLoadingOrg(true);
+    loadBootstrapForOrg(asked ? Number(viewedOrgId) : userOrg.id).then(processBootstrapResult);
   }, [userOrg?.id]);
 
   // Re-sync pageRosterMap when context rosterMap updates (e.g. after sim advance)
@@ -1030,18 +970,6 @@ export const BaseballTeamPage = ({ league }: BaseballTeamPageProps) => {
     allPlayers = Object.values(pageRosterMap).flat();
   else allPlayers = [];
 
-  const levelTeams = useMemo(() => {
-    if (isAllView || !viewedOrg?.teams) return [];
-    const avail = new Set<string>(allPlayers.map((p) => p.league_level));
-    const order =
-      league === SimCollegeBaseball
-        ? Object.keys(viewedOrg.teams)
-        : LEVEL_ORDER;
-    return order
-      .filter((l) => viewedOrg.teams[l] || avail.has(l))
-      .map((l) => ({ level: l, team: viewedOrg.teams[l] ?? null }));
-  }, [allPlayers, viewedOrg, isAllView, league]);
-
   const availableLevels = useMemo(() => {
     if (!isAllView) return [];
     const levels = new Set<string>(allPlayers.map((p) => p.league_level));
@@ -1243,6 +1171,14 @@ export const BaseballTeamPage = ({ league }: BaseballTeamPageProps) => {
     [leagueOrgs, isCollege, league, currentUser?.IsRetro],
   );
 
+  // What the table shows, as the banner's sections. College has no contracts.
+  const viewSections: ReadonlyArray<readonly [BaseballCategory, string]> = [
+    [Attributes, "Attributes"],
+    [Potentials, "Potentials"],
+    ...(isCollege ? [] : ([[Contracts, "Contracts"]] as const)),
+    [Stats, "Stats"],
+  ];
+
   // The organisation on screen is the banner's: its name, logo and colours.
   useSportBannerContent({
     title: pageTitle,
@@ -1277,328 +1213,207 @@ export const BaseballTeamPage = ({ league }: BaseballTeamPageProps) => {
             formatOptionLabel={formatOrgLabel}
           />
         </SportBannerAside>
-        <Border
-          classes="p-4 mb-2"
-          styles={{ borderTop: `3px solid ${headerColor}` }}
-        >
-          {/* Team Level Selector (single org) */}
-          {!isAllView && viewedOrg && (
-            <div className="mb-4">
-              <Text variant="small" classes="font-semibold mb-2">
-                Team
-              </Text>
-              <div className="flex flex-wrap gap-2">
-                {levelTeams.map(({ level, team }) => (
-                  <TeamSelectorCard
-                    key={level}
-                    isSelected={filterLevel === level}
-                    onClick={() => setFilterLevel(level)}
-                    label={
-                      team
-                        ? displayTeamName(level, team, viewedOrg.org_abbrev)
-                        : displayLevel(level)
-                    }
-                    sublabel={displayLevel(level)}
-                    logoSrc={
-                      team
-                        ? getLogo(
-                            league === SimMLB ? SimMLB : SimCollegeBaseball,
-                            team.team_id,
-                            currentUser?.IsRetro,
-                          )
-                        : undefined
-                    }
-                    playerCount={
-                      allPlayers.filter((p) => p.league_level === level).length
-                    }
-                    accentColor={headerColor}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
+        {isOwnOrg && !isCollege && userOrg && (
+          <ForcedMoveNotice orgId={userOrg.id} leagueYearId={leagueYearId} />
+        )}
+        {/* On the banner: the organisation's levels, then what the table shows. */}
+        {!isAllView && viewedOrg && (
+          <SportBannerRows>
+            <BaseballLevelTabs
+              league={league}
+              org={viewedOrg}
+              activeLevel={filterLevel}
+              onSelect={setFilterLevel}
+              color={headerColor}
+              accent={borderColor}
+            />
+          </SportBannerRows>
+        )}
+        <SportBannerSections
+          tabs={viewSections}
+          value={category}
+          onChange={(next) => {
+            // Potentials differ for pitchers and position players, so that
+            // view needs one of the two.
+            if (next === Potentials && filterType === "all") {
+              setFilterType("Position");
+            }
+            setCategory(next);
+          }}
+        />
 
-          {/* Roster Status Bar */}
+        <SportPanel accent={headerColor} classes="mb-2">
+          {/* Roster limits: how full each level is against its limit. */}
           {!isAllView && rosterStatus.length > 0 && (
-            <div className="mb-4">
-              <Text variant="small" classes="font-semibold mb-2">
-                Roster Limits
-              </Text>
-              <div className="flex flex-wrap gap-2">
-                {rosterStatus.map((rs) => {
-                  const statusColor = rs.over_limit
-                    ? "border-red-500 bg-red-50 dark:bg-red-900/20"
-                    : rs.under_limit
-                      ? "border-yellow-500 bg-yellow-50 dark:bg-yellow-900/20"
-                      : "border-green-500 bg-green-50 dark:bg-green-900/20";
-                  const textColor = rs.over_limit
-                    ? "text-red-600 dark:text-red-400"
-                    : rs.under_limit
-                      ? "text-yellow-600 dark:text-yellow-400"
-                      : "text-green-600 dark:text-green-400";
-                  return (
-                    <div
-                      key={rs.level_id}
-                      className={`flex flex-col items-center px-3 py-1.5 rounded-sm border ${statusColor} min-w-20`}
-                    >
-                      <span className="text-xs font-semibold uppercase text-gray-600 dark:text-gray-300">
-                        {displayLevel(rs.level_name)}
-                      </span>
-                      <span className={`text-sm font-bold ${textColor}`}>
-                        {rs.count}/{rs.max_roster}
-                      </span>
-                      <span className="text-[10px] text-gray-400">
-                        min {rs.min_roster}
-                      </span>
-                      {rs.over_limit && (
-                        <span className="text-[10px] font-semibold text-red-500">OVER</span>
-                      )}
-                      {rs.under_limit && (
-                        <span className="text-[10px] font-semibold text-yellow-500">UNDER</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Level pills (all orgs view) */}
-          {isAllView && !isLoadingAll && availableLevels.length > 0 && (
-            <div className="mb-3">
-              <Text variant="small" classes="font-semibold mb-1">
-                Level
-              </Text>
-              <ButtonGroup>
-                {availableLevels.map((lv) => (
-                  <PillButton
-                    key={lv}
-                    variant="primaryOutline"
-                    isSelected={filterLevel === lv}
-                    onClick={() => setFilterLevel(lv)}
+            <ul
+              aria-label="Roster limits"
+              className="flex flex-wrap gap-1.5 px-3 pt-3"
+            >
+              {rosterStatus.map((rs) => {
+                const tone = rs.over_limit
+                  ? "text-(--accent-error)"
+                  : rs.under_limit
+                    ? "text-(--accent-warning)"
+                    : "text-(--text-primary)";
+                return (
+                  <li
+                    key={rs.level_id}
+                    title={`${displayLevel(rs.level_name)}: ${rs.count} players. Limit ${rs.max_roster}, minimum ${rs.min_roster}.`}
+                    className="flex min-w-16 flex-col items-center rounded-lg bg-(--sport-surface-2) px-2.5 py-1"
                   >
-                    <Text variant="small">{displayLevel(lv)}</Text>
-                  </PillButton>
-                ))}
-              </ButtonGroup>
-            </div>
+                    <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-(--text-muted)">
+                      {displayLevel(rs.level_name)}
+                    </span>
+                    <span className={`text-sm font-bold tabular-nums ${tone}`}>
+                      {rs.count}/{rs.max_roster}
+                    </span>
+                    {(rs.over_limit || rs.under_limit) && (
+                      <span className={`text-[0.6rem] font-semibold uppercase ${tone}`}>
+                        {rs.over_limit ? "Over" : `Under ${rs.min_roster}`}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
 
-          {/* Player Type */}
-          <div className="mb-3">
-            <Text variant="small" classes="font-semibold mb-1">
-              Player Type
-            </Text>
-            <ButtonGroup>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={filterType === "all"}
-                onClick={() => { setFilterType("all"); if (category === Potentials) setCategory(Attributes); }}
-              >
-                <Text variant="small">All</Text>
-              </PillButton>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={filterType === "Pitcher"}
-                onClick={() => setFilterType("Pitcher")}
-              >
-                <Text variant="small">Pitcher</Text>
-              </PillButton>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={filterType === "Position"}
-                onClick={() => setFilterType("Position")}
-              >
-                <Text variant="small">Position</Text>
-              </PillButton>
-            </ButtonGroup>
-          </div>
-
-          {/* Availability Filter */}
-          <div className="mb-3">
-            <Text variant="small" classes="font-semibold mb-1">
-              Availability
-            </Text>
-            <ButtonGroup>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={filterInjury === "all"}
-                onClick={() => setFilterInjury("all")}
-              >
-                <Text variant="small">All</Text>
-              </PillButton>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={filterInjury === "healthy"}
-                onClick={() => setFilterInjury("healthy")}
-              >
-                <Text variant="small">Healthy</Text>
-              </PillButton>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={filterInjury === "injured"}
-                onClick={() => setFilterInjury("injured")}
-              >
-                <Text variant="small">Injured</Text>
-              </PillButton>
-            </ButtonGroup>
-          </div>
-
-          {/* Category Toggle */}
-          <div className="mb-3">
-            <Text variant="small" classes="font-semibold mb-1">
-              View
-            </Text>
-            <ButtonGroup>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={category === Attributes}
-                onClick={() => setCategory(Attributes)}
-              >
-                <Text variant="small">Attributes</Text>
-              </PillButton>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={category === Potentials}
-                onClick={() => setCategory(Potentials)}
-                disabled={filterType === "all"}
-              >
-                <Text variant="small" classes={filterType === "all" ? "opacity-40" : ""}>Potentials</Text>
-              </PillButton>
-              {!isCollege && (
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={category === Contracts}
-                  onClick={() => setCategory(Contracts)}
-                >
-                  <Text variant="small">Contracts</Text>
-                </PillButton>
-              )}
-              <PillButton
-                variant="primaryOutline"
-                isSelected={category === Stats}
-                onClick={() => setCategory(Stats)}
-              >
-                <Text variant="small">Stats</Text>
-              </PillButton>
-            </ButtonGroup>
-          </div>
-
-          {/* Search + Count + Export */}
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 px-3 py-3">
+            {isAllView && !isLoadingAll && availableLevels.length > 0 && (
+              <SportSegmented<string>
+                label="Level"
+                options={availableLevels.map(
+                  (level) => [level, displayLevel(level)] as const,
+                )}
+                value={filterLevel}
+                onChange={setFilterLevel}
+              />
+            )}
+            <SportSegmented<string>
+              label="Player type"
+              options={[
+                ["all", "All"],
+                ["Pitcher", "Pitchers"],
+                ["Position", "Position"],
+              ]}
+              value={filterType}
+              onChange={(next) => {
+                setFilterType(next);
+                if (next === "all" && category === Potentials) {
+                  setCategory(Attributes);
+                }
+              }}
+            />
+            <SportSegmented<string>
+              label="Availability"
+              options={[
+                ["all", "Anyone"],
+                ["healthy", "Healthy"],
+                ["injured", "Injured"],
+              ]}
+              value={filterInjury}
+              onChange={(next) =>
+                setFilterInjury(next as typeof filterInjury)
+              }
+            />
             <input
-              type="text"
+              type="search"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search player..."
-              className="text-sm border rounded-sm px-2 py-1 w-48 dark:bg-gray-700 dark:border-gray-600"
+              placeholder="Search player"
+              aria-label="Search player"
+              className="h-8 w-full rounded-lg border-0 bg-(--sport-surface-2) px-2 text-sm text-(--text-primary) placeholder:text-(--text-muted) sm:w-48"
             />
-            <Text variant="small" classes="text-gray-500 dark:text-gray-400">
+            <span className="text-sm tabular-nums text-(--text-muted)">
               {filteredPlayers.length} players
-            </Text>
-
-            {/* Export buttons */}
-            <div className="flex items-center gap-2 ml-auto">
-              <PillButton
-                variant="primaryOutline"
+            </span>
+            {scoutingBudget && (
+              <span
+                className="text-sm tabular-nums text-(--text-muted)"
+                title="Scouting points left this season"
+              >
+                Scouting {scoutingBudget.remaining_points}/
+                {scoutingBudget.total_points} pts
+              </span>
+            )}
+            <span className="ml-auto inline-flex items-center gap-1.5">
+              <SportButton
+                size="xs"
+                variant="secondary"
                 onClick={handleExportView}
                 disabled={filteredPlayers.length === 0}
+                title="Download what the table shows as a spreadsheet file"
               >
-                <Text variant="small">↓ Current View</Text>
-              </PillButton>
+                Export this view
+              </SportButton>
               {!isAllView && (
-                <PillButton
-                  variant="primaryOutline"
+                <SportButton
+                  size="xs"
+                  variant="secondary"
                   onClick={handleExportFull}
                   disabled={isExportingFull || allPlayers.length === 0}
+                  title="Download every level and every column"
                 >
-                  <Text variant="small">{isExportingFull ? "Exporting..." : "↓ Full Roster"}</Text>
-                </PillButton>
+                  {isExportingFull ? "Exporting…" : "Export full roster"}
+                </SportButton>
               )}
-            </div>
-
-            {scoutingBudget && (
-              <Text
-                variant="small"
-                classes="text-gray-500 dark:text-gray-400"
-              >
-                Scouting: {scoutingBudget.remaining_points}/
-                {scoutingBudget.total_points} pts
-              </Text>
-            )}
+            </span>
           </div>
-        </Border>
+        </SportPanel>
 
-        {/* Roster Table */}
-        <Border
-          classes="p-4"
-          styles={{ borderTop: `3px solid ${headerColor}` }}
-        >
-          {isLoadingAll || isLoadingOrg ? (
-            <div className="flex items-center justify-center py-12">
-              <Text variant="body" classes="text-gray-500 dark:text-gray-400">
-                {isLoadingAll
-                  ? "Loading all organizations..."
-                  : "Loading roster..."}
-              </Text>
-            </div>
-          ) : category === Stats && statsLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Text variant="body" classes="text-gray-500 dark:text-gray-400">
-                Loading stats...
-              </Text>
-            </div>
-          ) : filteredPlayers.length === 0 ? (
-            <Text
-              variant="body-small"
-              classes="text-gray-500 dark:text-gray-400"
-            >
-              No roster data available.
-            </Text>
-          ) : showPitchers ? (
-            <PitcherTable
-              players={filteredPlayers}
-              orgAbbrev={displayOrgAbbrev}
-              onPlayerClick={openPlayerModal}
-              sortConfig={sortConfig}
-              onSort={handleSort}
-              category={category}
-              renderActions={renderActions}
-              isCollege={isCollege}
-              isFuzzed
-              onPositionOverride={isOwnOrg ? handlePositionOverride : undefined}
-              playerStatsMap={playerStatsMap}
-            />
-          ) : showPosition ? (
-            <PositionTable
-              players={filteredPlayers}
-              orgAbbrev={displayOrgAbbrev}
-              onPlayerClick={openPlayerModal}
-              sortConfig={sortConfig}
-              onSort={handleSort}
-              category={category}
-              renderActions={renderActions}
-              isCollege={isCollege}
-              isFuzzed
-              onPositionOverride={isOwnOrg ? handlePositionOverride : undefined}
-              playerStatsMap={playerStatsMap}
-            />
-          ) : (
-            <AllPlayersTable
-              players={filteredPlayers}
-              orgAbbrev={displayOrgAbbrev}
-              onPlayerClick={openPlayerModal}
-              sortConfig={sortConfig}
-              onSort={handleSort}
-              category={category}
-              renderActions={renderActions}
-              isCollege={isCollege}
-              isFuzzed
-              onPositionOverride={isOwnOrg ? handlePositionOverride : undefined}
-              playerStatsMap={playerStatsMap}
-            />
-          )}
-        </Border>
+        {/* Roster table */}
+        <SportPanel>
+          <SportLoad
+            loading={isLoadingAll || isLoadingOrg || (category === Stats && statsLoading)}
+            rows={12}
+          >
+            {filteredPlayers.length === 0 ? (
+              <SportEmpty>No players match these filters.</SportEmpty>
+            ) : showPitchers ? (
+              <PitcherTable
+                players={filteredPlayers}
+                orgAbbrev={displayOrgAbbrev}
+                onPlayerClick={openPlayerModal}
+                sortConfig={sortConfig}
+                onSort={handleSort}
+                category={category}
+                renderActions={renderActions}
+                isCollege={isCollege}
+                isFuzzed
+                onPositionOverride={isOwnOrg ? handlePositionOverride : undefined}
+                playerStatsMap={playerStatsMap}
+              />
+            ) : showPosition ? (
+              <PositionTable
+                players={filteredPlayers}
+                orgAbbrev={displayOrgAbbrev}
+                onPlayerClick={openPlayerModal}
+                sortConfig={sortConfig}
+                onSort={handleSort}
+                category={category}
+                renderActions={renderActions}
+                isCollege={isCollege}
+                isFuzzed
+                onPositionOverride={isOwnOrg ? handlePositionOverride : undefined}
+                playerStatsMap={playerStatsMap}
+              />
+            ) : (
+              <AllPlayersTable
+                players={filteredPlayers}
+                orgAbbrev={displayOrgAbbrev}
+                onPlayerClick={openPlayerModal}
+                sortConfig={sortConfig}
+                onSort={handleSort}
+                category={category}
+                renderActions={renderActions}
+                isCollege={isCollege}
+                isFuzzed
+                onPositionOverride={isOwnOrg ? handlePositionOverride : undefined}
+                playerStatsMap={playerStatsMap}
+              />
+            )}
+          </SportLoad>
+        </SportPanel>
       </div>
 
       {txnPlayer && seasonContext && viewedOrg && (

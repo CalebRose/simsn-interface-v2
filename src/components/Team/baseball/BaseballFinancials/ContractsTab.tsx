@@ -19,6 +19,7 @@ import {
 import { ContractOverviewWithDemand } from "../../../../models/baseball/baseballFreeAgencyModels";
 import { ContractExtensionModal } from "../ContractExtensionModal";
 import "../baseballMobile.css";
+import { BaseballPlayerLink } from "../BaseballPlayerCard";
 
 interface ContractsTabProps {
   orgId: number;
@@ -453,9 +454,7 @@ const PayrollPlayerRow = ({
     <tr className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
       <td className="px-3 py-1.5 sticky left-0 bg-white dark:bg-gray-800 z-10">
         <div className="flex items-center gap-2">
-          <span className="font-medium whitespace-nowrap">
-            {player.player_name}
-          </span>
+<BaseballPlayerLink playerId={player.player_id} name={player.player_name} face={false} classes="whitespace-nowrap" />
           <span className="text-xs text-gray-500 dark:text-gray-400">
             {player.position}
           </span>
@@ -544,9 +543,7 @@ const DeadMoneyRow = ({
   return (
     <tr className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50 text-red-700 dark:text-red-400">
       <td className="px-3 py-1.5 sticky left-0 bg-white dark:bg-gray-800 z-10">
-        <span className="font-medium whitespace-nowrap">
-          {entry.player_name}
-        </span>
+<BaseballPlayerLink playerId={entry.player_id} name={entry.player_name} face={false} classes="whitespace-nowrap" />
       </td>
       <td className="px-2 py-1.5 text-center">
         <span className="px-1.5 py-0.5 text-xs rounded-sm bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">
@@ -1024,9 +1021,7 @@ const RosterPlayerRow = ({
     <tr className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/50">
       <td className="px-3 py-1.5">
         <div className="flex items-center gap-1.5">
-          <span className="font-medium whitespace-nowrap">
-            {player.player_name}
-          </span>
+<BaseballPlayerLink playerId={player.player_id} name={player.player_name} face={false} classes="whitespace-nowrap" />
           {player.on_ir && (
             <span className="px-1 py-0.5 text-[10px] rounded-sm bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-medium">
               IR

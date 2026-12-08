@@ -56,8 +56,11 @@ export const LedgerTab = ({ orgAbbrev, leagueYear }: LedgerTabProps) => {
     let income = 0;
     let expenses = 0;
     for (const e of entries) {
-      if (e.amount >= 0) income += e.amount;
-      else expenses += Math.abs(e.amount);
+      // The API sends amounts as text ("191880000.00"); adding them as they
+      // came joined the digits together instead of summing.
+      const amount = Number(e.amount);
+      if (amount >= 0) income += amount;
+      else expenses += Math.abs(amount);
     }
     return { income, expenses, net: income - expenses };
   }, [entries]);
@@ -160,7 +163,8 @@ const TYPE_BADGE_COLORS: Record<string, string> = {
 const LedgerRow = ({ entry }: { entry: LedgerEntry }) => {
   const typeLabel = ENTRY_TYPE_LABELS[entry.entry_type] ?? entry.entry_type;
   const badgeColor = TYPE_BADGE_COLORS[entry.entry_type] ?? "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300";
-  const isPositive = entry.amount >= 0;
+  const amount = Number(entry.amount);
+  const isPositive = amount >= 0;
 
   return (
     <tr className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -177,7 +181,7 @@ const LedgerRow = ({ entry }: { entry: LedgerEntry }) => {
           ? "text-green-600 dark:text-green-400"
           : "text-red-600 dark:text-red-400"
       }`}>
-        {signedMoney(entry.amount)}
+        {signedMoney(amount)}
       </td>
       <td className="px-3 py-1.5 text-right text-gray-500 dark:text-gray-400 text-xs whitespace-nowrap">
         {formatDate(entry.created_at)}

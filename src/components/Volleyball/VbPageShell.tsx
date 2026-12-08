@@ -23,6 +23,7 @@ import {
 } from "./vbFormatting";
 import { vbCalendarFacts, vbNavGroups } from "./vbNav";
 import { sportTeamColors } from "../Common/sportTheme";
+import { formatDayPartWhen } from "../../_utility/leagueCalendar";
 
 // The banner's colours for someone who does not coach in the league.
 const LEAGUE_COLOR = "#1F2937";
@@ -89,9 +90,13 @@ export const VbLeagueFrame: FC<VbPageShellProps> = ({
     : { color: LEAGUE_COLOR, accent: LEAGUE_ACCENT };
   const color = content?.color ?? own.color;
   const accent = content?.accent ?? own.accent;
+  // Only the part of the day: the next advance is a game or recruiting step,
+  // and its exact minute is not shown (see the league calendar).
   const nextAdvance = clock?.NextAction
     ? `Next advance: ${clock.NextAction}${
-        clock.NextDueAt ? ` · ${new Date(clock.NextDueAt).toLocaleString()}` : ""
+        clock.NextDueAt
+          ? ` · ${formatDayPartWhen(new Date(clock.NextDueAt), new Date())}`
+          : ""
       }`
     : "";
   const detail = [home ? vbCalendarFacts(clock) : "", nextAdvance]

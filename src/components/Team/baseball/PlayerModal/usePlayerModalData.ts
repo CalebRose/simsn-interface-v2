@@ -8,10 +8,6 @@ import type {
 } from "../../../../models/baseball/baseballScoutingModels";
 import type { FAPlayerDetailResponse } from "../../../../models/baseball/baseballFreeAgencyModels";
 import type { IFAAuctionDetail } from "../../../../models/baseball/baseballIFAModels";
-import type {
-  PlayerInjuryHistoryEvent,
-  PlayerAwardsResponse,
-} from "../../../../models/baseball/baseballStatsModels";
 import { useSnackbar } from "notistack";
 
 export type PlayerModalContext = "scouting" | "freeAgency" | "ifa";
@@ -34,12 +30,10 @@ export interface PlayerModalData {
   player: ScoutingPlayerResponse | null;
   faDetail: FAPlayerDetailResponse | null;
   ifaDetail: IFAAuctionDetail | null;
-  injuryHistory: PlayerInjuryHistoryEvent[];
-  awards: PlayerAwardsResponse | null;
   isLoading: boolean;
+  /** Set when the player could not be loaded at all. */
+  loadError: string | null;
   isUnlocking: boolean;
-  injuryLoading: boolean;
-  awardsLoading: boolean;
   scoutingAction: string | null;
   selectedTab: string;
   setSelectedTab: Dispatch<SetStateAction<string>>;
@@ -67,25 +61,17 @@ export function usePlayerModalData({
   const [faDetail, setFaDetail] = useState<FAPlayerDetailResponse | null>(null);
   const [ifaDetail, setIfaDetail] = useState<IFAAuctionDetail | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
   const [scoutingAction, setScoutingAction] = useState<string | null>(null);
   const [selectedTab, setSelectedTab] = useState("Attributes");
-
-  // Injury history (lazy-loaded)
-  const [injuryHistory, setInjuryHistory] = useState<
-    PlayerInjuryHistoryEvent[]
-  >([]);
-  const [injuryLoading, setInjuryLoading] = useState(false);
-
-  // Awards (lazy-loaded)
-  const [awards, setAwards] = useState<PlayerAwardsResponse | null>(null);
-  const [awardsLoading, setAwardsLoading] = useState(false);
 
   // Fetch player data on open
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
     setIsLoading(true);
+    setLoadError(null);
     setSelectedTab(context === "ifa" ? "Auction" : "Attributes");
 
     if (context === "ifa") {
@@ -94,11 +80,14 @@ export function usePlayerModalData({
         .then((data) => {
           if (!cancelled) setIfaDetail(data);
         })
-        .catch((err) => {
-          if (!cancelled)
+        .catch((err: unknown) => {
+          console.error(`Player window: auction ${auctionId} failed`, err);
+          if (!cancelled) {
+            setLoadError("The auction could not be loaded. Try again shortly.");
             enqueueSnackbar("Failed to load auction detail", {
               variant: "error",
             });
+          }
         })
         .finally(() => {
           if (!cancelled) setIsLoading(false);
@@ -115,12 +104,13 @@ export function usePlayerModalData({
             setIsLoading(false);
           }
         })
-        .catch((err) => {
-          if (!cancelled)
-            enqueueSnackbar(
-              err?.message || "Failed to load player",
-              { variant: "error" },
-            );
+        .catch((err: unknown) => {
+          console.error(`Player window: free agent ${playerId} failed`, err);
+          if (!cancelled) {
+            setLoadError("This player could not be loaded. Try again shortly.");
+            setIsLoading(false);
+            enqueueSnackbar("Failed to load player", { variant: "error" });
+          }
         });
       BaseballService.GetScoutedPlayer(playerId, orgId, leagueYearId)
         .then((playerData) => {
@@ -129,9 +119,9 @@ export function usePlayerModalData({
             setIsLoading(false);
           }
         })
-        .catch(() => {
-          // Scouting data is optional — FA-only view still works
-          if (!cancelled) setIsLoading(false);
+        .catch((err: unknown) => {
+          // The free agency record alone still makes a window.
+          console.error(`Player window: scouting view of free agent ${playerId} failed`, err);
         });
     } else {
       if (!playerId) return;
@@ -139,12 +129,12 @@ export function usePlayerModalData({
         .then((data) => {
           if (!cancelled) setPlayer(data);
         })
-        .catch((err) => {
-          if (!cancelled)
-            enqueueSnackbar(
-              err?.message || "Failed to load player",
-              { variant: "error" },
-            );
+        .catch((err: unknown) => {
+          console.error(`Player window: player ${playerId} for org ${orgId} failed`, err);
+          if (!cancelled) {
+            setLoadError("This player could not be loaded. Try again shortly.");
+            enqueueSnackbar("Failed to load player", { variant: "error" });
+          }
         })
         .finally(() => {
           if (!cancelled) setIsLoading(false);
@@ -162,56 +152,13 @@ export function usePlayerModalData({
       setPlayer(null);
       setFaDetail(null);
       setIfaDetail(null);
-      setInjuryHistory([]);
-      setAwards(null);
     }
   }, [isOpen]);
-
-  // Lazy-load injury history
-  useEffect(() => {
-    if (selectedTab !== "Injuries" || !playerId) return;
-    let cancelled = false;
-    setInjuryLoading(true);
-    BaseballService.GetPlayerInjuryHistory({ player_id: playerId })
-      .then((data) => {
-        if (!cancelled) setInjuryHistory(data.events);
-      })
-      .catch(() => {
-        if (!cancelled) setInjuryHistory([]);
-      })
-      .finally(() => {
-        if (!cancelled) setInjuryLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedTab, playerId]);
 
   // Open on the caller's tab (e.g. Awards from the awards history page).
   useEffect(() => {
     if (isOpen && initialTab) setSelectedTab(initialTab);
   }, [isOpen, initialTab, playerId]);
-
-  // Lazy-load awards. Depends on isOpen too: closing clears `awards`, and a
-  // reopen on the same player and tab must fetch them again.
-  useEffect(() => {
-    if (!isOpen || selectedTab !== "Awards" || !playerId) return;
-    let cancelled = false;
-    setAwardsLoading(true);
-    BaseballService.GetPlayerAwards(playerId)
-      .then((data) => {
-        if (!cancelled) setAwards(data);
-      })
-      .catch(() => {
-        if (!cancelled) setAwards(null);
-      })
-      .finally(() => {
-        if (!cancelled) setAwardsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, selectedTab, playerId]);
 
   // Scouting unlock handler (for scouting context)
   const handleUnlock = useCallback(
@@ -271,6 +218,19 @@ export function usePlayerModalData({
         });
         setFaDetail(res.player);
         onScouted?.(res.player);
+        onBudgetChanged?.();
+        // The window's ratings come from the scouting view, so fetch it
+        // again to show what the action revealed.
+        try {
+          setPlayer(
+            await BaseballService.GetScoutedPlayer(playerId, orgId, leagueYearId),
+          );
+        } catch (refreshError) {
+          console.error(
+            `Player window: refresh after scouting player ${playerId} failed`,
+            refreshError,
+          );
+        }
         const cost = res.scouting_result.cost;
         enqueueSnackbar(
           cost > 0
@@ -285,19 +245,16 @@ export function usePlayerModalData({
       }
       setScoutingAction(null);
     },
-    [orgId, leagueYearId, playerId, onScouted, enqueueSnackbar],
+    [orgId, leagueYearId, playerId, onScouted, onBudgetChanged, enqueueSnackbar],
   );
 
   return {
     player,
     faDetail,
     ifaDetail,
-    injuryHistory,
-    awards,
     isLoading,
+    loadError,
     isUnlocking,
-    injuryLoading,
-    awardsLoading,
     scoutingAction,
     selectedTab,
     setSelectedTab,

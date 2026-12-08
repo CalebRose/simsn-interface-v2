@@ -1,104 +1,91 @@
-import { FC, memo } from "react";
-import { Text } from "../../../../../_design/Typography";
-import { Border } from "../../../../../_design/Borders";
-import { formatEffectsSummary } from "../utils/playerModalUtils";
+import { FC } from "react";
+import { KeyedLoad } from "../../../../../_hooks/useKeyedLoad";
+import {
+  currentInjuries,
+  injuryLengthText,
+  injuryLine,
+} from "../../../../../_utility/baseballPlayer";
 import type { PlayerInjuryHistoryEvent } from "../../../../../models/baseball/baseballStatsModels";
+import { SportChip } from "../../../../Common/SportKit";
+import { SportLoad } from "../../../../Common/SportTable";
+import { PlayerNote, PlayerPanel } from "../sections/playerPanels";
+import { LineColumn, LineTable } from "../sections/PlayerStatTables";
+import { formatEffectsSummary } from "../utils/playerModalUtils";
 
-interface InjuriesTabProps {
-  injuryHistory: PlayerInjuryHistoryEvent[];
-  injuryLoading: boolean;
-}
-
-export const InjuriesTab: FC<InjuriesTabProps> = memo(
-  ({ injuryHistory, injuryLoading }) => {
-    if (injuryLoading) {
-      return (
-        <Border classes="p-3">
-          <Text variant="small" classes="text-gray-400 py-4 text-center">
-            Loading injury history...
-          </Text>
-        </Border>
-      );
-    }
-
-    if (injuryHistory.length === 0) {
-      return (
-        <Border classes="p-3">
-          <Text variant="small" classes="text-gray-400 py-4 text-center">
-            No injury history found.
-          </Text>
-        </Border>
-      );
-    }
-
-    return (
-      <Border classes="p-3">
-        <div className="baseball-table-wrapper overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-600">
-                <th className="px-2 py-1 text-left">Injury</th>
-                <th className="px-2 py-1 text-center">Source</th>
-                <th className="px-2 py-1 text-center">Wk</th>
-                <th className="px-2 py-1 text-center">Duration</th>
-                <th className="px-2 py-1 text-center">Status</th>
-                <th className="px-2 py-1 text-left">Effects</th>
-                <th className="px-2 py-1 text-left">Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {injuryHistory.map((evt) => (
-                <tr
-                  key={evt.event_id}
-                  className="border-b border-gray-100 dark:border-gray-700"
-                >
-                  <td className="px-2 py-1.5">{evt.injury_name}</td>
-                  <td className="px-2 py-1.5 text-center">
-                    <span
-                      className={`inline-block px-1.5 py-0.5 rounded-sm text-[10px] font-medium ${
-                        evt.source === "pregame"
-                          ? "bg-yellow-200 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
-                          : "bg-blue-200 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                      }`}
-                    >
-                      {evt.source === "pregame" ? "Pre" : "In"}
-                    </span>
-                  </td>
-                  <td className="px-2 py-1.5 text-center text-gray-500">
-                    {evt.season_week}
-                    {evt.season_subweek ?? ""}
-                  </td>
-                  <td className="px-2 py-1.5 text-center">
-                    {evt.weeks_remaining > 0
-                      ? `${evt.weeks_remaining}/${evt.weeks_assigned}w`
-                      : `${evt.weeks_assigned}w`}
-                  </td>
-                  <td className="px-2 py-1.5 text-center">
-                    <span
-                      className={
-                        evt.status === "active"
-                          ? "text-red-600 dark:text-red-400 font-semibold"
-                          : "text-green-600 dark:text-green-400"
-                      }
-                    >
-                      {evt.status === "active" ? "Active" : "Healed"}
-                    </span>
-                  </td>
-                  <td
-                    className="px-2 py-1.5 text-gray-500 max-w-[140px] truncate"
-                    title={formatEffectsSummary(evt.effects)}
-                  >
-                    {formatEffectsSummary(evt.effects) || "—"}
-                  </td>
-                  <td className="px-2 py-1.5 text-gray-500 whitespace-nowrap">
-                    {evt.created_at?.split("T")[0] ?? evt.created_at}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Border>
-    );
+const COLUMNS: LineColumn<PlayerInjuryHistoryEvent>[] = [
+  { label: "Injury", text: true, value: (event) => event.injury_name },
+  {
+    label: "Status",
+    text: true,
+    value: (event) =>
+      event.status === "active" ? (
+        <SportChip tone="attention">Hurt now</SportChip>
+      ) : (
+        <span className="text-(--text-muted)">Healed</span>
+      ),
   },
-);
+  { label: "Length", text: true, value: (event) => injuryLengthText(event) },
+  {
+    label: "When",
+    text: true,
+    title: "The week and day it happened, and whether before or during a game",
+    value: (event) =>
+      `Week ${event.season_week}${event.season_subweek ? ` ${event.season_subweek.toUpperCase()}` : ""}, ${event.source === "pregame" ? "before a game" : "in a game"}`,
+  },
+  {
+    label: "Effect",
+    text: true,
+    title: "What it takes off his ratings while he has it",
+    value: (event) => formatEffectsSummary(event.effects) || "–",
+  },
+  {
+    label: "Date",
+    text: true,
+    value: (event) => event.created_at?.split("T")[0] ?? "–",
+  },
+];
+
+/** What he is hurt with now, then every injury on his record. */
+export const InjuriesTab: FC<{ injuries: KeyedLoad<PlayerInjuryHistoryEvent[]> }> = ({
+  injuries,
+}) => {
+  const events = injuries.data ?? [];
+  const hurt = currentInjuries(events);
+  return (
+    <SportLoad loading={injuries.loading && !injuries.data} error={injuries.error} rows={3}>
+      <div className="flex flex-col gap-3">
+        <PlayerPanel title="Now">
+          {hurt.length === 0 ? (
+            <PlayerNote>He is not hurt.</PlayerNote>
+          ) : (
+            <ul className="text-sm text-(--accent-error)">
+              {hurt.map((event) => (
+                <li key={event.event_id}>
+                  {injuryLine(event)}
+                  {formatEffectsSummary(event.effects) && (
+                    <span className="text-(--text-muted)">
+                      {" "}
+                      ({formatEffectsSummary(event.effects)})
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </PlayerPanel>
+        <PlayerPanel title="Injury record" aside={events.length ? `${events.length} in all` : undefined}>
+          {events.length === 0 ? (
+            <PlayerNote>He has never been hurt.</PlayerNote>
+          ) : (
+            <LineTable
+              caption="Injury record"
+              columns={COLUMNS}
+              rows={events}
+              rowKey={(event) => event.event_id}
+            />
+          )}
+        </PlayerPanel>
+      </div>
+    </SportLoad>
+  );
+};

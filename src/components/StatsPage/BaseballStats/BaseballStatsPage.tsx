@@ -1,971 +1,375 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { exportToCsv } from "../../../_utility/csvExport";
-import { Text } from "../../../_design/Typography";
-import { Border } from "../../../_design/Borders";
-import { PillButton, ButtonGroup } from "../../../_design/Buttons";
+/**
+ * Baseball statistics. It opens on the user's own club against the league;
+ * the league's leaders, the full batting, pitching and fielding tables, the
+ * team tables and rankings, and the splits are a tab away. One bar of
+ * filters (season, regular season or postseason, level, team) holds across
+ * the tabs and is kept in the address.
+ */
+import { FC, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { League, SimCollegeBaseball, SimMLB } from "../../../_constants/constants";
 import { PageContainer } from "../../../_design/Container";
-import { SelectDropdown } from "../../../_design/Select";
-import { TabGroup, Tab } from "../../../_design/Tabs";
+import {
+  BaseballStatScope,
+  useBaseballQualifying,
+} from "../../../_hooks/useBaseballStats";
 import { SelectOption } from "../../../_hooks/useSelectStyles";
-import { SimMLB, SimCollegeBaseball } from "../../../_constants/constants";
-import { useSimBaseballStore } from "../../../context/SimBaseballContext";
+import {
+  NUMERIC_LEVEL_MAP,
+  getPrimaryBaseballTeam,
+  getResultsSeason,
+  knownSeasons,
+} from "../../../_utility/baseballHelpers";
+import {
+  STAT_POSITIONS,
+  STAT_TABLES,
+  StatKind,
+  StatMinimums,
+  StatSort,
+  firstSort,
+  minimumFor,
+  minimumText,
+  minimumsFromGames,
+} from "../../../_utility/baseballStats";
+import { getLogo } from "../../../_utility/getLogo";
 import { useAuthStore } from "../../../context/AuthContext";
-import { useModal } from "../../../_hooks/useModal";
-import { PlayerModal } from "../../Team/baseball/PlayerModal";
-import { ScoutingBudget } from "../../../models/baseball/baseballScoutingModels";
-import { getPrimaryBaseballTeam, getResultsSeason } from "../../../_utility/baseballHelpers";
-import { useTeamColors } from "../../../_hooks/useTeamColors";
-import { isBrightColor } from "../../../_utility/isBrightColor";
-import { BaseballService } from "../../../_services/baseballService";
+import { useSimBaseballStore } from "../../../context/SimBaseballContext";
+import { BaseballStatType } from "../../../models/baseball/baseballStatsModels";
 import {
-  BattingLeaderRow,
-  PitchingLeaderRow,
-  FieldingLeaderRow,
-  TeamBattingRow,
-  TeamPitchingRow,
-  TeamFieldingRow,
-  BattingSortField,
-  PitchingSortField,
-  FieldingSortField,
-} from "../../../models/baseball/baseballStatsModels";
-import {
-  BaseballBattingTable,
-  BattingColumnGroup,
-  BATTING_COLUMN_GROUP_LABELS,
-  DEFAULT_BATTING_GROUPS,
-} from "./BaseballBattingTable";
-import {
-  BaseballPitchingTable,
-  PitchingColumnGroup,
-  PITCHING_COLUMN_GROUP_LABELS,
-  DEFAULT_PITCHING_GROUPS,
-} from "./BaseballPitchingTable";
-import { BaseballFieldingTable } from "./BaseballFieldingTable";
-import { BaseballTeamStatsTable } from "./BaseballTeamStatsTable";
+  SportBannerAside,
+  SportBannerPicker,
+  SportBannerSections,
+  useSportSectionTab,
+} from "../../Common/SportBanner";
+import { SportPanel, SportSegmented, SportSelect } from "../../Common/SportKit";
+import { SportLoad } from "../../Common/SportTable";
+import { baseballGamePath } from "../../Schedule/BaseballSchedule/BaseballGamePage";
+import { StatsClubTab } from "./stats/StatsClubTab";
+import { StatsLeaderTable } from "./stats/StatsLeaderTable";
+import { StatsLeadersTab } from "./stats/StatsLeadersTab";
+import { StatsSplitsTab } from "./stats/StatsSplitsTab";
+import { StatsTeamsTab } from "./stats/StatsTeamsTab";
+import { StatsPageView } from "./stats/statsDisplay";
 
-// ═══════════════════════════════════════════════
-// Types & Constants
-// ═══════════════════════════════════════════════
+type StatsTab = "club" | "leaders" | StatKind | "teams" | "splits";
 
-type StatsTab = "Batting" | "Pitching" | "Fielding" | "Team";
-
-const POSITION_CODES = [
-  "c",
-  "fb",
-  "sb",
-  "tb",
-  "ss",
-  "lf",
-  "cf",
-  "rf",
-  "p",
-  "dh",
+const TABS: ReadonlyArray<readonly [StatsTab, string]> = [
+  ["club", "Club"],
+  ["leaders", "Leaders"],
+  ["batting", "Batting"],
+  ["pitching", "Pitching"],
+  ["fielding", "Fielding"],
+  ["teams", "Teams"],
+  ["splits", "Splits"],
 ];
 
-const POSITION_LABELS: Record<string, string> = {
-  c: "C",
-  fb: "1B",
-  sb: "2B",
-  tb: "3B",
-  ss: "SS",
-  lf: "LF",
-  cf: "CF",
-  rf: "RF",
-  p: "P",
-  dh: "DH",
-};
+const LEVELS = [
+  [9, "MLB"],
+  [8, "AAA"],
+  [7, "AA"],
+  [6, "High-A"],
+  [5, "A"],
+] as const;
+const COLLEGE_LEVEL = 3;
+const MLB_LEVEL = 9;
 
-// ═══════════════════════════════════════════════
-// Column group persistence helpers
-// ═══════════════════════════════════════════════
+const PARTS: ReadonlyArray<readonly [BaseballStatType, string]> = [
+  ["regular", "Regular season"],
+  ["playoff", "Postseason"],
+];
+const ROLES = [
+  ["all", "All pitchers"],
+  ["starter", "Starters"],
+  ["reliever", "Relievers"],
+] as const;
+const LISTED = [
+  ["qualified", "Qualified"],
+  ["everyone", "Everyone"],
+] as const;
 
-const LS_BATTING_GROUPS = "baseball_batting_col_groups";
-const LS_PITCHING_GROUPS = "baseball_pitching_col_groups";
-
-function loadGroups<T extends string>(key: string, defaults: Set<T>): Set<T> {
-  try {
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      const arr = JSON.parse(raw) as T[];
-      if (Array.isArray(arr) && arr.length > 0) return new Set(arr);
-    }
-  } catch { /* ignore */ }
-  return new Set(defaults);
-}
-
-function saveGroups<T extends string>(key: string, groups: Set<T>) {
-  localStorage.setItem(key, JSON.stringify([...groups]));
-}
-
-// ═══════════════════════════════════════════════
-// Component
-// ═══════════════════════════════════════════════
+const ALL = "all";
+const isKind = (tab: StatsTab): tab is StatKind =>
+  tab === "batting" || tab === "pitching" || tab === "fielding";
 
 interface BaseballStatsPageProps {
   league: string;
 }
 
-export const BaseballStatsPage = ({ league }: BaseballStatsPageProps) => {
+export const BaseballStatsPage: FC<BaseballStatsPageProps> = ({ league }) => {
   const { currentUser } = useAuthStore();
-  const { allTeams, seasonContext, mlbOrganization, collegeOrganization, bootstrappedOrgId, loadBootstrapForOrg, standings } = useSimBaseballStore();
+  const { allTeams, seasonContext, mlbOrganization, collegeOrganization, standings } =
+    useSimBaseballStore();
+  const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
+  const [tab, setTab] = useSportSectionTab(TABS, "club");
+  const college = league === SimCollegeBaseball;
+  const organization = college ? collegeOrganization : mlbOrganization;
 
-  const isCollege = league === SimCollegeBaseball;
-  const organization = isCollege ? collegeOrganization : mlbOrganization;
-  const primaryTeam = organization
-    ? getPrimaryBaseballTeam(organization)
-    : undefined;
-  const defaultLevel = isCollege ? 3 : 9;
+  // What only one table uses stays here; what holds across tabs is in the address.
+  const [sets, setSets] = useState<Record<StatKind, string>>({
+    batting: "standard",
+    pitching: "standard",
+    fielding: "standard",
+  });
+  const [sorts, setSorts] = useState<Record<StatKind, StatSort>>({
+    batting: firstSort("batting"),
+    pitching: firstSort("pitching"),
+    fielding: firstSort("fielding"),
+  });
+  const [positions, setPositions] = useState<Record<"batting" | "fielding", string>>({
+    batting: ALL,
+    fielding: ALL,
+  });
+  const [role, setRole] = useState<(typeof ROLES)[number][0]>("all");
+  // Null: qualified players for the league, everyone for one team.
+  const [listed, setListed] = useState<(typeof LISTED)[number][0] | null>(null);
 
-  // Ensure bootstrap data matches the current league's org
-  useEffect(() => {
-    if (organization && organization.id !== bootstrappedOrgId) {
-      loadBootstrapForOrg(organization.id);
-    }
-  }, [organization?.id, bootstrappedOrgId, loadBootstrapForOrg]);
-
-  // Player modal (scouting-aware)
-  const { isModalOpen, handleOpenModal, handleCloseModal } = useModal();
-  const [modalPlayerId, setModalPlayerId] = useState<number | null>(null);
-  const [scoutingBudget, setScoutingBudget] = useState<ScoutingBudget | null>(
-    null,
-  );
-
-  const orgId = organization?.id ?? 0;
-  const leagueYearId = seasonContext?.current_league_year_id ?? 0;
-
-  const openPlayerModal = useCallback(
-    (playerId: number) => {
-      setModalPlayerId(playerId);
-      handleOpenModal();
-    },
-    [handleOpenModal],
-  );
-
-  const refreshBudget = useCallback(() => {
-    if (orgId && leagueYearId) {
-      BaseballService.GetScoutingBudget(orgId, leagueYearId)
-        .then(setScoutingBudget)
-        .catch(() => {});
-    }
-  }, [orgId, leagueYearId]);
-
-  // Load scouting budget on mount
-  useEffect(() => {
-    refreshBudget();
-  }, [refreshBudget]);
-
-  // Team color theming
-  const teamColors = useTeamColors(
-    primaryTeam?.color_one ?? undefined,
-    primaryTeam?.color_two ?? undefined,
-    primaryTeam?.color_three ?? undefined,
-  );
-  let headerColor = teamColors.One;
-  let borderColor = teamColors.Two;
-  if (isBrightColor(headerColor)) {
-    [headerColor, borderColor] = [borderColor, headerColor];
-  }
-
-  // Logo
-
-  // --- State ---
-  const [activeTab, setActiveTab] = useState<StatsTab>("Batting");
-  const [isLoading, setIsLoading] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
-  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
-  const [selectedLevel, setSelectedLevel] = useState<number>(defaultLevel);
-  const [page, setPage] = useState(1);
-
-  // Sort state per tab (sort field + order)
-  const [battingSort, setBattingSort] = useState<BattingSortField>("avg");
-  const [battingOrder, setBattingOrder] = useState<"asc" | "desc">("desc");
-  const [pitchingSort, setPitchingSort] = useState<PitchingSortField>("era");
-  const [pitchingOrder, setPitchingOrder] = useState<"asc" | "desc">("asc");
-  const [fieldingSort, setFieldingSort] = useState<FieldingSortField>("fpct");
-  const [fieldingOrder, setFieldingOrder] = useState<"asc" | "desc">("desc");
-
-  // Filter state
-  const [battingPosition, setBattingPosition] = useState<string | null>(null);
-  const [fieldingPosition, setFieldingPosition] = useState<string | null>(null);
-  const [pitchingRole, setPitchingRole] = useState<
-    "starter" | "reliever" | null
-  >(null);
-  const [minPA, setMinPA] = useState<number | null>(null);
-  const [minIP, setMinIP] = useState<number | null>(null);
-  const [minInn, setMinInn] = useState<number | null>(null);
-
-  // Column group visibility (persisted to localStorage)
-  const [battingGroups, setBattingGroups] = useState<Set<BattingColumnGroup>>(
-    () => loadGroups(LS_BATTING_GROUPS, DEFAULT_BATTING_GROUPS),
-  );
-  const [pitchingGroups, setPitchingGroups] = useState<Set<PitchingColumnGroup>>(
-    () => loadGroups(LS_PITCHING_GROUPS, DEFAULT_PITCHING_GROUPS),
-  );
-
-  const toggleBattingGroup = useCallback((group: BattingColumnGroup) => {
-    setBattingGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(group)) next.delete(group);
-      else next.add(group);
-      saveGroups(LS_BATTING_GROUPS, next);
-      return next;
-    });
-  }, []);
-
-  const togglePitchingGroup = useCallback((group: PitchingColumnGroup) => {
-    setPitchingGroups((prev) => {
-      const next = new Set(prev);
-      if (next.has(group)) next.delete(group);
-      else next.add(group);
-      saveGroups(LS_PITCHING_GROUPS, next);
-      return next;
-    });
-  }, []);
-
-  // Data
-  const [battingLeaders, setBattingLeaders] = useState<BattingLeaderRow[]>([]);
-  const [pitchingLeaders, setPitchingLeaders] = useState<PitchingLeaderRow[]>(
-    [],
-  );
-  const [fieldingLeaders, setFieldingLeaders] = useState<FieldingLeaderRow[]>(
-    [],
-  );
-  const [teamBatting, setTeamBatting] = useState<TeamBattingRow[]>([]);
-  const [teamFielding, setTeamFielding] = useState<TeamFieldingRow[]>([]);
-  const [teamPitching, setTeamPitching] = useState<TeamPitchingRow[]>([]);
-  const [totalPages, setTotalPages] = useState(1);
-
-  // Team options
-  const teamOptions = useMemo(() => {
-    const teams = (allTeams ?? []).filter(
-      (t) => t.team_level === selectedLevel,
+  const show = (changes: Record<string, string | number | null>) =>
+    setSearch(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(changes)) {
+          if (value === null) next.delete(key);
+          else next.set(key, String(value));
+        }
+        return next;
+      },
+      { replace: true },
     );
-    const opts: SelectOption[] = [{ value: "__all__", label: "All Teams" }];
-    for (const t of teams.sort((a, b) =>
-      a.team_full_name.localeCompare(b.team_full_name),
-    )) {
-      opts.push({ value: String(t.team_id), label: t.team_full_name });
-    }
-    return opts;
-  }, [allTeams, selectedLevel]);
 
-  const selectedTeamOption = useMemo(() => {
-    if (!selectedTeamId)
-      return teamOptions.find((o) => o.value === "__all__") ?? null;
-    return teamOptions.find((o) => o.value === String(selectedTeamId)) ?? null;
-  }, [teamOptions, selectedTeamId]);
+  // ── Season, part and level ──
+  const seasons = knownSeasons(seasonContext);
+  const results = getResultsSeason(seasonContext);
+  const askedSeason = Number(search.get("season"));
+  const leagueYearId = seasons.some((season) => season.id === askedSeason)
+    ? askedSeason
+    : results.leagueYearId;
+  const seasonYear = seasons.find((season) => season.id === leagueYearId)?.year ?? results.leagueYear;
+  const statType: BaseballStatType = search.get("type") === "playoff" ? "playoff" : "regular";
+  const askedLevel = Number(search.get("level"));
+  const level = college
+    ? COLLEGE_LEVEL
+    : LEVELS.some(([value]) => value === askedLevel)
+      ? askedLevel
+      : MLB_LEVEL;
+  const levelLabel = college
+    ? "college"
+    : (LEVELS.find(([value]) => value === level)?.[1] ?? "MLB");
+  const scope: BaseballStatScope = { leagueYearId, leagueLevel: level, statType };
 
-  // Level options (MLB only)
-  const levelOptions: SelectOption[] = useMemo(() => {
-    if (isCollege) return [];
-    return [
-      { value: "9", label: "MLB" },
-      { value: "8", label: "AAA" },
-      { value: "7", label: "AA" },
-      { value: "6", label: "High-A" },
-      { value: "5", label: "A" },
-    ];
-  }, [isCollege]);
+  // ── Teams ──
+  const levelTeams = (allTeams ?? [])
+    .filter((team) => team.team_level === level)
+    .sort((a, b) => a.team_full_name.localeCompare(b.team_full_name));
+  const teamById = new Map(levelTeams.map((team) => [team.team_id, team]));
+  const ownTeamId =
+    (organization
+      ? college
+        ? getPrimaryBaseballTeam(organization)?.team_id
+        : organization.teams?.[NUMERIC_LEVEL_MAP[level]]?.team_id
+      : undefined) ?? null;
+  const askedTeam = Number(search.get("team"));
+  const pickedTeamId = teamById.has(askedTeam) ? askedTeam : null;
+  // The Club tab is always about one club: the one picked, or the user's own.
+  const clubTeamId = pickedTeamId ?? (ownTeamId !== null && teamById.has(ownTeamId) ? ownTeamId : null);
+  // Splits open on that club too, unless the whole league is asked for.
+  const splitsTeamId = search.get("team") === ALL ? null : clubTeamId;
+  const shownTeamId =
+    tab === "club" ? clubTeamId : tab === "splits" ? splitsTeamId : pickedTeamId;
+  const teamLabel = (teamId: number | null) =>
+    teamId === null ? "League" : (teamById.get(teamId)?.team_full_name ?? "Team");
 
-  // Qualifying minimum options
-  const qualifyingOptions: SelectOption[] = useMemo(() => {
-    if (activeTab === "Batting") {
-      return [
-        { value: "0", label: "No Minimum" },
-        { value: "50", label: "50 PA" },
-        { value: "100", label: "100 PA" },
-        { value: "200", label: "200 PA" },
-        { value: "300", label: "300 PA" },
-        { value: "400", label: "400 PA" },
-      ];
-    }
-    if (activeTab === "Pitching") {
-      return [
-        { value: "0", label: "No Minimum" },
-        { value: "10", label: "10 IP" },
-        { value: "30", label: "30 IP" },
-        { value: "50", label: "50 IP" },
-        { value: "100", label: "100 IP" },
-        { value: "150", label: "150 IP" },
-      ];
-    }
-    if (activeTab === "Fielding") {
-      return [
-        { value: "0", label: "No Minimum" },
-        { value: "50", label: "50 Inn" },
-        { value: "100", label: "100 Inn" },
-        { value: "200", label: "200 Inn" },
-      ];
-    }
-    return [];
-  }, [activeTab]);
-
-  const currentQualifyingValue = useMemo(() => {
-    const val =
-      activeTab === "Batting"
-        ? minPA
-        : activeTab === "Pitching"
-          ? minIP
-          : minInn;
-    return String(val ?? 0);
-  }, [activeTab, minPA, minIP, minInn]);
-
-  // Smart default order for sort fields
-  const getDefaultOrder = (tab: StatsTab, sort: string): "asc" | "desc" => {
-    if (tab === "Pitching") {
-      // Lower-is-better pitching stats
-      return [
-        "era", "whip", "bb9", "hr9", "h9", "bb_pct", "fip", "xfip",
-        "barrel_pct", "hard_hit_pct", "p_ip", "era_minus", "fip_minus",
-        "lob_pct", "ir_pct", "wp9", "ld_pct",
-      ].includes(sort) ? "asc" : "desc";
-    }
-    if (tab === "Batting") {
-      // Lower-is-better batting stats
-      return ["k_pct", "ab_hr", "gidp", "soft_pct"].includes(sort) ? "asc" : "desc";
-    }
-    if (tab === "Fielding") {
-      return ["e", "e_inn", "err_runs"].includes(sort) ? "asc" : "desc";
-    }
-    return "desc";
+  const view: StatsPageView = {
+    scope,
+    scopeLabel: `${seasonYear} ${levelLabel}${statType === "playoff" ? " postseason" : ""}`,
+    ownTeamId,
+    teamName: (teamId, fallback) => teamById.get(teamId)?.team_full_name ?? fallback,
+    logo: (teamId) =>
+      getLogo((college ? SimCollegeBaseball : SimMLB) as League, teamId, currentUser?.IsRetro),
+    openGame: (gameId) => navigate(baseballGamePath(league, gameId)),
   };
 
-  // Header sort handler — passed to table components
-  const handleSort = useCallback(
-    (field: string) => {
-      if (activeTab === "Batting") {
-        const f = field as BattingSortField;
-        if (battingSort === f) {
-          setBattingOrder((o) => (o === "asc" ? "desc" : "asc"));
-        } else {
-          setBattingSort(f);
-          setBattingOrder(getDefaultOrder("Batting", f));
-        }
-      } else if (activeTab === "Pitching") {
-        const f = field as PitchingSortField;
-        if (pitchingSort === f) {
-          setPitchingOrder((o) => (o === "asc" ? "desc" : "asc"));
-        } else {
-          setPitchingSort(f);
-          setPitchingOrder(getDefaultOrder("Pitching", f));
-        }
-      } else if (activeTab === "Fielding") {
-        const f = field as FieldingSortField;
-        if (fieldingSort === f) {
-          setFieldingOrder((o) => (o === "asc" ? "desc" : "asc"));
-        } else {
-          setFieldingSort(f);
-          setFieldingOrder(getDefaultOrder("Fielding", f));
-        }
-      }
-    },
-    [activeTab, battingSort, pitchingSort, fieldingSort],
+  // ── Who qualifies ──
+  const qualifying = useBaseballQualifying(statType === "regular" ? scope : null);
+  const gamesPlayed = Math.max(
+    0,
+    ...standings
+      .filter((row) => row.team_level === level)
+      .map((row) => row.wins + row.losses),
   );
+  // An older league server does not say: work it out from the standings,
+  // which only cover the season being played.
+  const minimums: StatMinimums =
+    statType !== "regular"
+      ? minimumsFromGames(0)
+      : (qualifying.data ??
+        minimumsFromGames(leagueYearId === results.leagueYearId ? gamesPlayed : 0));
+  const everyone = (listed ?? (pickedTeamId === null ? "qualified" : "everyone")) === "everyone";
 
-  // --- CSV Export ---
-  const handleExport = useCallback(async () => {
-    if (!seasonContext || isExporting) return;
-    setIsExporting(true);
-    try {
-      const lyId = getResultsSeason(seasonContext).leagueYearId;
-      const levelLabel = isCollege ? "college" : String(selectedLevel);
-      const tabLower = activeTab.toLowerCase();
+  const seasonOptions: SelectOption[] = seasons.map((season) => ({
+    value: String(season.id),
+    label: String(season.year),
+  }));
+  const teamOptions: SelectOption[] = [
+    ...(tab === "club" ? [] : [{ value: ALL, label: tab === "splits" ? "Whole league" : "All teams" }]),
+    ...levelTeams.map((team) => ({ value: String(team.team_id), label: team.team_full_name })),
+  ];
+  const positionOptions = (kind: "batting" | "fielding"): SelectOption[] => [
+    { value: ALL, label: "All positions" },
+    ...STAT_POSITIONS.filter(([code]) => kind === "fielding" || code !== "p").map(
+      ([code, label]) => ({ value: code, label }),
+    ),
+  ];
 
-      if (activeTab === "Batting") {
-        const data = await BaseballService.GetBattingLeaders({
-          league_year_id: lyId,
-          league_level: selectedLevel,
-          team_id: selectedTeamId ?? undefined,
-          sort: battingSort,
-          order: battingOrder,
-          position: battingPosition ?? undefined,
-          min_pa: minPA ?? undefined,
-          page_size: 0, // 0 = uncapped (full export); on-screen table keeps default paging
-        });
-        const headers = [
-          "Player", "Team", "Pos",
-          "G", "PA", "AB", "H", "2B", "3B", "HR", "ITPHR", "RBI", "R", "BB", "SO", "SB", "CS", "TB",
-          "AVG", "OBP", "SLG", "OPS",
-          "wOBA", "wRC+", "OPS+", "ISO", "BABIP", "BB%", "K%", "BB/K", "XBH%", "SB%",
-          "HBP", "SF", "GIDP", "RC", "SecA", "PSS",
-          "GB%", "FB%", "HR/FB", "Barrel%", "HardHit%", "Soft%", "Med%", "LD%", "Contact%",
-          "bWAR",
-        ];
-        const rows = data.leaders.map((r) => [
-          r.name, r.team_abbrev, r.position ?? "",
-          r.g, r.pa, r.ab, r.h, r["2b"], r["3b"], r.hr, r.itphr, r.rbi, r.r, r.bb, r.so, r.sb, r.cs, r.tb,
-          r.avg, r.obp, r.slg, r.ops,
-          r.woba, r.wrc_plus, r.ops_plus, r.iso, r.babip, r.bb_pct, r.k_pct, r.bb_k, r.xbh_pct, r.sb_pct,
-          r.hbp, r.sf, r.gidp, r.rc, r.sec_a, r.pss,
-          r.gb_pct, r.fb_pct, r.hr_fb, r.barrel_pct, r.hard_hit_pct, r.soft_pct, r.med_pct, r.ld_pct, r.contact_pct,
-          r.bwar != null ? r.bwar.toFixed(1) : "",
-        ]);
-        exportToCsv(`${levelLabel}-${tabLower}-stats`, headers, rows);
-
-      } else if (activeTab === "Pitching") {
-        const data = await BaseballService.GetPitchingLeaders({
-          league_year_id: lyId,
-          league_level: selectedLevel,
-          team_id: selectedTeamId ?? undefined,
-          sort: pitchingSort,
-          order: pitchingOrder,
-          role: pitchingRole ?? undefined,
-          min_ip: minIP ?? undefined,
-          page_size: 0, // 0 = uncapped (full export)
-        });
-        const headers = [
-          "Player", "Team",
-          "G", "GS", "W", "L", "SV", "HLD", "BS", "QS",
-          "IP", "H", "R", "ER", "BB", "SO", "HR", "ITPHR",
-          "ERA", "WHIP", "FIP", "xFIP",
-          "K/9", "BB/9", "HR/9", "H/9", "K%", "BB%", "K-BB%", "K/BB", "W%", "BABIP", "IP/GS",
-          "ERA-", "FIP-",
-          "Pitches", "Str%", "P/IP", "HBP", "WP", "WP/9", "BF",
-          "GB%", "FB%", "HR/FB", "Barrel%", "HardHit%", "Soft%", "LD%", "LOB%",
-          "IR", "IRS", "IR%", "GIDP Induced",
-          "pWAR",
-        ];
-        const rows = data.leaders.map((r) => [
-          r.name, r.team_abbrev,
-          r.g, r.gs, r.w, r.l, r.sv, r.hld, r.bs, r.qs,
-          r.ip, r.h, r.r, r.er, r.bb, r.so, r.hr, r.itphr,
-          r.era, r.whip, r.fip, r.xfip,
-          r.k9, r.bb9, r.hr9, r.h9, r.k_pct, r.bb_pct, r.k_bb_pct, r.k_bb, r.w_pct, r.babip, r.ip_gs,
-          r.era_minus, r.fip_minus,
-          r.pitches, r.str_pct, r.p_ip, r.hbp, r.wp, r.wp9, r.bf,
-          r.gb_pct, r.fb_pct, r.hr_fb, r.barrel_pct, r.hard_hit_pct, r.soft_pct, r.ld_pct, r.lob_pct,
-          r.ir, r.irs, r.ir_pct, r.gidp_induced,
-          r.pwar != null ? r.pwar.toFixed(1) : "",
-        ]);
-        exportToCsv(`${levelLabel}-${tabLower}-stats`, headers, rows);
-
-      } else if (activeTab === "Fielding") {
-        const data = await BaseballService.GetFieldingLeaders({
-          league_year_id: lyId,
-          league_level: selectedLevel,
-          team_id: selectedTeamId ?? undefined,
-          sort: fieldingSort,
-          order: fieldingOrder,
-          position_code: fieldingPosition ?? undefined,
-          min_inn: minInn ?? undefined,
-          page_size: 0, // 0 = uncapped (full export)
-        });
-        const headers = [
-          "Player", "Team", "Pos",
-          "G", "Inn", "PO", "A", "E", "FPCT",
-          "TC", "TC/G", "RF/G", "PO/Inn", "A/Inn", "E/Inn",
-          "DP", "RF", "DP/G",
-          "fWAR", "ErrR", "RngR", "DPR",
-        ];
-        const rows = data.leaders.map((r) => [
-          r.name, r.team_abbrev, r.pos,
-          r.g, r.inn, r.po, r.a, r.e, r.fpct,
-          r.tc, r.tc_g, r.rf_g, r.po_inn, r.a_inn, r.e_inn,
-          r.dp, r.rf, r.dp_g,
-          r.fwar != null ? r.fwar.toFixed(1) : "", r.err_runs != null ? r.err_runs.toFixed(1) : "", r.range_runs != null ? r.range_runs.toFixed(1) : "", r.dp_runs != null ? r.dp_runs.toFixed(1) : "",
-        ]);
-        exportToCsv(`${levelLabel}-${tabLower}-stats`, headers, rows);
-
-      } else if (activeTab === "Team") {
-        // Team tab uses already-loaded state — no extra fetch needed
-        const pitchingMap = new Map(teamPitching.map((p) => [p.team_id, p]));
-        const gpMap = new Map(
-          (standings ?? []).map((s) => [s.team_id, s.wins + s.losses]),
-        );
-        const fieldingMap = new Map(teamFielding.map((f) => [f.team_id, f]));
-        const headers = [
-          "Team",
-          // Batting
-          "G", "PA", "R", "H", "HR", "ITPHR", "RBI", "SB", "BB", "HBP", "SO",
-          "AVG", "OBP", "SLG", "OPS", "BABIP",
-          // Pitching
-          "W", "L", "SV", "HLD", "BS", "QS",
-          "IP", "P_R", "ER", "P_HR", "P_ITPHR", "P_BB", "P_SO",
-          "ERA", "WHIP", "K/9", "BB/9", "HR/9",
-          // Fielding
-          "FPCT", "E", "E/G", "DP", "DP/G", "RF", "DefEff",
-        ];
-        const rows = teamBatting.map((b) => {
-          const p = pitchingMap.get(b.team_id);
-          const f = fieldingMap.get(b.team_id);
-          return [
-            b.team_abbrev,
-            gpMap.get(b.team_id) ?? b.g,
-            b.pa, b.r, b.h, b.hr, b.itphr, b.rbi, b.sb, b.bb, b.hbp, b.so,
-            b.avg, b.obp, b.slg, b.ops, b.babip,
-            p?.w ?? "", p?.l ?? "", p?.sv ?? "", p?.hld ?? "", p?.bs ?? "", p?.qs ?? "",
-            p?.ip ?? "", p?.r ?? "", p?.er ?? "", p?.hr ?? "", p?.itphr ?? "", p?.bb ?? "", p?.so ?? "",
-            p?.era ?? "", p?.whip ?? "", p?.k9 ?? "", p?.bb9 ?? "", p?.hr9 ?? "",
-            f?.fpct ?? "", f?.e ?? "", f?.e_g ?? "", f?.dp ?? "", f?.dp_g ?? "", f?.rf ?? "", f?.def_eff ?? "",
-          ];
-        });
-        exportToCsv(`${levelLabel}-team-stats`, headers, rows);
-      }
-    } catch (e) {
-      console.error("Export failed", e);
-    }
-    setIsExporting(false);
-  }, [
-    seasonContext, isExporting, activeTab, isCollege, selectedLevel, selectedTeamId,
-    battingSort, battingOrder, battingPosition, minPA,
-    pitchingSort, pitchingOrder, pitchingRole, minIP,
-    fieldingSort, fieldingOrder, fieldingPosition, minInn,
-    teamBatting, teamPitching, teamFielding, standings,
-  ]);
-
-  // --- Fetch data ---
-  const fetchData = useCallback(async () => {
-    if (!seasonContext) return;
-    setIsLoading(true);
-    try {
-      const leagueYearId = getResultsSeason(seasonContext).leagueYearId;
-
-      if (activeTab === "Batting") {
-        const data = await BaseballService.GetBattingLeaders({
-          league_year_id: leagueYearId,
-          league_level: selectedLevel,
-          team_id: selectedTeamId ?? undefined,
-          sort: battingSort,
-          order: battingOrder,
-          position: battingPosition ?? undefined,
-          min_pa: minPA ?? undefined,
-          page,
-          page_size: 50,
-        });
-        setBattingLeaders(data.leaders);
-        setTotalPages(data.pages);
-      } else if (activeTab === "Pitching") {
-        const data = await BaseballService.GetPitchingLeaders({
-          league_year_id: leagueYearId,
-          league_level: selectedLevel,
-          team_id: selectedTeamId ?? undefined,
-          sort: pitchingSort,
-          order: pitchingOrder,
-          role: pitchingRole ?? undefined,
-          min_ip: minIP ?? undefined,
-          page,
-          page_size: 50,
-        });
-        setPitchingLeaders(data.leaders);
-        setTotalPages(data.pages);
-      } else if (activeTab === "Fielding") {
-        const data = await BaseballService.GetFieldingLeaders({
-          league_year_id: leagueYearId,
-          league_level: selectedLevel,
-          team_id: selectedTeamId ?? undefined,
-          sort: fieldingSort,
-          order: fieldingOrder,
-          position_code: fieldingPosition ?? undefined,
-          min_inn: minInn ?? undefined,
-          page,
-          page_size: 50,
-        });
-        setFieldingLeaders(data.leaders);
-        setTotalPages(data.pages);
-      } else if (activeTab === "Team") {
-        const data = await BaseballService.GetTeamStats({
-          league_year_id: leagueYearId,
-          league_level: selectedLevel,
-        });
-        setTeamBatting(data.batting);
-        setTeamPitching(data.pitching);
-        setTeamFielding(data.fielding ?? []);
-        setTotalPages(1);
-      }
-    } catch (e) {
-      console.error("Failed to load stats", e);
-    }
-    setIsLoading(false);
-  }, [
-    seasonContext,
-    activeTab,
-    selectedLevel,
-    selectedTeamId,
-    battingSort,
-    battingOrder,
-    pitchingSort,
-    pitchingOrder,
-    fieldingSort,
-    fieldingOrder,
-    battingPosition,
-    fieldingPosition,
-    pitchingRole,
-    minPA,
-    minIP,
-    minInn,
-    page,
-  ]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  // Reset page when filters change
-  useEffect(() => {
-    setPage(1);
-  }, [
-    activeTab,
-    selectedLevel,
-    selectedTeamId,
-    battingSort,
-    battingOrder,
-    pitchingSort,
-    pitchingOrder,
-    fieldingSort,
-    fieldingOrder,
-    battingPosition,
-    fieldingPosition,
-    pitchingRole,
-    minPA,
-    minIP,
-    minInn,
-  ]);
-
-  // Current sort info for table components
-  const currentSort =
-    activeTab === "Batting"
-      ? battingSort
-      : activeTab === "Pitching"
-        ? pitchingSort
-        : fieldingSort;
-  const currentOrder =
-    activeTab === "Batting"
-      ? battingOrder
-      : activeTab === "Pitching"
-        ? pitchingOrder
-        : fieldingOrder;
-
-  // --- Render ---
   if (!seasonContext) {
     return (
       <PageContainer>
-        <Text variant="h4">Loading...</Text>
+        <SportPanel>
+          <SportLoad loading rows={8}>
+            {null}
+          </SportLoad>
+        </SportPanel>
       </PageContainer>
     );
   }
 
+  const teamPicker = tab !== "leaders" && tab !== "teams";
+  const kind = isKind(tab) ? tab : null;
+  const minimum = kind && !everyone ? minimumFor(kind, minimums) : 0;
+
   return (
     <PageContainer>
-      <div className="flex-col w-[95vw] sm:w-[90vw] md:w-full md:mb-6 px-2">
-
-        {/* Tabs */}
-        <TabGroup>
-          {(["Batting", "Pitching", "Fielding", "Team"] as StatsTab[]).map(
-            (tab) => (
-              <Tab
-                key={tab}
-                label={tab}
-                selected={activeTab === tab}
-                setSelected={(val) => setActiveTab(val as StatsTab)}
-              />
-            ),
-          )}
-        </TabGroup>
-
-        {/* Filters */}
-        {(
-        <Border
-          classes="p-4 mb-2"
-          styles={{ borderTop: `3px solid ${headerColor}` }}
-        >
-          <div className="flex flex-wrap items-end gap-3 sm:gap-4">
-            {/* Position filter — Batting */}
-            {activeTab === "Batting" && (
-              <div>
-                <Text variant="small" classes="font-semibold mb-1">
-                  Position
-                </Text>
-                <ButtonGroup>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={battingPosition === null}
-                    onClick={() => setBattingPosition(null)}
-                  >
-                    <Text variant="small">All</Text>
-                  </PillButton>
-                  {POSITION_CODES.filter((p) => p !== "p").map((pos) => (
-                    <PillButton
-                      key={pos}
-                      variant="primaryOutline"
-                      isSelected={battingPosition === pos}
-                      onClick={() => setBattingPosition(pos)}
-                    >
-                      <Text variant="small">{POSITION_LABELS[pos]}</Text>
-                    </PillButton>
-                  ))}
-                </ButtonGroup>
-              </div>
-            )}
-
-            {/* Role filter — Pitching */}
-            {activeTab === "Pitching" && (
-              <div>
-                <Text variant="small" classes="font-semibold mb-1">
-                  Role
-                </Text>
-                <ButtonGroup>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={pitchingRole === null}
-                    onClick={() => setPitchingRole(null)}
-                  >
-                    <Text variant="small">All</Text>
-                  </PillButton>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={pitchingRole === "starter"}
-                    onClick={() => setPitchingRole("starter")}
-                  >
-                    <Text variant="small">Starters</Text>
-                  </PillButton>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={pitchingRole === "reliever"}
-                    onClick={() => setPitchingRole("reliever")}
-                  >
-                    <Text variant="small">Relievers</Text>
-                  </PillButton>
-                </ButtonGroup>
-              </div>
-            )}
-
-            {/* Position filter — Fielding */}
-            {activeTab === "Fielding" && (
-              <div>
-                <Text variant="small" classes="font-semibold mb-1">
-                  Position
-                </Text>
-                <ButtonGroup>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={fieldingPosition === null}
-                    onClick={() => setFieldingPosition(null)}
-                  >
-                    <Text variant="small">All</Text>
-                  </PillButton>
-                  {POSITION_CODES.map((pos) => (
-                    <PillButton
-                      key={pos}
-                      variant="primaryOutline"
-                      isSelected={fieldingPosition === pos}
-                      onClick={() => setFieldingPosition(pos)}
-                    >
-                      <Text variant="small">{POSITION_LABELS[pos]}</Text>
-                    </PillButton>
-                  ))}
-                </ButtonGroup>
-              </div>
-            )}
-
-            {/* Team filter (not for Team tab) */}
-            {activeTab !== "Team" && (
-              <div className="w-full sm:w-auto sm:min-w-56">
-                <Text variant="small" classes="font-semibold mb-1">
-                  Team
-                </Text>
-                <SelectDropdown
-                  options={teamOptions}
-                  value={selectedTeamOption}
-                  onChange={(opt) => {
-                    if (!opt) return;
-                    const v = (opt as SelectOption).value;
-                    setSelectedTeamId(v === "__all__" ? null : Number(v));
-                  }}
-                  isSearchable
-                  placeholder="Filter by team..."
-                />
-              </div>
-            )}
-
-            {/* Level filter (MLB only) */}
-            {!isCollege && levelOptions.length > 0 && (
-              <div className="w-full sm:w-auto sm:min-w-32">
-                <Text variant="small" classes="font-semibold mb-1">
-                  Level
-                </Text>
-                <SelectDropdown
-                  options={levelOptions}
-                  value={
-                    levelOptions.find(
-                      (o) => o.value === String(selectedLevel),
-                    ) ?? null
-                  }
-                  onChange={(opt) => {
-                    if (!opt) return;
-                    setSelectedLevel(Number((opt as SelectOption).value));
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Qualifying minimum (not for Team tab) */}
-            {activeTab !== "Team" && qualifyingOptions.length > 0 && (
-              <div className="w-full sm:w-auto sm:min-w-36">
-                <Text variant="small" classes="font-semibold mb-1">
-                  Qualifying
-                </Text>
-                <SelectDropdown
-                  options={qualifyingOptions}
-                  value={
-                    qualifyingOptions.find(
-                      (o) => o.value === currentQualifyingValue,
-                    ) ?? qualifyingOptions[0]
-                  }
-                  onChange={(opt) => {
-                    if (!opt) return;
-                    const v = Number((opt as SelectOption).value) || null;
-                    if (activeTab === "Batting") setMinPA(v);
-                    else if (activeTab === "Pitching") setMinIP(v);
-                    else if (activeTab === "Fielding") setMinInn(v);
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Export CSV */}
-            <div className="ml-auto flex items-end">
-              <PillButton
-                variant="primaryOutline"
-                onClick={handleExport}
-                disabled={isExporting || isLoading}
-              >
-                <Text variant="small">{isExporting ? "Exporting..." : "↓ Download Stats"}</Text>
-              </PillButton>
-            </div>
-          </div>
-
-          {/* Column group toggles (Batting & Pitching tabs) */}
-          {activeTab === "Batting" && (
-            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-              <Text variant="small" classes="font-semibold mr-1">Columns:</Text>
-              {(Object.keys(BATTING_COLUMN_GROUP_LABELS) as BattingColumnGroup[]).map((grp) => (
-                <PillButton
-                  key={grp}
-                  variant="primaryOutline"
-                  isSelected={battingGroups.has(grp)}
-                  onClick={() => toggleBattingGroup(grp)}
-                >
-                  <Text variant="small">{BATTING_COLUMN_GROUP_LABELS[grp]}</Text>
-                </PillButton>
-              ))}
-            </div>
-          )}
-          {activeTab === "Pitching" && (
-            <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-              <Text variant="small" classes="font-semibold mr-1">Columns:</Text>
-              {(Object.keys(PITCHING_COLUMN_GROUP_LABELS) as PitchingColumnGroup[]).map((grp) => (
-                <PillButton
-                  key={grp}
-                  variant="primaryOutline"
-                  isSelected={pitchingGroups.has(grp)}
-                  onClick={() => togglePitchingGroup(grp)}
-                >
-                  <Text variant="small">{PITCHING_COLUMN_GROUP_LABELS[grp]}</Text>
-                </PillButton>
-              ))}
-            </div>
-          )}
-        </Border>
+      <div className="flex w-full flex-col gap-2 px-2 md:mb-6 md:px-0">
+        {teamPicker && (
+          <SportBannerAside>
+            <SportBannerPicker
+              aria-label="Team"
+              options={teamOptions}
+              value={
+                teamOptions.find(
+                  (option) => option.value === (shownTeamId === null ? ALL : String(shownTeamId)),
+                ) ?? null
+              }
+              onChange={(option) => {
+                if (!option) return;
+                const value = (option as SelectOption).value;
+                // On Splits "Whole league" is a choice; elsewhere it is no filter.
+                show({ team: value === ALL ? (tab === "splits" ? ALL : null) : value });
+              }}
+              isSearchable
+            />
+          </SportBannerAside>
         )}
+        <SportBannerSections tabs={TABS} value={tab} onChange={setTab} />
 
-        {/* Content */}
-        <Border
-          classes="p-4"
-          styles={{ borderTop: `3px solid ${headerColor}` }}
-        >
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12">
-              <Text variant="body" classes="text-gray-500 dark:text-gray-400">
-                Loading stats...
-              </Text>
-            </div>
-          ) : (
-            <>
-              {activeTab === "Batting" && (
-                <BaseballBattingTable
-                  leaders={battingLeaders}
-                  league={league}
-                  IsRetro={currentUser?.IsRetro}
-                  accentColor={headerColor}
-                  onPlayerClick={openPlayerModal}
-                  sortField={currentSort}
-                  sortOrder={currentOrder}
-                  onSort={handleSort}
-                  visibleGroups={battingGroups}
+        <SportPanel>
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-left">
+            {seasonOptions.length > 1 && (
+              <div className="w-24">
+                <SportSelect
+                  aria-label="Season"
+                  options={seasonOptions}
+                  value={seasonOptions.find((option) => option.value === String(leagueYearId)) ?? null}
+                  onChange={(option) => {
+                    if (!option) return;
+                    const id = Number((option as SelectOption).value);
+                    show({ season: id === results.leagueYearId ? null : id });
+                  }}
                 />
-              )}
-              {activeTab === "Pitching" && (
-                <BaseballPitchingTable
-                  leaders={pitchingLeaders}
-                  league={league}
-                  IsRetro={currentUser?.IsRetro}
-                  accentColor={headerColor}
-                  onPlayerClick={openPlayerModal}
-                  sortField={currentSort}
-                  sortOrder={currentOrder}
-                  onSort={handleSort}
-                  visibleGroups={pitchingGroups}
+              </div>
+            )}
+            <SportSegmented
+              options={PARTS}
+              value={statType}
+              onChange={(value) => show({ type: value === "regular" ? null : value })}
+              label="Part of the season"
+            />
+            {!college && (
+              <SportSegmented
+                options={LEVELS}
+                value={level}
+                onChange={(value) => show({ level: value === MLB_LEVEL ? null : value, team: null })}
+                label="Level"
+              />
+            )}
+            {(kind === "batting" || kind === "fielding") && (
+              <div className="w-40">
+                <SportSelect
+                  aria-label="Position"
+                  options={positionOptions(kind)}
+                  value={
+                    positionOptions(kind).find((option) => option.value === positions[kind]) ?? null
+                  }
+                  onChange={(option) => {
+                    if (option) {
+                      setPositions({ ...positions, [kind]: (option as SelectOption).value });
+                    }
+                  }}
                 />
-              )}
-              {activeTab === "Fielding" && (
-                <BaseballFieldingTable
-                  leaders={fieldingLeaders}
-                  league={league}
-                  IsRetro={currentUser?.IsRetro}
-                  accentColor={headerColor}
-                  onPlayerClick={openPlayerModal}
-                  sortField={currentSort}
-                  sortOrder={currentOrder}
-                  onSort={handleSort}
-                />
-              )}
-              {activeTab === "Team" && (
-                <BaseballTeamStatsTable batting={teamBatting} pitching={teamPitching} fielding={teamFielding} standings={standings} league={league} IsRetro={currentUser?.IsRetro} accentColor={headerColor} />
-              )}
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-3 mt-4 pt-3 border-t border-gray-200 dark:border-gray-700">
-                  <button
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1}
-                    className="px-3 py-1 rounded-sm border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-30 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer disabled:cursor-default"
-                  >
-                    Previous
-                  </button>
-                  <Text variant="small" classes="font-semibold">
-                    Page {page} of {totalPages}
-                  </Text>
-                  <button
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page >= totalPages}
-                    className="px-3 py-1 rounded-sm border border-gray-300 dark:border-gray-600 text-sm disabled:opacity-30 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer disabled:cursor-default"
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-        </Border>
+              </div>
+            )}
+            {kind === "pitching" && (
+              <SportSegmented options={ROLES} value={role} onChange={setRole} label="Role" />
+            )}
+            {kind && statType === "regular" && (
+              <SportSegmented
+                options={LISTED}
+                value={everyone ? "everyone" : "qualified"}
+                onChange={setListed}
+                label="Who is listed"
+              />
+            )}
+            {kind && STAT_TABLES[kind].sets.length > 1 && (
+              <SportSegmented
+                options={STAT_TABLES[kind].sets}
+                value={sets[kind]}
+                onChange={(value) => setSets({ ...sets, [kind]: value })}
+                label="Columns"
+              />
+            )}
+          </div>
+        </SportPanel>
+
+        {tab === "club" && (
+          <StatsClubTab view={view} teamId={clubTeamId} teamLabel={teamLabel(clubTeamId)} />
+        )}
+        {tab === "leaders" && (
+          <StatsLeadersTab
+            view={view}
+            onOpenTable={(openKind, sort) => {
+              setSorts({ ...sorts, [openKind]: sort });
+              setSets({ ...sets, [openKind]: sort.sort.endsWith("war") ? "advanced" : "standard" });
+              setListed(null);
+              show({ tab: openKind, team: null });
+            }}
+          />
+        )}
+        {kind && (
+          <StatsLeaderTable
+            view={view}
+            kind={kind}
+            set={sets[kind]}
+            sort={sorts[kind]}
+            onSort={(sort) => setSorts({ ...sorts, [kind]: sort })}
+            teamId={pickedTeamId}
+            position={kind === "pitching" || positions[kind] === ALL ? null : positions[kind]}
+            role={role === "all" ? null : role}
+            minimum={minimum}
+            title={`${teamLabel(pickedTeamId)} ${kind} · ${view.scopeLabel}`}
+            note={
+              statType !== "regular"
+                ? "Postseason totals. Everyone who played is listed."
+                : everyone
+                  ? "Everyone who played is listed."
+                  : `Qualified players only: at least ${minimumText(kind, minimums)}.`
+            }
+          />
+        )}
+        {tab === "teams" && <StatsTeamsTab view={view} />}
+        {tab === "splits" && (
+          <StatsSplitsTab view={view} teamId={splitsTeamId} teamLabel={teamLabel(splitsTeamId)} />
+        )}
       </div>
-
-      {/* Player Scouting Modal */}
-      {modalPlayerId != null && (
-        <PlayerModal
-          isOpen={isModalOpen}
-          onClose={() => {
-            setModalPlayerId(null);
-            handleCloseModal();
-          }}
-          playerId={modalPlayerId}
-          orgId={orgId}
-          leagueYearId={leagueYearId}
-          scoutingBudget={scoutingBudget}
-          onBudgetChanged={refreshBudget}
-          league={league === SimMLB ? SimMLB : SimCollegeBaseball}
-          context="scouting"
-        />
-      )}
     </PageContainer>
   );
 };

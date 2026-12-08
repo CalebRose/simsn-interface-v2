@@ -1,5 +1,5 @@
 import { FC, memo } from "react";
-import { ratingColor, gradeColor } from "../../baseballColorConfig";
+import { gradeColor, ratingColor } from "../../baseballColorConfig";
 
 interface AttrRowProps {
   attrKey: string;
@@ -11,44 +11,29 @@ interface AttrRowProps {
   compact?: boolean;
 }
 
+/** One rating: its name, then the grade and number the viewer's scouts have. */
 export const AttrRow: FC<AttrRowProps> = memo(
-  ({ attrKey, label, letterGrades, attributes, isHidden, isFuzzed, compact }) => {
+  ({ attrKey, label, letterGrades, attributes, isHidden, compact }) => {
     const grade = letterGrades?.[attrKey];
     const numeric = attributes?.[`${attrKey}_display`];
-
-    const cls = compact
-      ? "flex justify-between text-xs"
-      : "flex justify-between text-xs py-0.5";
-
-    if (isHidden && !grade && numeric == null) {
-      return (
-        <div className={cls}>
-          <span className="text-gray-400">{label}</span>
-          <span className="text-gray-500">?</span>
-        </div>
-      );
-    }
-
+    const unknown = (isHidden && !grade && numeric == null) || (!grade && numeric == null);
     return (
-      <div className={cls}>
-        <span className="text-gray-400">{label}</span>
-        <span className="flex gap-1.5">
-          {grade && (
-            <span className={`font-semibold ${gradeColor(grade)}`}>
-              {grade}
-            </span>
-          )}
-          {numeric != null && (
-            <span
-              className={`${ratingColor(numeric)} ${grade ? "text-gray-300" : "font-semibold"}`}
-            >
-              {grade ? `(${numeric.toFixed(0)})` : `${numeric.toFixed(0)}`}
-            </span>
-          )}
-          {!grade && numeric == null && (
-            <span className="text-gray-500">?</span>
-          )}
-        </span>
+      <div className={`flex justify-between text-xs ${compact ? "" : "py-0.5"}`}>
+        <span className="text-(--text-muted)">{label}</span>
+        {unknown ? (
+          <span className="text-(--text-muted)" aria-label="Not known">
+            ?
+          </span>
+        ) : (
+          <span className="flex gap-1.5 tabular-nums">
+            {grade && <span className={`font-semibold ${gradeColor(grade)}`}>{grade}</span>}
+            {numeric != null && (
+              <span className={ratingColor(numeric)}>
+                {grade ? `(${numeric.toFixed(0)})` : numeric.toFixed(0)}
+              </span>
+            )}
+          </span>
+        )}
       </div>
     );
   },

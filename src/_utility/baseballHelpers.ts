@@ -1,4 +1,5 @@
 import { BaseballOrganization, BaseballSeasonContext, BaseballTeam, DisplayValue, Player, PlayerContract, PlayerRatings, PlayerPotentials, VisibilityContext } from "../models/baseball/baseballModels";
+import { COLLEGE_CLASSES, COLLEGE_CLASS_NAMES, collegeClass } from "./baseballClass";
 import type { PoolPlayer } from "../models/baseball/baseballScoutingModels";
 import type { ScoutingActionType } from "../models/baseball/baseballScoutingModels";
 import { ratingColor, gradeColor } from "../components/Team/baseball/baseballColorConfig";
@@ -17,6 +18,27 @@ export const getPrimaryBaseballTeam = (org: BaseballOrganization): BaseballTeam 
   }
   // College orgs typically have one team keyed as "college"
   return org.teams["college"] ?? Object.values(org.teams)[0];
+};
+
+/**
+ * The seasons the calendar names, newest first: the one being played or
+ * prepared, and (in the offseason, when they differ) the last one with
+ * results. League year ids do not run in step with years, so a season's id
+ * is never worked out from another's.
+ */
+export const knownSeasons = (
+  ctx: BaseballSeasonContext | null | undefined,
+): { id: number; year: number }[] => {
+  if (!ctx) return [];
+  const seasons = [{ id: ctx.current_league_year_id, year: ctx.league_year }];
+  if (
+    ctx.display_league_year_id &&
+    ctx.display_league_year &&
+    ctx.display_league_year_id !== ctx.current_league_year_id
+  ) {
+    seasons.push({ id: ctx.display_league_year_id, year: ctx.display_league_year });
+  }
+  return seasons.sort((a, b) => b.year - a.year);
 };
 
 /**
@@ -386,33 +408,19 @@ export const normalizePlayer = (raw: any): Player => {
 
 // ── Class year derivation ───────────────────────────────────
 
-const CLASS_MAP: Record<number, [string, string]> = {
-  1: ["Freshman", "FR"],
-  2: ["Sophomore", "SO"],
-  3: ["Junior", "JR"],
-  4: ["Senior", "SR"],
-  5: ["Senior", "SR"],
-};
-
 /**
- * Derive a college player's class year from their contract.
- * current_year: 1=FR, 2=SO, 3=JR, 4+=SR
- * is_extension = redshirt → prefix "RS "
+ * A college player's class from his contract: FR, SO, JR, SR or GR by the
+ * seasons he has left of five (see _utility/baseballClass.ts). There is no
+ * redshirt: every player has five seasons.
  */
 export const getClassYear = (contract: PlayerContract | null): { label: string; abbrev: string } => {
   if (!contract) return { label: "", abbrev: "" };
-  // For redshirt players, current_year includes the redshirt year,
-  // so subtract 1 to get the actual class year (year 4 of 5 = Junior, not Senior).
-  const classIdx = contract.is_extension
-    ? Math.max(contract.current_year - 1, 1)
-    : contract.current_year;
-  const [label, abbrev] = CLASS_MAP[Math.min(classIdx, 5)] ?? ["Senior", "SR"];
-  const prefix = contract.is_extension ? "RS " : "";
-  return { label: prefix + label, abbrev: prefix + abbrev };
+  const abbrev = collegeClass(contract.years, contract.current_year);
+  return { label: COLLEGE_CLASS_NAMES[abbrev], abbrev };
 };
 
 /** Canonical ordering of class year abbreviations for display. */
-export const CLASS_YEAR_ORDER = ["FR", "SO", "JR", "SR", "RS FR", "RS SO", "RS JR", "RS SR"];
+export const CLASS_YEAR_ORDER: string[] = [...COLLEGE_CLASSES];
 
 /**
  * Determine if a college player is draft-eligible this season.

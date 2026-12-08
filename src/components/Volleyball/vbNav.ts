@@ -49,6 +49,7 @@ export const vbNavGroups = (
     links: [
       { label: "Teams", path: paths.teams },
       { label: "Schedule", path: paths.schedule },
+      { label: "Calendar", path: paths.calendar },
       { label: "Stats", path: paths.statistics },
       ...(playsSeason
         ? [

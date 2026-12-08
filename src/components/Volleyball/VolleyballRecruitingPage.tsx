@@ -50,6 +50,7 @@ import {
 } from "./VbManage";
 import { VbPlayerLink } from "./VbPlayerCard";
 import { VbPageShell } from "./VbPageShell";
+import { VbCalendarCountdown } from "./VolleyballCalendarPage";
 import { VbClassRankings } from "./VbClassRankings";
 import { vbFamilies, VbGrade, vbGradesFor } from "./VbGrades";
 
@@ -1069,6 +1070,19 @@ export const VolleyballRecruitingPage: FC<{ market: VbMarket }> = ({
     kind="college"
     title={market === "hs" ? "Recruiting" : "Transfer Portal"}
   >
-    {(league) => <RecruitingBody league={league} market={market} />}
+    {(league) => (
+      <>
+        {market === "hs" ? (
+          <VbCalendarCountdown kind="college" categories={["recruiting"]} />
+        ) : (
+          <VbCalendarCountdown
+            kind="college"
+            categories={["offseason"]}
+            kinds={["portal"]}
+          />
+        )}
+        <RecruitingBody league={league} market={market} />
+      </>
+    )}
   </VbPageShell>
 );

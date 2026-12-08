@@ -272,7 +272,10 @@ export interface ScoutingPlayerResponse {
     potentials?: Record<string, string | null>;
     counting_stats?: CountingStats;
     display_format?: "20-80" | "20-80-fuzzed";
+    /** The viewer's scouts' overall. */
     displayovr?: string | null;
+    /** Where he is listed to play; the bio's copy is often empty. */
+    listed_position?: string | null;
     visibility: ScoutingVisibility;
     visibility_context?: VisibilityContext;
     contract?: PlayerContract;

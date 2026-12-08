@@ -54,7 +54,10 @@ Where it lives:
 | A long list of choices | `SportSelect`, the same height as a segmented control | The design kit's tall dark `SelectDropdown` |
 | Pick a team or an organisation | `SportBannerPicker` on the banner | A dropdown in the page body |
 | Do something | `SportButton` (primary, secondary, success, danger; danger stays quiet until pointed at) | The design kit's `Button` (fixed blue and gray), a styled link |
-| A player in a row | `VbPlayerLink`: her face beside her name, the faces of a table fetched together (`useVbFace`). `face={false}` where the row draws its own | A bare name, one face request per row |
+| A player in a row | `VbPlayerLink` / `BaseballPlayerLink`: the face beside the name, the faces of a table fetched together (`useVbFace` / `useBaseballFace`), opening the page's one player window. `face={false}` where the row draws its own | A bare name, one face request per row, a player modal per page |
+| A table, its sort, pager, loading and empty states | `Common/SportTable`: `sportTableClass` and the other class tokens on a `data-keep-table` table, `useSportSort` + `SportSortHeader`, `SportPager`, `SportLoad`, `SportEmpty`. Volleyball's `vb*` names are the same things | A hand-built table, a plain "Loading..." line, a header that only a mouse can sort |
+| A face on its own | `Common/SportPlayerFace` (`portrait` or `avatar`), given the face and the team's colours as plain strings; `headwearUrl` lays artwork over a portrait's head (baseball's champions' crown, from `_hooks/useBaseballCrown`) | `PlayerPicture` on baseball or volleyball pages |
+| Money (baseball) | `_utility/baseballMoney`: `formatMoney` for bids, asks and inputs; `formatMoneyCompact` only in dense tables | A formatter of the page's own, cents, `$0.0M` |
 | The league's forum on a home page | `SportForumPanel` | `ForumPortal` (other sports keep it) |
 | Go somewhere inline | Text in `vbLinkClass` | A button |
 | State a fact | `Tag` | A button-looking chip |
@@ -113,9 +116,9 @@ Where it lives:
 | Hard-coded grays (`text-gray-*`) | 742 | 0 | Replace with theme variables, page by page. Many break the light theme today (for example `text-gray-300` and `text-white` in the IFA and Free Agency headers). |
 | Hard-coded gray backgrounds (`bg-gray-*`) | 446 | 2 | Same. |
 | Team colours picked by hand (`useTeamColors` + `isBrightColor`) | 39 + 42 | 3 | Use `sportTeamColors`, or `useBaseballOrg` for the user's organisation. |
-| Section tabs | `TabGroup` ×9, pill tabs (Free Agency) | Done (`SportBannerSections`) | Move baseball to `SportBannerSections`; its frame must pass the banner a `sectionsRef`. |
+| Section tabs | `TabGroup` ×9, pill tabs (Free Agency) | Done (`SportBannerSections`) | Move baseball to `SportBannerSections`. Its frame passes the banner a `sectionsRef` and fact chips since 2026-12-06. |
 | Buttons | The design kit's `Button` | Done (`SportButton`) | `SportButton`. |
-| Faces in rows | `PlayerPicture` in a few places | Done | A batched face cache like `useVbFace`, beside every player name. |
+| Faces in rows | `PlayerPicture` in a few places | Done | `BaseballPlayerLink` beside every player name; the batched cache (`useBaseballFace`) exists since 2026-12-06. |
 | Games bar | Same cards; no opponent rank, record or road shade | Done | The volleyball bar's additions. |
 | Forum panel | `ForumPortal` | Done (`SportForumPanel`) | `SportForumPanel`. |
 | Panels | `Border` and `SectionCards` on every page but home | Done | `SportPanel` / `SportSectionCard`, page by page. |

@@ -20,12 +20,14 @@ import type {
 import { SportBannerSections, useSportSectionTab } from "../../../Common/SportBanner";
 import { SportChip, SportPanel, SportSegmented } from "../../../Common/SportKit";
 import { PlayerModal } from "../PlayerModal";
+import { ChampionCrownPanel } from "./ChampionCrownPanel";
 import {
   awardKind,
   awardShortName,
   comparePositions,
   useAwardsHistory,
 } from "./awardsDisplay";
+import { BaseballClubLink } from "../BaseballClubLink";
 
 // ═══════════════════════════════════════════════
 // MLB Awards History — one GET /awards/history call drives every section.
@@ -76,16 +78,18 @@ const TeamChip: FC<{ team: AwardTeam | null | undefined }> = ({ team }) => {
   if (!team) return null;
   const bg = team.color_one || undefined;
   const fg = bg ? (isBrightColor(bg) ? "#111827" : "#ffffff") : undefined;
+  const name = [team.team_city, team.team_name].filter(Boolean).join(" ");
   return (
-    <span
-      className={`inline-block rounded px-1 py-px text-[0.65rem] font-semibold leading-tight ${
-        bg ? "" : "bg-(--sport-surface-2) text-(--text-muted)"
-      }`}
-      style={bg ? { backgroundColor: bg, color: fg } : undefined}
-      title={[team.team_city, team.team_name].filter(Boolean).join(" ") || undefined}
-    >
-      {team.team_abbrev}
-    </span>
+    <BaseballClubLink teamId={team.team_id} title={name ? `${name}: club page` : undefined}>
+      <span
+        className={`inline-block rounded px-1 py-px text-[0.65rem] font-semibold leading-tight ${
+          bg ? "" : "bg-(--sport-surface-2) text-(--text-muted)"
+        }`}
+        style={bg ? { backgroundColor: bg, color: fg } : undefined}
+      >
+        {team.team_abbrev}
+      </span>
+    </BaseballClubLink>
   );
 };
 
@@ -101,7 +105,9 @@ const TeamWithLogo: FC<{ team: AwardTeam; bold?: boolean }> = ({ team, bold }) =
           (event.target as HTMLImageElement).style.visibility = "hidden";
         }}
       />
-      <span className={bold ? "font-semibold" : ""}>{team.team_abbrev}</span>
+      <BaseballClubLink teamId={team.team_id}>
+        <span className={bold ? "font-semibold" : "font-normal"}>{team.team_abbrev}</span>
+      </BaseballClubLink>
     </span>
   );
 };
@@ -368,6 +374,7 @@ const ChampionsSection: FC<{ data: AwardsHistoryResponse }> = ({ data }) => {
 
   return (
     <div className="space-y-3">
+      <ChampionCrownPanel />
       <SportPanel title="Champions by season">
         {seasons.length === 0 ? (
           <Empty>No postseason has been completed yet.</Empty>

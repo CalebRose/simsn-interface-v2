@@ -40,6 +40,7 @@ export const vbPaths = (kind: VbLeagueKind) => {
     home: college ? routes.CVB_HOME : routes.PVB_HOME,
     teams: college ? routes.CVB_TEAMS : routes.PVB_TEAMS,
     schedule: college ? routes.CVB_SCHEDULE : routes.PVB_SCHEDULE,
+    calendar: college ? routes.CVB_CALENDAR : routes.PVB_CALENDAR,
     history: college ? routes.CVB_HISTORY : routes.PVB_HISTORY,
     statistics: college ? routes.CVB_STATISTICS : routes.PVB_STATISTICS,
     topPlays: (season: number, week?: number | null) =>
