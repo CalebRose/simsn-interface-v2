@@ -147,12 +147,13 @@ export const getLineup = (index: number): Lineup => {
 
 export const getLineupDropdownOptions = (
   roster: CollegePlayer[] | ProfessionalPlayer[],
+  league: League,
 ) => {
   const centerOptions = roster
     .filter((x) => x.Position === "C" || x.Position === "F")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${getHockeyLetterGrade(x.Overall, x.Year)}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
@@ -160,7 +161,7 @@ export const getLineupDropdownOptions = (
     .filter((x) => x.Position === "F" || x.Position === "C")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${getHockeyLetterGrade(x.Overall, x.Year)}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
@@ -168,7 +169,7 @@ export const getLineupDropdownOptions = (
     .filter((x) => x.Position === "D")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${getHockeyLetterGrade(x.Overall, x.Year)}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
@@ -176,14 +177,14 @@ export const getLineupDropdownOptions = (
     .filter((x) => x.Position === "G")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${getHockeyLetterGrade(x.Overall, x.Year)}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
 
   const shootoutOptions = roster.map((x) => {
     return {
-      label: `${x.Position} ${x.FirstName} ${x.LastName} | ${getHockeyLetterGrade(x.Overall, x.Year)}`,
+      label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
       value: x.ID.toString(),
     };
   });

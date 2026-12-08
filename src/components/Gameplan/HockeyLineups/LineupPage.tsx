@@ -181,7 +181,7 @@ export const CHLLineupPage = () => {
 
   const chlTeamRosterOptions = useMemo(() => {
     if (eligiblePlayers) {
-      return getLineupDropdownOptions(eligiblePlayers);
+      return getLineupDropdownOptions(eligiblePlayers, SimCHL);
     }
   }, [eligiblePlayers]);
 
@@ -240,11 +240,17 @@ export const CHLLineupPage = () => {
 
   const AutoSortLineups = useCallback(() => {
     if (
-      !canModify || !chlGameplan || !selectedTeamID ||
-      !chlRosterMap[selectedTeamID] || !currentLineups.length
-    ) return;
+      !canModify ||
+      !chlGameplan ||
+      !selectedTeamID ||
+      !chlRosterMap[selectedTeamID] ||
+      !currentLineups.length
+    )
+      return;
     const result = autoSortHockeyLineups(
-      currentLineups, eligiblePlayers, chlGameplan,
+      currentLineups,
+      eligiblePlayers,
+      chlGameplan,
     );
     setCurrentLineups(
       result.lineups.map((lineup) => new CollegeLineup(lineup)),
@@ -256,8 +262,13 @@ export const CHLLineupPage = () => {
       );
     }
   }, [
-    canModify, chlGameplan, selectedTeamID, chlRosterMap, currentLineups,
-    eligiblePlayers, enqueueSnackbar,
+    canModify,
+    chlGameplan,
+    selectedTeamID,
+    chlRosterMap,
+    currentLineups,
+    eligiblePlayers,
+    enqueueSnackbar,
   ]);
 
   const ChangeValueInShootoutLineup = (value: number, key: string) => {
@@ -417,8 +428,11 @@ export const CHLLineupPage = () => {
                 size="xs"
                 onClick={AutoSortLineups}
                 disabled={
-                  !canModify || !chlGameplan || !selectedTeamID ||
-                  !chlRosterMap[selectedTeamID] || !currentLineups.length
+                  !canModify ||
+                  !chlGameplan ||
+                  !selectedTeamID ||
+                  !chlRosterMap[selectedTeamID] ||
+                  !currentLineups.length
                 }
               >
                 Auto
@@ -850,7 +864,7 @@ export const PHLLineupPage = () => {
 
   const phlTeamRosterOptions = useMemo(() => {
     if (eligiblePlayers) {
-      return getLineupDropdownOptions(eligiblePlayers);
+      return getLineupDropdownOptions(eligiblePlayers, SimPHL);
     }
   }, [eligiblePlayers]);
 
@@ -908,11 +922,17 @@ export const PHLLineupPage = () => {
 
   const AutoSortLineups = useCallback(() => {
     if (
-      !canModify || !phlGameplan || !selectedTeamID ||
-      !proRosterMap[selectedTeamID] || !currentLineups.length
-    ) return;
+      !canModify ||
+      !phlGameplan ||
+      !selectedTeamID ||
+      !proRosterMap[selectedTeamID] ||
+      !currentLineups.length
+    )
+      return;
     const result = autoSortHockeyLineups(
-      currentLineups, eligiblePlayers, phlGameplan,
+      currentLineups,
+      eligiblePlayers,
+      phlGameplan,
     );
     setCurrentLineups(
       result.lineups.map((lineup) => new ProfessionalLineup(lineup)),
@@ -924,8 +944,13 @@ export const PHLLineupPage = () => {
       );
     }
   }, [
-    canModify, phlGameplan, selectedTeamID, proRosterMap, currentLineups,
-    eligiblePlayers, enqueueSnackbar,
+    canModify,
+    phlGameplan,
+    selectedTeamID,
+    proRosterMap,
+    currentLineups,
+    eligiblePlayers,
+    enqueueSnackbar,
   ]);
 
   const ChangeValueInShootoutLineup = (value: number, key: string) => {
@@ -1086,8 +1111,11 @@ export const PHLLineupPage = () => {
                 size="xs"
                 onClick={AutoSortLineups}
                 disabled={
-                  !canModify || !phlGameplan || !selectedTeamID ||
-                  !proRosterMap[selectedTeamID] || !currentLineups.length
+                  !canModify ||
+                  !phlGameplan ||
+                  !selectedTeamID ||
+                  !proRosterMap[selectedTeamID] ||
+                  !currentLineups.length
                 }
               >
                 Auto
