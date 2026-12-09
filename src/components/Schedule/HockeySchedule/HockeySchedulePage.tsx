@@ -102,6 +102,9 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     value: string;
   }>({ label: ts.Season.toString(), value: ts.SeasonID.toString() });
   const [resultsOverride, setResultsOverride] = useState<boolean>(false);
+  const [isPreseason, setIsPreseason] = useState<boolean>(
+    Boolean(ts?.IsPreseason),
+  );
   const hckExportOptions = useMemo(() => NonFBAExportOptions(), []);
   const selectedWeekValue = useMemo(() => {
     return Number(selectedWeek.value);
@@ -163,6 +166,7 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
       collegeStandingsBySelectedSeason,
       collegeGamesBySelectedSeason,
       chlTeams,
+      isPreseason,
     );
   }, [
     selectedTeam,
@@ -173,6 +177,7 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     collegeStandingsMapBySeason,
     collegeGamesMapBySeason,
     chlTeams,
+    isPreseason,
   ]);
 
   const processedSchedule = useMemo(
@@ -348,6 +353,15 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
                       checked={isChecked}
                     />
                     <Text variant="small">Weekly Games</Text>
+                  </div>
+                  <div className="flex justify-center items-center gap-2">
+                    <ToggleSwitch
+                      onChange={() => {
+                        setIsPreseason((prev) => !prev);
+                      }}
+                      checked={isPreseason}
+                    />
+                    <Text variant="small">Preseason</Text>
                   </div>
                   {currentUser?.roleID && currentUser.roleID === AdminRole && (
                     <div className="flex justify-center items-center gap-2">
@@ -733,6 +747,7 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
               view={view}
               resultsOverride={resultsOverride}
               currentUser={currentUser}
+              isPreseason={isPreseason}
             />
           )}
           {category === AdvStandings && (
@@ -786,6 +801,9 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
   }>({ label: ts.Season.toString(), value: ts.SeasonID.toString() });
   const [standingsView, setStandingsView] = useState(Conferences);
   const [resultsOverride, setResultsOverride] = useState<boolean>(false);
+  const [isPreseason, setIsPreseason] = useState<boolean>(
+    Boolean(ts?.IsPreseason),
+  );
   const hckExportOptions = useMemo(() => NonFBAExportOptions(), []);
   const selectedWeekValue = useMemo(() => {
     return Number(selectedWeek.value);
@@ -846,6 +864,7 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
       proStandingsBySelectedSeason,
       proGamesBySelectedSeason,
       phlTeams,
+      isPreseason,
     );
   }, [
     selectedTeam,
@@ -856,6 +875,7 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     proStandingsBySelectedSeason,
     proGamesBySelectedSeason,
     phlTeams,
+    isPreseason,
   ]);
 
   const processedSchedule = useMemo(
@@ -951,6 +971,15 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
                     checked={isChecked}
                   />
                   <Text variant="small">Weekly Games</Text>
+                </div>
+                <div className="flex justify-center items-center gap-2">
+                  <ToggleSwitch
+                    onChange={() => {
+                      setIsPreseason((prev) => !prev);
+                    }}
+                    checked={isPreseason}
+                  />
+                  <Text variant="small">Preseason</Text>
                 </div>
                 {currentUser?.roleID && currentUser.roleID === AdminRole && (
                   <div className="flex justify-center items-center gap-2">
@@ -1317,6 +1346,7 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
               view={scheduleView}
               resultsOverride={resultsOverride}
               currentUser={currentUser}
+              isPreseason={isPreseason}
             />
           )}
           {category === AdvStandings && (

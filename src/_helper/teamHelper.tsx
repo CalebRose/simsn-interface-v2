@@ -269,6 +269,9 @@ export const RevealHCKResults = (
   selectedLeague: League,
 ): boolean => {
   if (resultsOverride) return true;
+  if (!timestamp.IsPreseason && !timestamp.IsOffSeason && game.IsPreseason) {
+    return true;
+  }
   const currentWeek = timestamp.Week;
   if (game.Week < currentWeek || game.SeasonID < timestamp.SeasonID)
     return true;
@@ -278,6 +281,7 @@ export const RevealHCKResults = (
   if (selectedLeague === SimCHL) {
     if (GameDay === "A" && timestamp.GamesARan) return showResults;
     if (GameDay === "B" && timestamp.GamesBRan) return showResults;
+    if (GameDay === "C" && timestamp.GamesCRan) return showResults;
   }
   if (selectedLeague === SimPHL) {
     if (GameDay === "A" && timestamp.GamesARan) return showResults;

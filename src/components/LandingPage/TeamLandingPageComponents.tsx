@@ -2160,6 +2160,7 @@ const SimCHLPhaseSection = ({
   }, [ts, collegeTeamsGames]);
 
   const weeksUntilRedshirtsClose = useMemo(() => {
+    if (ts.IsPreseason) return 0;
     const index = collegeTeamsGames.findIndex(
       (game) =>
         game.WeekID === ts?.WeekID && game.IsPreseason === ts.IsPreseason,
@@ -2168,14 +2169,14 @@ const SimCHLPhaseSection = ({
   }, [ts, collegeTeamsGames]);
 
   const seasonPhase = useMemo(() => {
-    if (phase < 12) return "Offseason";
-    if (phase < 15) return "Preseason";
-    if (phase < 32) return "Regular Season";
-    if (phase === 33) return "Conference Tournaments";
-    if (phase < 35) return "Postseason";
-    if (phase === 35) return "National Championship Week";
-    return "Season Over";
-  }, [phase]);
+    if (ts.IsPreseason || phase === 13) return "Preseason";
+    if (ts.IsOffSeason || phase < 13) return "Offseason";
+    if (ts.CollegeSeasonOver || phase >= 35) return "Season Over";
+    if (phase < 31) return "Regular Season";
+    if (phase < 33) return "Conference Tournaments";
+    if (phase === 33) return "Postseason";
+    return "National Championship Week";
+  }, [phase, ts.IsPreseason, ts.IsOffSeason, ts.CollegeSeasonOver]);
 
   const preseasonSchedulingOpen = useMemo(() => {
     return phase < 7;
@@ -2189,12 +2190,20 @@ const SimCHLPhaseSection = ({
   }, [phase]);
 
   const recruitingMessage = useMemo(() => {
-    return phase >= 11 && phase < 26;
-  }, [phase]);
+    return !ts.IsPreseason && phase >= 14 && phase < 34;
+  }, [phase, ts.IsPreseason]);
 
-  const seasonOver = useMemo(() => phase >= 36, [phase]);
+  const seasonOver = useMemo(
+    () => Boolean(ts.CollegeSeasonOver) || phase >= 35,
+    [phase, ts.CollegeSeasonOver],
+  );
 
-  const isActiveSeason = useMemo(() => phase >= 11 && phase < 36, [phase]);
+  const isActiveSeason = useMemo(
+    () =>
+      (!ts.IsOffSeason && !ts.CollegeSeasonOver) ||
+      (phase >= 13 && phase < 35),
+    [phase, ts.IsOffSeason, ts.CollegeSeasonOver],
+  );
 
   const transferPortalPhase = useMemo(() => {
     if (ts?.TransferPortalPhase === 0) {
@@ -2349,18 +2358,21 @@ const SimPHLPhaseSection = ({
   }, [ts, proTeamsGames]);
 
   const weeksUntilTradeDeadline = useMemo(() => {
-    const index = proTeamsGames.findIndex((game) => game.WeekID === ts?.WeekID);
+    if (ts.IsPreseason) return -1;
+    const index = proTeamsGames.findIndex(
+      (game) => game.WeekID === ts?.WeekID && !game.IsPreseason,
+    );
     return 8 - index;
   }, [ts, proTeamsGames]);
 
   const seasonPhase = useMemo(() => {
-    if (phase < 9) return "Offseason";
-    if (phase < 11) return "Preseason";
-    if (phase < 28) return "Regular Season";
+    if (ts.IsPreseason || phase === 13) return "Preseason";
+    if (ts.IsOffSeason || phase < 13) return "Offseason";
+    if (ts.NHLSeasonOver || phase >= 38) return "Season Over";
+    if (phase < 32) return "Regular Season";
     if (phase < 36) return "Postseason";
-    if (phase < 38) return "The Stanley Cup Finals";
-    return "Season Over";
-  }, [phase]);
+    return "The Stanley Cup Finals";
+  }, [phase, ts.IsPreseason, ts.IsOffSeason, ts.NHLSeasonOver]);
 
   const oocSchedulingOpen = useMemo(() => {
     return phase < 7;
@@ -2372,9 +2384,17 @@ const SimPHLPhaseSection = ({
     return "Closed";
   }, [phase]);
 
-  const seasonOver = useMemo(() => phase === 39, [phase]);
+  const seasonOver = useMemo(
+    () => Boolean(ts.NHLSeasonOver) || phase >= 38,
+    [phase, ts.NHLSeasonOver],
+  );
 
-  const isActiveSeason = useMemo(() => phase >= 10 && phase < 30, [phase]);
+  const isActiveSeason = useMemo(
+    () =>
+      (!ts.IsOffSeason && !ts.NHLSeasonOver) ||
+      (phase >= 13 && phase < 38),
+    [phase, ts.IsOffSeason, ts.NHLSeasonOver],
+  );
   const simPHLDraftPhase = useMemo(() => {
     if (phase === 7) return "This Weekend";
     if (phase === 8) return "UDFAs Run This Wednesday";

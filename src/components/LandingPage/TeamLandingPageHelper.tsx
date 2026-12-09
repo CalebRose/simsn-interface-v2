@@ -647,13 +647,16 @@ export const getLandingCHLData = (
   let foundMatch: CHLGame[] | null = null;
   let gameWeek = currentWeek;
 
+  const isPreseason = Boolean(timestamp?.IsPreseason);
+
   for (let weekOffset = 0; weekOffset <= 10; weekOffset++) {
     const testWeek = currentWeek + weekOffset;
     const nextMatch = allCHLGames.filter(
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
         game.Week === testWeek &&
-        game.GameDay === nextGameDay,
+        game.GameDay === nextGameDay &&
+        Boolean(game.IsPreseason) === isPreseason,
     );
 
     if (nextMatch.length > 0) {
@@ -697,7 +700,9 @@ export const getLandingCHLData = (
   // Team Schedule
   const teamSchedule = allCHLGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        Boolean(game.IsPreseason) === isPreseason,
     )
     .map((game) => ({
       ...game,
@@ -788,13 +793,15 @@ export const getLandingPHLData = (
         timestamp.GamesCRan,
       )
     : "A";
+  const isPreseason = Boolean(timestamp?.IsPreseason);
   for (let weekOffset = 0; weekOffset <= 10; weekOffset++) {
     const testWeek = currentWeek + weekOffset;
     const nextMatch = allPHLGames.filter(
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
         game.Week === testWeek &&
-        game.GameDay === nextGameDay,
+        game.GameDay === nextGameDay &&
+        Boolean(game.IsPreseason) === isPreseason,
     );
 
     if (nextMatch.length > 0) {
@@ -838,7 +845,9 @@ export const getLandingPHLData = (
   // Team Schedule
   const teamSchedule = allPHLGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        Boolean(game.IsPreseason) === isPreseason,
     )
     .map((game) => ({
       ...game,

@@ -313,6 +313,7 @@ export const getScheduleCHLData = (
   allCHLStandings: CHLStandings[],
   allCollegeGames: CHLGame[],
   allCollegeTeams: CHLTeam[],
+  isPreseason: boolean = false,
 ) => {
   // Team Standings
   const teamStandings = allCHLStandings
@@ -336,7 +337,11 @@ export const getScheduleCHLData = (
   );
 
   // Team Schedule - Fixed sorting for mobile Safari consistency
-  const teamSchedule = allCollegeGames
+  const filteredCollegeGames = allCollegeGames.filter(
+    (game) => Boolean(game.IsPreseason) === isPreseason,
+  );
+
+  const teamSchedule = filteredCollegeGames
     .filter(
       (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
     )
@@ -366,7 +371,7 @@ export const getScheduleCHLData = (
     }));
 
   // Weekly Games
-  const groupedWeeklyGames = allCollegeGames
+  const groupedWeeklyGames = filteredCollegeGames
     .sort((a, b) => a.LeagueID - b.LeagueID)
     .reduce((acc: any, game) => {
       if (!acc[game.Week]) {
@@ -402,6 +407,7 @@ export const getSchedulePHLData = (
   allPHLStandings: PHLStandings[],
   allPHLGames: PHLGame[],
   allPHLTeams: PHLTeam[],
+  isPreseason: boolean = false,
 ) => {
   // Team Standings
   const teamStandings = allPHLStandings
@@ -425,7 +431,11 @@ export const getSchedulePHLData = (
   );
 
   // Team Schedule - Fixed sorting for mobile Safari consistency
-  const teamSchedule = allPHLGames
+  const filteredPHLGames = allPHLGames.filter(
+    (game) => Boolean(game.IsPreseason) === isPreseason,
+  );
+
+  const teamSchedule = filteredPHLGames
     .filter(
       (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
     )
@@ -452,7 +462,7 @@ export const getSchedulePHLData = (
     }));
 
   // Weekly Games
-  const groupedWeeklyGames = allPHLGames.reduce((acc: any, game) => {
+  const groupedWeeklyGames = filteredPHLGames.reduce((acc: any, game) => {
     if (!acc[game.Week]) {
       acc[game.Week] = [];
     }
