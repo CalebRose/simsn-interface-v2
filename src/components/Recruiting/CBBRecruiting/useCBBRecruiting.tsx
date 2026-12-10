@@ -72,6 +72,7 @@ export const useCBBRecruiting = () => {
     return false;
   }, [currentUser, cbb_Timestamp]);
 
+  console.log({ cbb_Timestamp });
   const recruitingLocked = useMemo(() => {
     if (cbb_Timestamp) {
       return cbb_Timestamp.IsRecruitingLocked;

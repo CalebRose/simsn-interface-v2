@@ -1019,7 +1019,7 @@ export const HockeyGameModal = ({
   teamMap,
 }: GameModalProps) => {
   const scheduleService = new FBAScheduleService();
-  const { ExportPlayByPlay } = useSimHCKStore();
+  const { ExportPlayByPlay, arenaMap } = useSimHCKStore();
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [homePlayers, setHomePlayers] = useState<CHLPlayerGameStats[]>([]);
   const [awayPlayers, setAwayPlayers] = useState<CHLPlayerGameStats[]>([]);
@@ -1175,6 +1175,11 @@ export const HockeyGameModal = ({
 
     return obj;
   };
+
+  const arena = useMemo(() => {
+    if (!game || !arenaMap) return null;
+    return arenaMap[game.ArenaID] ?? null;
+  }, [game, arenaMap]);
 
   const threeStars = useMemo(() => {
     const list: any[] = [];
@@ -1487,7 +1492,7 @@ export const HockeyGameModal = ({
                             }}
                           >
                             <Text variant="xs" classes="col-span-3 text-left">
-                              {game.Arena}
+                              {arena?.Name}
                             </Text>
                             <Text variant="xs" classes="col-span-2">
                               {game.AttendanceCount}
