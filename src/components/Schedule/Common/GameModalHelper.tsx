@@ -1,9 +1,27 @@
 import { MatchResultsPlayer } from "../../../models/basketballModels";
 
+// End-of-game exhaustion. Games played before it was recorded have no value.
+// The percentage stays visible, so color is never the only signal.
+const formatExhaustion = (exhaustion?: number | null): string =>
+  exhaustion === undefined || exhaustion === null
+    ? "—"
+    : `${Math.round(Number(exhaustion))}%`;
+
+// Four bands: 0-25 green, 26-50 yellow, 51-75 orange, 76+ red.
+const getExhaustionColor = (exhaustion?: number | null): string | undefined => {
+  if (exhaustion === undefined || exhaustion === null) return undefined;
+  const value = Math.round(Number(exhaustion));
+  if (value > 75) return "#ef4444";
+  if (value > 50) return "#fb923c";
+  if (value > 25) return "#facc15";
+  return "#4ade80";
+};
+
 export const getBasketballResultsColumns = () => {
   return [
     { header: "Player", accessor: "LastName" },
     { header: "Min", accessor: "Minutes" },
+    { header: "Exh", accessor: "Exhaustion" },
     { header: "FGM", accessor: "FGM" },
     { header: "FGA", accessor: "FGA" },
     { header: "FG%", accessor: "FGPercentage" },
@@ -32,6 +50,12 @@ export const GetBasketballResultsValues = (item: MatchResultsPlayer) => {
       value: `${item.Position} ${item.FirstName} ${item.LastName}`,
     },
     { label: "Min", value: item.Minutes },
+    {
+      label: "Exh",
+      value: formatExhaustion(item.Exhaustion),
+      color: getExhaustionColor(item.Exhaustion),
+      title: "End-of-game exhaustion",
+    },
     { label: "FGM", value: item.FGM },
     { label: "FGA", value: item.FGA },
     { label: "FG%", value: item.FGPercent.toFixed(2) },
