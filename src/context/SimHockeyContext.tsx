@@ -1042,9 +1042,13 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
     setPortalPlayers(res.PortalPlayers);
 
     if (chlid > 0) {
-      setAllCollegeGames(
-        Array.isArray(res.AllCollegeGames) ? res.AllCollegeGames : [],
-      );
+      const games = Array.isArray(res.AllCollegeGames)
+        ? res.AllCollegeGames
+        : [];
+      const sortedGames = games.sort((a, b) => {
+        return a.WeekID - b.WeekID && a.GameDay.localeCompare(b.GameDay);
+      });
+      setAllCollegeGames(sortedGames);
       setCollegeInjuryReport(res.CollegeInjuryReport);
       setCHLTeam(res.CollegeTeam);
       setCollegeNotifications(res.CollegeNotifications);
@@ -1201,7 +1205,10 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
       const phlTeamsList = [...phlTeams];
       const teamIDX = phlTeamsList.findIndex((x) => x.ID === request.TeamID);
       if (teamIDX < 0) {
-        console.warn("Resigned PHL team not found in the local team list", request.TeamID);
+        console.warn(
+          "Resigned PHL team not found in the local team list",
+          request.TeamID,
+        );
       } else if (request.Role === Owner) {
         phlTeamsList[teamIDX].Owner = "";
       } else if (request.Role === Coach) {

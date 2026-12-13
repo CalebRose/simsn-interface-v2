@@ -529,7 +529,10 @@ export const getScheduleCBBData = (
       if (a.WeekID !== b.WeekID) {
         return a.WeekID - b.WeekID;
       }
-      return a.ID - b.ID;
+      return (
+        (a.MatchOfWeek ?? "").localeCompare(b.MatchOfWeek ?? "") ||
+        a.ID - b.ID
+      );
     })
     .map((game) => ({
       ...game,
@@ -675,7 +678,10 @@ export const processSchedule = (
       if (a.WeekID !== b.WeekID) {
         return a.WeekID - b.WeekID;
       }
-      return a.ID - b.ID;
+      return (
+        (a.MatchOfWeek ?? "").localeCompare(b.MatchOfWeek ?? "") ||
+        a.ID - b.ID
+      );
     })
     .map((game) => {
       let revealResult = false;

@@ -944,7 +944,14 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       setTopCBBAssists(res.TopCBBAssists);
       setTopCBBRebounds(res.TopCBBRebounds);
       setPortalPlayers(res.PortalPlayers);
-      setAllCollegeGames(res.AllCollegeGames);
+
+      const sortedGames = res.AllCollegeGames.sort((a, b) => {
+        return (
+          a.WeekID - b.WeekID || a.MatchOfWeek.localeCompare(b.MatchOfWeek)
+        );
+      });
+
+      setAllCollegeGames(sortedGames);
       setAllCBBStandings(res.CollegeStandings);
     }
     if (nbaID > 0) {
@@ -1047,7 +1054,12 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       setCollegePolls(res.CollegePolls);
       setCollegePollSubmission(res.PollSubmission);
       if (res.AllCollegeGames.length > 0) {
-        setAllCollegeGames(res.AllCollegeGames);
+        const sortedGames = res.AllCollegeGames.sort((a, b) => {
+          return (
+            a.WeekID - b.WeekID && a.MatchOfWeek.localeCompare(b.MatchOfWeek)
+          );
+        });
+        setAllCollegeGames(sortedGames);
         setAllCBBStandings(res.CollegeStandings);
       }
       if (res.AllProGames.length > 0) {
@@ -1142,7 +1154,10 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       const NBATeamsList = [...nbaTeams];
       const teamIDX = NBATeamsList.findIndex((x) => x.ID === request.NBATeamID);
       if (teamIDX < 0) {
-        console.warn("Resigned NBA team not found in the local team list", request.NBATeamID);
+        console.warn(
+          "Resigned NBA team not found in the local team list",
+          request.NBATeamID,
+        );
       } else if (request.IsOwner) {
         NBATeamsList[teamIDX].NBAOwnerName = "";
       } else if (request.IsCoach) {
