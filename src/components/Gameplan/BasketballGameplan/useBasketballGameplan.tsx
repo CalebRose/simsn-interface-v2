@@ -254,23 +254,17 @@ export const useBasketballGameplan = () => {
   const nextGame = useMemo(() => {
     if (!selectedTeam) return null;
     const games = selectedLeague === SimCBB ? allCollegeGames : allProGames;
-    const currentWeek =
-      selectedLeague === SimCBB
-        ? cbb_Timestamp?.CollegeWeek || 0
-        : cbb_Timestamp?.NBAWeek || 0;
-    return (
-      games
-        .filter(
-          (game) =>
-            !game.GameComplete &&
-            game.Week >= currentWeek &&
-            (game.HomeTeamID === selectedTeam.ID ||
-              game.AwayTeamID === selectedTeam.ID),
-        )
-        .sort(
-          (left, right) => left.Week - right.Week || left.ID - right.ID,
-        )[0] || null
+    const filteredGames = games.filter(
+      (game) =>
+        !game.GameComplete &&
+        (game.HomeTeamID === selectedTeam.ID ||
+          game.AwayTeamID === selectedTeam.ID),
     );
+    const sortedGames = filteredGames.sort(
+      (a, b) =>
+        a.WeekID - b.WeekID && a.MatchOfWeek.localeCompare(b.MatchOfWeek),
+    );
+    return sortedGames[0] || null;
   }, [
     selectedTeam,
     selectedLeague,
@@ -278,6 +272,7 @@ export const useBasketballGameplan = () => {
     allProGames,
     cbb_Timestamp,
   ]);
+  console.log({ nextGame });
 
   const focusOpponentId = useMemo(() => {
     if (!nextGame || !selectedTeam) return 0;
