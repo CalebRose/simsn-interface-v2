@@ -134,8 +134,6 @@ export const CBBSchedulePage = ({ league, ts }: SchedulePageProps) => {
       );
   }, [allCBBGames, selectedSeasonID]);
 
-  console.log({ collegeGamesBySelectedSeason });
-
   const collegeStandingsBySelectedSeason = useMemo(() => {
     const standings = cbbStandingsMapBySeason?.[selectedSeasonID] ?? [];
     return standings.sort(
