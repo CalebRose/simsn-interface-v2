@@ -272,7 +272,6 @@ export const useBasketballGameplan = () => {
     allProGames,
     cbb_Timestamp,
   ]);
-  console.log({ nextGame });
 
   const focusOpponentId = useMemo(() => {
     if (!nextGame || !selectedTeam) return 0;
