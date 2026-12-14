@@ -42,7 +42,9 @@ import {
   getHCKAICheckPreferenceObject,
   getHCKAIShotPreferenceObject,
   getHCKAISortObject,
+  getHCKForeCheckTriggerObject,
   getHCKGoalieSortObject,
+  getHCKSpecialSituationSystemObject,
   getOffensiveSystemFromMap,
 } from "./useLineupUtils";
 import { getHockeyLetterGrade } from "../../../_utility/getLetterGrade";
@@ -941,6 +943,27 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
     return getHCKGoalieSortObject(currentGameplan.GoalieSortPreference);
   }, [currentGameplan]);
 
+  const selectedForeCheckTrigger = useMemo(() => {
+    return getHCKForeCheckTriggerObject(currentGameplan.ForeCheckTrigger);
+  }, [currentGameplan]);
+
+  const selectedSpecialSituationSystem = useMemo(() => {
+    return getHCKSpecialSituationSystemObject(
+      currentGameplan.SpecialSituationSystem,
+    );
+  }, [currentGameplan]);
+
+  const updateGameplanFields = useCallback(
+    (patch: Partial<CollegeGameplan & ProGameplan>) => {
+      if (league === SimCHL) {
+        setCurrentGameplan((gp) => new CollegeGameplan({ ...gp, ...patch }));
+      } else {
+        setCurrentGameplan((gp) => new ProGameplan({ ...gp, ...patch }));
+      }
+    },
+    [league],
+  );
+
   const toggleAIGameplan = () => {
     if (league === SimCHL) {
       setCurrentGameplan((gp) => {
@@ -1071,6 +1094,28 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
     [],
   );
 
+  const toggleSystemAdaptation = () => {
+    updateGameplanFields({ SystemAdaptation: !currentGameplan.SystemAdaptation });
+  };
+
+  const GetForeCheckTrigger = useCallback(
+    (opts: SingleValue<SelectOption>) => {
+      if (opts) {
+        updateGameplanFields({ ForeCheckTrigger: Number(opts.value) });
+      }
+    },
+    [updateGameplanFields],
+  );
+
+  const GetSpecialSituationSystem = useCallback(
+    (opts: SingleValue<SelectOption>) => {
+      if (opts) {
+        updateGameplanFields({ SpecialSituationSystem: Number(opts.value) });
+      }
+    },
+    [updateGameplanFields],
+  );
+
   const dropdownOptions = getHCKAIGameplanOptionsOptions();
 
   const save = async () => {
@@ -1199,7 +1244,7 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
         }
       >
         <div className="overflow-y-auto max-h-[60vh] md:max-h-full">
-          <div className="grid grid-cols-2 items-start space-x-2  mb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 items-start gap-2 mb-4">
             <div className="flex flex-row space-x-3">
               <Text>AI Toggle</Text>
               <ToggleSwitch
@@ -1212,6 +1257,13 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
               <ToggleSwitch
                 checked={currentGameplan.LongerPassesEnabled}
                 onChange={toggleLongPasses}
+              />
+            </div>
+            <div className="flex flex-row space-x-3">
+              <Text>System Adaptation</Text>
+              <ToggleSwitch
+                checked={Boolean(currentGameplan.SystemAdaptation)}
+                onChange={toggleSystemAdaptation}
               />
             </div>
           </div>
@@ -1733,6 +1785,28 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
                     color: "#ffffff",
                   }),
                 }}
+              />
+            </div>
+            <div className="flex flex-col w-full">
+              <label className="flex items-center min-[1025px]:justify-start mr-2">
+                Forecheck Trigger
+              </label>
+              <SelectDropdown
+                value={selectedForeCheckTrigger}
+                onChange={GetForeCheckTrigger}
+                options={dropdownOptions.foreCheckTriggerOptions}
+                styles={selectStyles()}
+              />
+            </div>
+            <div className="flex flex-col w-full">
+              <label className="flex items-center min-[1025px]:justify-start mr-2">
+                Special Teams Preset
+              </label>
+              <SelectDropdown
+                value={selectedSpecialSituationSystem}
+                onChange={GetSpecialSituationSystem}
+                options={dropdownOptions.specialSituationSystemOptions}
+                styles={selectStyles()}
               />
             </div>
           </div>
