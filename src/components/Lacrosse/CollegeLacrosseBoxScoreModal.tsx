@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { CSSProperties, Fragment, useEffect, useMemo, useState } from "react";
 import { Logo } from "../../_design/Logo";
 import { Modal } from "../../_design/Modal";
 import { getLaxLogoUrl, LacrosseService, LaxGameBoxScore, LaxGamePlayByPlay, LaxPlayerBoxScore, LaxTeamBoxScore } from "../../_services/lacrosseService";
@@ -7,10 +7,19 @@ import { exportToCsv } from "../../_utility/csvExport";
 const pct=(made:number,attempts:number)=>attempts?`${((made/attempts)*100).toFixed(1)}%`:"—";
 const teamName=(team:LaxTeamBoxScore)=>team.team.abbreviation||team.team.name;
 
-type PlayerColumn={label:string;value:(player:LaxPlayerBoxScore)=>string|number};
+type PlayerColumn={label:string;title?:string;cellStyle?:(player:LaxPlayerBoxScore)=>CSSProperties|undefined;value:(player:LaxPlayerBoxScore)=>string|number};
 
 const playerName=(player:LaxPlayerBoxScore)=>`${player.firstName} ${player.lastName}${player.fouledOut?" (FO)":""}`;
 const minutes=(value:number)=>Number(value).toFixed(1);
+const exhaustion=(player:LaxPlayerBoxScore)=>player.exhaustion===undefined||player.exhaustion===null?"—":`${player.exhaustionEstimated?"~":""}${Math.round(Number(player.exhaustion))}%`;
+// Four exhaustion bands: 0-25 green, 26-50 yellow, 51-75 orange, 76+ red.
+// The percentage text stays visible, so color is never the only signal.
+const exhaustionStyle=(player:LaxPlayerBoxScore):CSSProperties|undefined=>{
+  if(player.exhaustion===undefined||player.exhaustion===null)return undefined;
+  const value=Math.round(Number(player.exhaustion));
+  const color=value>75?"#ef4444":value>50?"#fb923c":value>25?"#facc15":"#4ade80";
+  return {color,fontWeight:600};
+};
 const compactNumber=(value:number)=>Number.isInteger(Number(value))?String(Number(value)):String(Number(value));
 const readableText=(color:string) => {
   const hex=color.replace("#","");
@@ -22,7 +31,7 @@ const actionLabel=(value:string)=>value.split("_").map((part)=>part?part[0].toUp
 
 const TeamPlayerTable=({team,players,columns}:{team:LaxTeamBoxScore;players:LaxPlayerBoxScore[];columns:PlayerColumn[]})=><div className="min-w-0">
   <h3 className="mb-2 flex items-center gap-2 font-bold"><Logo url={getLaxLogoUrl(team.team.logoFileName)} variant="tiny"/>{teamName(team)}</h3>
-  <div className="overflow-x-auto"><table data-keep-table className="w-full min-w-[520px] border-collapse text-xs"><thead><tr className="border-b-2 border-slate-500">{columns.map((column)=><th key={column.label} className={`px-2 py-2 ${column.label==="Player"?"text-left":"text-center"}`}>{column.label}</th>)}</tr></thead><tbody>{players.length?players.map((player)=><tr key={player.playerId} className="border-b border-slate-600">{columns.map((column)=><td key={column.label} className={`px-2 py-2 ${column.label==="Player"?"text-left font-semibold":"text-center"}`}>{column.value(player)}</td>)}</tr>):<tr><td colSpan={columns.length} className="px-2 py-3 text-center italic opacity-50">No players recorded</td></tr>}</tbody></table></div>
+  <div className="overflow-x-auto"><table data-keep-table className="w-full min-w-[520px] border-collapse text-xs"><thead><tr className="border-b-2 border-slate-500">{columns.map((column)=><th key={column.label} title={column.title} className={`px-2 py-2 ${column.label==="Player"?"text-left":"text-center"}`}>{column.label}</th>)}</tr></thead><tbody>{players.length?players.map((player)=><tr key={player.playerId} className="border-b border-slate-600">{columns.map((column)=><td key={column.label} style={column.cellStyle?.(player)} className={`px-2 py-2 ${column.label==="Player"?"text-left font-semibold":"text-center"}`}>{column.value(player)}</td>)}</tr>):<tr><td colSpan={columns.length} className="px-2 py-3 text-center italic opacity-50">No players recorded</td></tr>}</tbody></table></div>
 </div>;
 
 const PlayerSection=({title,away,home,players,columns,filter}:{title:string;away:LaxTeamBoxScore;home:LaxTeamBoxScore;players:LaxPlayerBoxScore[];columns:PlayerColumn[];filter:(player:LaxPlayerBoxScore)=>boolean})=><section>
@@ -35,13 +44,13 @@ const faceoffColumns:PlayerColumn[]=[
   {label:"FOL",value:player=>player.faceoffsTaken-player.faceoffsWon},{label:"FO%",value:player=>pct(player.faceoffsWon,player.faceoffsTaken)},
 ];
 const fieldColumns:PlayerColumn[]=[
-  {label:"Player",value:playerName},{label:"MP",value:player=>minutes(player.minutesPlayed)},{label:"G",value:player=>player.goals},
+  {label:"Player",value:playerName},{label:"MP",value:player=>minutes(player.minutesPlayed)},{label:"EXH",value:exhaustion,cellStyle:exhaustionStyle,title:"End-of-game exhaustion. ~ marks values estimated from play-by-play for games played before exhaustion was recorded."},{label:"G",value:player=>player.goals},
   {label:"A",value:player=>player.assists},{label:"SH",value:player=>player.shots},{label:"SOG",value:player=>player.shotsOnGoal},
   {label:"GB",value:player=>player.groundBalls},{label:"CT",value:player=>player.causedTurnovers},{label:"TO",value:player=>player.turnovers},
   {label:"PEN",value:player=>player.penalties},{label:"PIM",value:player=>compactNumber(player.penaltyMinutes)},
 ];
 const goalieColumns:PlayerColumn[]=[
-  {label:"Player",value:playerName},{label:"MP",value:player=>minutes(player.minutesPlayed)},
+  {label:"Player",value:playerName},{label:"MP",value:player=>minutes(player.minutesPlayed)},{label:"EXH",value:exhaustion,cellStyle:exhaustionStyle,title:"End-of-game exhaustion. ~ marks values estimated from play-by-play for games played before exhaustion was recorded."},
   {label:"Shots Faced",value:player=>player.saves+player.goalsAllowed},{label:"SV",value:player=>player.saves},
   {label:"GA",value:player=>player.goalsAllowed},{label:"SV%",value:player=>pct(player.saves,player.saves+player.goalsAllowed)},
 ];
@@ -66,10 +75,10 @@ export const CollegeLacrosseBoxScoreModal=({gameId,onClose}:{gameId:number|null;
   const exportPlayerBoxScore=()=>{
     if(!box)return;
     exportToCsv(`${box.gameId}_${teamName(box.away)}_vs_${teamName(box.home)}_box_score.csv`,
-      ["Game ID","Team","Player ID","Player","Position","Minutes","Goals","Assists","Points","Shots","Shots on Goal","Ground Balls","Caused Turnovers","Turnovers","Faceoffs","Faceoffs Won","Saves","Goals Allowed","Penalties","Penalty Minutes","Fouled Out"],
+      ["Game ID","Team","Player ID","Player","Position","Minutes","Exhaustion","Exhaustion Estimated","Goals","Assists","Points","Shots","Shots on Goal","Ground Balls","Caused Turnovers","Turnovers","Faceoffs","Faceoffs Won","Saves","Goals Allowed","Penalties","Penalty Minutes","Fouled Out"],
       box.players.map((player)=>[
         box.gameId, player.teamId===box.home.team.id?teamName(box.home):teamName(box.away), player.playerId, playerName(player), player.position,
-        minutes(player.minutesPlayed), player.goals, player.assists, player.points, player.shots, player.shotsOnGoal,
+        minutes(player.minutesPlayed), player.exhaustion??"", player.exhaustion==null?"":player.exhaustionEstimated?"Yes":"No", player.goals, player.assists, player.points, player.shots, player.shotsOnGoal,
         player.groundBalls, player.causedTurnovers, player.turnovers, player.faceoffsTaken, player.faceoffsWon,
         player.saves, player.goalsAllowed, player.penalties, player.penaltyMinutes, player.fouledOut?"Yes":"No",
       ]));
