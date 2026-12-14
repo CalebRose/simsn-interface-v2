@@ -75,17 +75,17 @@ export const StatsService = {
 
   BBACollegeStatsExport: async (dto: any): Promise<void> => {
     await GetExportCall(
-      `${bbaUrl}export/stats/cbb/${dto.SeasonID}/${dto.WeekID}/${dto.ViewType}/${dto.GameType}`,
+      `${bbaUrl}stats/export/cbb/${dto.SeasonID}/${dto.WeekID}/${dto.GameType}/${dto.ViewType}/${dto.StatsType}`,
       "blob",
-      `cbb_season_${dto.SeasonID}_week_${dto.WeekID}_${dto.ViewType}_${dto.GameType}_stats_export`,
+      `cbb_season_${dto.SeasonID}_week_${dto.WeekID}_${dto.ViewType}_${dto.StatsType}_${dto.GameType}_stats_export`,
     );
   },
 
   BBAProStatsExport: async (dto: any): Promise<void> => {
     await GetExportCall(
-      `${bbaUrl}export/stats/nba/${dto.SeasonID}/${dto.WeekID}/${dto.ViewType}/${dto.GameType}`,
+      `${bbaUrl}stats/export/nba/${dto.SeasonID}/${dto.WeekID}/${dto.GameType}/${dto.ViewType}/${dto.StatsType}`,
       "blob",
-      `nba_season_${dto.SeasonID}_week_${dto.WeekID}_${dto.ViewType}_${dto.GameType}_stats_export`,
+      `nba_season_${dto.SeasonID}_week_${dto.WeekID}_${dto.ViewType}_${dto.StatsType}_${dto.GameType}_stats_export`,
     );
   },
 };
