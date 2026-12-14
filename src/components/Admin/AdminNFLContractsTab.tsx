@@ -18,6 +18,9 @@ export const AdminNFLContractsTab = () => {
     proExtensionMap,
     proRosterMap,
     nflPlayerMap,
+    practiceSquadPlayers,
+    freeAgents,
+    nflRetiredPlayers,
     proTeamMap,
     cfb_Timestamp,
     getBootstrapRosterData,
@@ -29,6 +32,15 @@ export const AdminNFLContractsTab = () => {
     "renewals" | "franchiseTag" | "fifthYear" | "priceMatrix"
   >("renewals");
   const [isProcessing, setIsProcessing] = useState<number | null>(null);
+  const [acceptedOptionIds, setAcceptedOptionIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [rejectedOptionIds, setRejectedOptionIds] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [overwriteIds, setOverwriteIds] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -74,23 +86,68 @@ export const AdminNFLContractsTab = () => {
     return list;
   }, [nflPlayerMap, proRosterMap]);
 
+  // Comprehensive lookup map by player ID across all available NFL player sources
+  const playerByIdMap = useMemo(() => {
+    const map: Record<number, NFLPlayer> = {};
+
+    if (nflPlayerMap) {
+      Object.values(nflPlayerMap).forEach((p) => {
+        if (p && p.ID) map[p.ID] = p;
+      });
+    }
+
+    if (proRosterMap) {
+      Object.values(proRosterMap).forEach((roster) => {
+        if (Array.isArray(roster)) {
+          roster.forEach((p) => {
+            if (p && p.ID) map[p.ID] = p;
+          });
+        }
+      });
+    }
+
+    if (Array.isArray(practiceSquadPlayers)) {
+      practiceSquadPlayers.forEach((p) => {
+        if (p && p.ID && !map[p.ID]) map[p.ID] = p;
+      });
+    }
+
+    if (Array.isArray(freeAgents)) {
+      freeAgents.forEach((p) => {
+        if (p && p.ID && !map[p.ID]) map[p.ID] = p;
+      });
+    }
+
+    if (Array.isArray(nflRetiredPlayers)) {
+      nflRetiredPlayers.forEach((p) => {
+        if (p && p.ID && !map[p.ID]) {
+          map[p.ID] = p as unknown as NFLPlayer;
+        }
+      });
+    }
+
+    return map;
+  }, [nflPlayerMap, proRosterMap, practiceSquadPlayers, freeAgents, nflRetiredPlayers]);
+
   // Section 1: All contract renewals / extensions
   const contractRenewals = useMemo(() => {
     if (!proExtensionMap) return [];
     return Object.values(proExtensionMap).map((ext) => {
-      const player = nflPlayerMap?.[ext.NFLPlayerID];
+      const player = playerByIdMap[ext.NFLPlayerID];
       return {
         extension: ext,
         player,
       };
     });
-  }, [proExtensionMap, nflPlayerMap]);
+  }, [proExtensionMap, playerByIdMap]);
 
   // Filtered contract renewals
   const filteredRenewals = useMemo(() => {
     if (filterTeam === "ALL") return contractRenewals;
     const teamID = Number(filterTeam);
-    return contractRenewals.filter((item) => item.extension.TeamID === teamID);
+    return contractRenewals.filter(
+      (item) => (item.extension.TeamID || item.player?.TeamID) === teamID,
+    );
   }, [contractRenewals, filterTeam]);
 
   // Section 2: Players with Franchise or Transition Tag applied
@@ -106,7 +163,7 @@ export const AdminNFLContractsTab = () => {
     });
   }, [allNFLPlayers, proExtensionMap]);
 
-  // Section 3: 1st Round Picks with experience <= 5
+  // Section 3: 1st Round Picks with 4 years of service
   const fifthYearCandidates = useMemo(() => {
     return allNFLPlayers
       .filter((p) => {
@@ -114,14 +171,9 @@ export const AdminNFLContractsTab = () => {
         const pick = Number(p.DraftedPick ?? 0);
         const exp = Number(p.Experience ?? 0);
         const isRoundOne = round === 1 || (round === 0 && pick > 0 && pick <= 32);
-        return isRoundOne && exp <= 5;
+        return isRoundOne && exp === 4;
       })
-      .sort((a, b) => {
-        if (a.Experience !== b.Experience) {
-          return (a.Experience ?? 0) - (b.Experience ?? 0);
-        }
-        return (a.DraftedPick ?? 0) - (b.DraftedPick ?? 0);
-      });
+      .sort((a, b) => (a.DraftedPick ?? 0) - (b.DraftedPick ?? 0));
   }, [allNFLPlayers]);
 
   const filteredFifthYearCandidates = useMemo(() => {
@@ -151,6 +203,17 @@ export const AdminNFLContractsTab = () => {
         TagType: tagType,
       });
       player.TagType = tagType;
+      setAcceptedOptionIds((prev) => new Set(prev).add(player.ID));
+      setRejectedOptionIds((prev) => {
+        const next = new Set(prev);
+        next.delete(player.ID);
+        return next;
+      });
+      setOverwriteIds((prev) => {
+        const next = new Set(prev);
+        next.delete(player.ID);
+        return next;
+      });
       await getBootstrapRosterData();
       setFeedback({
         type: "success",
@@ -171,6 +234,12 @@ export const AdminNFLContractsTab = () => {
     setFeedback(null);
     try {
       player.TagType = -1;
+      setRejectedOptionIds((prev) => new Set(prev).add(player.ID));
+      setAcceptedOptionIds((prev) => {
+        const next = new Set(prev);
+        next.delete(player.ID);
+        return next;
+      });
       setFeedback({
         type: "success",
         text: `Declined 5th-year option for ${player.FirstName} ${player.LastName}.`,
@@ -278,7 +347,11 @@ export const AdminNFLContractsTab = () => {
                 </thead>
                 <tbody>
                   {filteredRenewals.map(({ extension, player }) => {
-                    const team = proTeamMap?.[extension.TeamID];
+                    const resolvedTeamId = extension.TeamID || player?.TeamID || 0;
+                    const team = resolvedTeamId ? proTeamMap?.[resolvedTeamId] : undefined;
+                    const teamDisplay = team
+                      ? `${team.TeamName} ${team.Mascot}`
+                      : extension.Team || player?.TeamAbbr || "--";
                     return (
                       <tr
                         key={extension.ID || extension.NFLPlayerID}
@@ -304,7 +377,7 @@ export const AdminNFLContractsTab = () => {
                           {player?.Position || "--"}
                         </td>
                         <td className="p-2 border border-gray-700">
-                          {team ? `${team.TeamName} ${team.Mascot}` : extension.Team}
+                          {teamDisplay}
                         </td>
                         <td className="p-2 border border-gray-700 font-mono">
                           {extension.ContractLength} {extension.ContractLength === 1 ? "yr" : "yrs"}
@@ -482,16 +555,16 @@ export const AdminNFLContractsTab = () => {
         </div>
       )}
 
-      {/* SECTION 3: 1ST ROUND PICKS (EXPERIENCE <= 5) - 5TH YEAR OPTIONS */}
+      {/* SECTION 3: 1ST ROUND PICKS (EXPERIENCE === 4) - 5TH YEAR OPTIONS */}
       {activeSection === "fifthYear" && (
         <Border classes="p-4 flex flex-col gap-y-4 bg-gray-800/40">
           <div className="flex justify-between items-center pb-2 border-b border-gray-700">
             <div>
               <Text variant="h6" classes="font-bold text-white">
-                1st Round Draft Picks (5 Years or Below) - 5th-Year Options ({filteredFifthYearCandidates.length})
+                1st Round Draft Picks (4 Years of Service) - 5th-Year Options ({filteredFifthYearCandidates.length})
               </Text>
               <Text variant="small" classes="text-gray-400">
-                Players drafted in Round 1 with 5 or fewer seasons of experience eligible for a 5th-year option.
+                Players drafted in Round 1 with 4 years of service eligible for a 5th-year option.
               </Text>
             </div>
           </div>
@@ -521,11 +594,14 @@ export const AdminNFLContractsTab = () => {
                     const team = proTeamMap?.[player.TeamID];
                     const basicPrice = getOptionPrice(player.Position, "Basic");
                     const playtimePrice = getOptionPrice(player.Position, "Playtime");
+                    const ext = proExtensionMap?.[player.ID];
                     const isAccepted =
-                      player.TagType === 3 ||
+                      acceptedOptionIds.has(player.ID) ||
                       player.TagType === 4 ||
-                      proExtensionMap?.[player.ID]?.IsTag;
-                    const isRejected = player.TagType === -1;
+                      Boolean(ext && ext.IsTag && ext.IsAccepted);
+                    const isRejected =
+                      rejectedOptionIds.has(player.ID) || player.TagType === -1;
+                    const isOverwriting = overwriteIds.has(player.ID);
 
                     return (
                       <tr
@@ -579,31 +655,72 @@ export const AdminNFLContractsTab = () => {
                         </td>
                         <td className="p-2 border border-gray-700 text-center whitespace-nowrap">
                           <div className="flex justify-center items-center gap-x-2">
-                            <Button
-                              size="xs"
-                              variant={isAccepted ? "secondary" : "primary"}
-                              disabled={isProcessing === player.ID || isAccepted}
-                              onClick={() => handleAcceptFifthYear(player, 4)}
-                            >
-                              {isAccepted ? "Accepted" : "Accept (Basic)"}
-                            </Button>
-                            <Button
-                              size="xs"
-                              variant="secondary"
-                              disabled={isProcessing === player.ID || isAccepted}
-                              onClick={() => handleAcceptFifthYear(player, 3)}
-                            >
-                              Accept (Playtime)
-                            </Button>
-                            {!isAccepted && !isRejected && (
-                              <Button
-                                size="xs"
-                                variant="danger"
-                                disabled={isProcessing === player.ID}
-                                onClick={() => handleRejectFifthYear(player)}
-                              >
-                                Decline
-                              </Button>
+                            {isAccepted && !isOverwriting ? (
+                              <>
+                                <Button
+                                  size="xs"
+                                  variant="secondary"
+                                  disabled={true}
+                                >
+                                  Accepted
+                                </Button>
+                                <Button
+                                  size="xs"
+                                  variant="primary"
+                                  disabled={isProcessing === player.ID}
+                                  onClick={() =>
+                                    setOverwriteIds((prev) => new Set(prev).add(player.ID))
+                                  }
+                                >
+                                  Overwrite
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button
+                                  size="xs"
+                                  variant="primary"
+                                  disabled={isProcessing === player.ID}
+                                  onClick={() => handleAcceptFifthYear(player, 4)}
+                                >
+                                  Accept (Basic)
+                                </Button>
+                                <Button
+                                  size="xs"
+                                  variant="secondary"
+                                  disabled={isProcessing === player.ID}
+                                  onClick={() => handleAcceptFifthYear(player, 3)}
+                                >
+                                  Accept (Playtime)
+                                </Button>
+                                {isOverwriting ? (
+                                  <Button
+                                    size="xs"
+                                    variant="secondaryOutline"
+                                    disabled={isProcessing === player.ID}
+                                    onClick={() =>
+                                      setOverwriteIds((prev) => {
+                                        const next = new Set(prev);
+                                        next.delete(player.ID);
+                                        return next;
+                                      })
+                                    }
+                                  >
+                                    Cancel
+                                  </Button>
+                                ) : (
+                                  !isRejected && (
+                                    <Button
+                                      size="xs"
+                                      variant="danger"
+                                      disabled={isProcessing === player.ID}
+                                      onClick={() => handleRejectFifthYear(player)}
+                                    >
+                                      Decline
+                                    </Button>
+                                  )
+                                )}
+                              </>
                             )}
                           </div>
                         </td>
