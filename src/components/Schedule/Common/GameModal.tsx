@@ -2390,7 +2390,13 @@ export const BasketBallGameModal = ({
         {values.map((stat: any, idx) => {
           return (
             <TableCell key={stat.label + idx}>
-              <Text variant="small">{stat.value}</Text>
+              <Text
+                variant="small"
+                classes={stat.color ? "font-semibold" : ""}
+                style={stat.color ? { color: stat.color } : undefined}
+              >
+                {stat.value}
+              </Text>
             </TableCell>
           );
         })}

@@ -279,6 +279,7 @@ export const useBasketballStats = () => {
     const dto = {
       League: selectedLeague,
       ViewType: statsView,
+      StatsType: statsType,
       WeekID: selectedWeek,
       SeasonID: selectedSeason,
       GameType: selectedGameType,
