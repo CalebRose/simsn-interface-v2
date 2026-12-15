@@ -260,9 +260,11 @@ export const useBasketballGameplan = () => {
         (game.HomeTeamID === selectedTeam.ID ||
           game.AwayTeamID === selectedTeam.ID),
     );
+
+    // Order by WeekID then by MatchOfWeek. Example: 1A, 1B, 2A, 2B.
     const sortedGames = filteredGames.sort(
       (a, b) =>
-        a.WeekID - b.WeekID && a.MatchOfWeek.localeCompare(b.MatchOfWeek),
+        a.WeekID - b.WeekID || a.MatchOfWeek.localeCompare(b.MatchOfWeek),
     );
     return sortedGames[0] || null;
   }, [
