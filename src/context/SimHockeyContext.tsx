@@ -1046,7 +1046,7 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
         ? res.AllCollegeGames
         : [];
       const sortedGames = games.sort((a, b) => {
-        return a.WeekID - b.WeekID && a.GameDay.localeCompare(b.GameDay);
+        return a.WeekID - b.WeekID || a.GameDay.localeCompare(b.GameDay);
       });
       setAllCollegeGames(sortedGames);
       setCollegeInjuryReport(res.CollegeInjuryReport);
