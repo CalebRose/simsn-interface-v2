@@ -182,7 +182,7 @@ export const CHLPlayerInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
         <Text variant="body" classes="mb-1 whitespace-nowrap font-semibold">
           Youth
         </Text>
-        <Text variant="small" classes="whitespace-nowrap">
+        <Text variant="small" classes="whitespace-wrap">
           {player.HighSchool && player.HighSchool.trim() !== ""
             ? player.HighSchool
             : "Unknown"}
@@ -3843,12 +3843,7 @@ export const BaseballPlayerInfoModalBody: FC<
     return () => {
       cancelled = true;
     };
-  }, [
-    selectedTab,
-    statsSubTab,
-    player.id,
-    resultsLeagueYearId,
-  ]);
+  }, [selectedTab, statsSubTab, player.id, resultsLeagueYearId]);
 
   // Career fetch
   useEffect(() => {
@@ -3892,12 +3887,7 @@ export const BaseballPlayerInfoModalBody: FC<
     return () => {
       cancelled = true;
     };
-  }, [
-    selectedTab,
-    statsSubTab,
-    player.id,
-    resultsLeagueYearId,
-  ]);
+  }, [selectedTab, statsSubTab, player.id, resultsLeagueYearId]);
 
   const heightObj = HeightToFeetAndInches(player.height);
   // Look up the player's team from allTeams (works for ANY org, not just the user's)
