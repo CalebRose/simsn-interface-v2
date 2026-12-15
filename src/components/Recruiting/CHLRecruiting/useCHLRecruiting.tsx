@@ -75,7 +75,7 @@ export const useCHLRecruiting = () => {
     if (currentUser.newCHLUserCustomCrootBenefit) return true;
     if (currentUser.chlCrootSubscriptionBenefit) return true;
     if (currentUser.SimCHLMediaPoints) {
-      return currentUser.SimCHLMediaPoints > 2;
+      return currentUser.SimCHLMediaPoints > 1;
     }
     return false;
   }, [currentUser, hck_Timestamp]);
