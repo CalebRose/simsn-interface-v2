@@ -137,7 +137,7 @@ const PollDropdown: FC<PollDropdownProps> = ({
     if (league === SimCHL && selection.value > 0) {
       const standings = standingsMap[selection.value] as HockeyStandings;
       if (standings) {
-        return `${standings.TotalWins} Wins | ${standings.TotalLosses} Losses | ${standings.TotalOTLosses} OT Losses | ${standings.ConferenceWins} Conference Wins | ${standings.ConferenceLosses} Losses | ${standings.ConferenceOTLosses} C.OT Losses`;
+        return `${standings.TotalWins} Wins | ${standings.TotalLosses} Losses | ${standings.TotalOTLosses} OT Losses | ${standings.ConferenceWins} Conf. Wins | ${standings.ConferenceLosses} Conf. Losses | ${standings.ConferenceOTLosses} C.OT Losses`;
       }
     }
     if (league === SimCBB && selection.value > 0) {
@@ -181,8 +181,9 @@ const PollDropdown: FC<PollDropdownProps> = ({
         {selectedTeam && <Logo url={teamLogo} variant="tiny" />}
         <h5>{selectedTeam && `: ${selectedTeamName}`}</h5>
       </div>
-
-      <h6 className="text-start align-middle">{selectionLabel}</h6>
+      <Text variant="xs" classes="text-start align-middle text-wrap">
+        {selectionLabel}
+      </Text>
       <SelectDropdown
         value={selection}
         options={list}
@@ -236,12 +237,12 @@ export const SubmitHockeyPoll: FC<SubmitHockeyPollProps> = ({
   }, [currentCollegeSeasonGames]);
   const [validPoll, setValidPoll] = useState(true);
   const [ranks, setRanks] = useState<{ label: string; value: string }[]>(
-    Array.from({ length: 20 }, () => ({ label: "Select", value: "0" }))
+    Array.from({ length: 20 }, () => ({ label: "Select", value: "0" })),
   );
 
   const updateRank = (
     index: number,
-    newValue: { label: string; value: string }
+    newValue: { label: string; value: string },
   ) => {
     setRanks((prevRanks) => {
       const updated = [...prevRanks];
@@ -362,12 +363,12 @@ export const SubmitBasketballPoll: FC<SubmitBasketballPollProps> = ({
   }, [currentCollegeSeasonGames]);
   const [validPoll, setValidPoll] = useState(true);
   const [ranks, setRanks] = useState<{ label: string; value: string }[]>(
-    Array.from({ length: 25 }, () => ({ label: "Select", value: "0" }))
+    Array.from({ length: 25 }, () => ({ label: "Select", value: "0" })),
   );
 
   const updateRank = (
     index: number,
-    newValue: { label: string; value: string }
+    newValue: { label: string; value: string },
   ) => {
     setRanks((prevRanks) => {
       const updated = [...prevRanks];
@@ -488,12 +489,12 @@ export const SubmitFootballPoll: FC<SubmitFootballPollProps> = ({
   }, [currentCollegeSeasonGames]);
   const [validPoll, setValidPoll] = useState(true);
   const [ranks, setRanks] = useState<{ label: string; value: string }[]>(
-    Array.from({ length: 25 }, () => ({ label: "Select", value: "0" }))
+    Array.from({ length: 25 }, () => ({ label: "Select", value: "0" })),
   );
 
   const updateRank = (
     index: number,
-    newValue: { label: string; value: string }
+    newValue: { label: string; value: string },
   ) => {
     setRanks((prevRanks) => {
       const updated = [...prevRanks];
