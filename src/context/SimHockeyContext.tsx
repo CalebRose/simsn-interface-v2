@@ -64,6 +64,10 @@ import {
   ScoutingProfile,
   HistoricCollegePlayer,
   RetiredPlayer,
+  HockeyInvitational,
+  HockeyInvitationalRequest,
+  CHLGameRequest,
+  Arena,
 } from "../models/hockeyModels";
 import { TeamService } from "../_services/teamService";
 import {
@@ -75,7 +79,14 @@ import {
   SEASON_VIEW,
   SimCHL,
   SimHCK,
+  SimPHL,
 } from "../_constants/constants";
+import { exportToCsv } from "../_utility/csvExport";
+import {
+  getOverallGrade,
+  getHockeyAttributeGrade,
+  getGradeValue,
+} from "../components/Draft/common/draftHelpers";
 import { hck_ws } from "../_constants/urls";
 import { PlayerService } from "../_services/playerService";
 import { GameplanService } from "../_services/gameplanService";
@@ -101,17 +112,26 @@ interface SimHCKContextProps {
   chlTeamMap: Record<number, CollegeTeam>;
   chlTeamOptions: { label: string; value: string }[];
   chlConferenceOptions: { label: string; value: string }[];
+  hockeyInvitationals: HockeyInvitational[];
+  hockeyInvitationalRequests: HockeyInvitationalRequest[];
+  chlGameRequests: CHLGameRequest[];
   allCHLStandings: CollegeStandings[];
   currentCHLStandings: CollegeStandings[];
   chlStandingsMap: Record<number, CollegeStandings>;
+  historicCollegePlayers: CollegePlayer[];
+  retiredProPlayers: ProfessionalPlayer[];
   chlRosterMap: Record<number, CollegePlayer[]>;
   chlPlayerMap: Record<number, CollegePlayer>;
   chlGameplan: CollegeGameplan;
+  chlLineupsMap: Record<number, CollegeLineup[]>;
   chlLineups: CollegeLineup[];
+  chlShootoutLineupsMap: Record<number, CollegeShootoutLineup>;
   chlShootoutLineup: CollegeShootoutLineup;
   phlGameplan: ProGameplan;
   chlGameplanMap: Record<number, CollegeGameplan>;
   phlGameplanMap: Record<number, ProGameplan>;
+  phlLineupsMap: Record<number, ProfessionalLineup[]>;
+  phlShootoutLineupsMap: Record<number, ProfessionalShootoutLineup>;
   phlLineups: ProfessionalLineup[];
   phlShootoutLineup: ProfessionalShootoutLineup;
   recruits: Croot[]; // Replace with a more specific type if available
@@ -260,7 +280,11 @@ interface SimHCKContextProps {
   proScoutingProfile: Record<number, ScoutingProfile | null>;
   phlScoutProfiles: ScoutingProfile[];
   phlAllDraftPicks: DraftPick[];
-  getBootstrapDraftData: () => Promise<void>;
+  arenas: Arena[];
+  arenaMap: Record<number, Arena>;
+  getBootstrapDraftData: () => Promise<DraftPick[]>;
+  getBootstrapScheduleData: () => Promise<void>;
+  getBootstrapLineupData: () => Promise<void>;
   addPlayerToScoutBoard: (dto: any, playerData?: any) => Promise<void>;
   revealScoutingAttribute: (dto: any) => Promise<void>;
   removePlayerFromScoutBoard: (id: number) => Promise<void>;
@@ -287,10 +311,14 @@ const defaultContext: SimHCKContextProps = {
   chlPlayerMap: {},
   chlGameplan: {} as CollegeGameplan,
   chlGameplanMap: {},
+  chlLineupsMap: {},
+  chlShootoutLineupsMap: {},
   chlLineups: [],
   chlShootoutLineup: {} as CollegeShootoutLineup,
   phlGameplan: {} as ProGameplan,
   phlGameplanMap: {},
+  phlLineupsMap: {},
+  phlShootoutLineupsMap: {},
   phlLineups: [],
   phlShootoutLineup: {} as ProfessionalShootoutLineup,
   recruits: [],
@@ -332,6 +360,11 @@ const defaultContext: SimHCKContextProps = {
   collegePromiseMap: {},
   teamTransferPortalProfiles: [],
   transferProfileMapByPlayerID: {},
+  hockeyInvitationals: [],
+  hockeyInvitationalRequests: [],
+  chlGameRequests: [],
+  historicCollegePlayers: [],
+  retiredProPlayers: [],
   addTransferPlayerToBoard: async () => {},
   removeTransferPlayerFromBoard: async () => {},
   saveTransferPortalBoard: async () => {},
@@ -413,8 +446,12 @@ const defaultContext: SimHCKContextProps = {
   proScoutingProfile: {},
   phlScoutProfiles: [],
   phlAllDraftPicks: [],
-  getBootstrapDraftData: async () => {},
+  arenas: [],
+  arenaMap: {},
+  getBootstrapDraftData: async () => [],
   getBootstrapStatsData: async () => {},
+  getBootstrapScheduleData: async () => {},
+  getBootstrapLineupData: async () => {},
   addPlayerToScoutBoard: async () => {},
   revealScoutingAttribute: async () => {},
   removePlayerFromScoutBoard: async () => {},
@@ -479,9 +516,11 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
     DraftablePlayer[]
   >([]);
   const [historicCollegePlayers, setHistoricCollegePlayers] = useState<
-    HistoricCollegePlayer[]
+    CollegePlayer[]
   >([]);
-  const [retiredPlayers, setRetiredPlayers] = useState<RetiredPlayer[]>([]);
+  const [retiredProPlayers, setRetiredPlayers] = useState<ProfessionalPlayer[]>(
+    [],
+  );
   const [proWarRoom, setProWarRoom] = useState<
     Record<number, ProWarRoom | null>
   >({});
@@ -564,6 +603,25 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
   const [topPHLGoals, setTopPHLGoals] = useState<ProfessionalPlayer[]>([]);
   const [topPHLAssists, setTopPHLAssists] = useState<ProfessionalPlayer[]>([]);
   const [topPHLSaves, setTopPHLSaves] = useState<ProfessionalPlayer[]>([]);
+  const [hockeyInvitationals, setHockeyInvitationals] = useState<
+    HockeyInvitational[]
+  >([]);
+  const [hockeyInvitationalRequests, setHockeyInvitationalRequests] = useState<
+    HockeyInvitationalRequest[]
+  >([]);
+  const [chlGameRequests, setChlGameRequests] = useState<CHLGameRequest[]>([]);
+  const [chlLineupsMap, setChlLineupsMap] = useState<
+    Record<number, CollegeLineup[]>
+  >({});
+  const [chlShootoutLineupsMap, setChlShootoutLineupsMap] = useState<
+    Record<number, CollegeShootoutLineup>
+  >({});
+  const [phlLineupsMap, setPhlLineupsMap] = useState<
+    Record<number, ProfessionalLineup[]>
+  >({});
+  const [phlShootoutLineupsMap, setPhlShootoutLineupsMap] = useState<
+    Record<number, ProfessionalShootoutLineup>
+  >({});
   const [chlPlayerGameStatsMap, setChlPlayerGameStatsMap] = useState<
     Record<number, CollegePlayerGameStats[]>
   >({});
@@ -572,28 +630,28 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
   >({});
   const [chlTeamGameStatsMap, setChlTeamGameStats] = useState<
     Record<number, CollegeTeamGameStats[]>
-  >([]);
+  >({});
   const [chlTeamSeasonStatsMap, setChlTeamSeasonStats] = useState<
     Record<number, CollegeTeamSeasonStats[]>
-  >([]);
+  >({});
   const [phlPlayerGameStatsMap, setPhlPlayerGameStats] = useState<
     Record<number, ProfessionalPlayerGameStats[]>
-  >([]);
+  >({});
   const [phlPlayerSeasonStatsMap, setPhlPlayerSeasonStats] = useState<
     Record<number, ProfessionalPlayerSeasonStats[]>
-  >([]);
+  >({});
   const [phlTeamGameStatsMap, setPhlTeamGameStats] = useState<
     Record<number, ProfessionalTeamGameStats[]>
-  >([]);
+  >({});
   const [phlTeamSeasonStatsMap, setPhlTeamSeasonStats] = useState<
     Record<number, ProfessionalTeamSeasonStats[]>
-  >([]);
+  >({});
   const [tradeProposalsMap, setTradeProposalsMap] = useState<
     Record<number, TradeProposal[]>
-  >([]);
+  >({});
   const [tradePreferencesMap, setTradePreferencesMap] = useState<
     Record<number, TradePreferences>
-  >([]);
+  >({});
   const [phlDraftPicks, setPHLDraftPicks] = useState<
     Record<number, DraftPick[]>
   >({});
@@ -603,6 +661,16 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
   const [phlDraftPickMap, setPhlDraftPickMap] = useState<
     Record<number, DraftPick[]>
   >({});
+  const [arenas, setArenas] = useState<Arena[]>([]);
+
+  const arenaMap = useMemo(() => {
+    const map: Record<number, Arena> = {};
+    for (let i = 0; i < arenas.length; i++) {
+      const arena = arenas[i];
+      map[arena.ID] = arena;
+    }
+    return map;
+  }, [arenas]);
 
   const chlGameplan = useMemo(() => {
     if (!chlTeam) return {} as CollegeGameplan;
@@ -654,15 +722,15 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
       }
     }
 
-    if (retiredPlayers) {
-      for (let i = 0; i < retiredPlayers.length; i++) {
-        const p = new ProfessionalPlayer({ ...retiredPlayers[i] });
+    if (retiredProPlayers) {
+      for (let i = 0; i < retiredProPlayers.length; i++) {
+        const p = new ProfessionalPlayer({ ...retiredProPlayers[i] });
         playerMap[p.ID] = p;
       }
     }
 
     return playerMap;
-  }, [proRosterMap, phlTeams, retiredPlayers]);
+  }, [proRosterMap, phlTeams, retiredProPlayers]);
 
   const teamTransferPortalProfiles = useMemo(() => {
     if (!chlTeam) return [];
@@ -673,17 +741,16 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
 
   const chlPlayerMap = useMemo(() => {
     const playerMap: Record<number, CollegePlayer> = {};
-    if (chlRosterMap && chlTeams) {
-      for (let i = 0; i < chlTeams.length; i++) {
-        const team = chlTeams[i];
-        const roster = chlRosterMap[team.ID];
+    if (chlRosterMap) {
+      // We need to include players that do not have a team ID. Meaning, include chlRosterMap[0] as well.
+      Object.values(chlRosterMap).forEach((roster) => {
         if (roster) {
           for (let j = 0; j < roster.length; j++) {
             const p = roster[j];
             playerMap[p.ID] = p;
           }
         }
-      }
+      });
     }
     if (portalPlayers) {
       for (let i = 0; i < portalPlayers.length; i++) {
@@ -693,7 +760,7 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
     }
     if (historicCollegePlayers) {
       for (let i = 0; i < historicCollegePlayers.length; i++) {
-        const p = new CollegePlayer({ ...historicCollegePlayers[i] });
+        const p = historicCollegePlayers[i];
         playerMap[p.ID] = p;
       }
     }
@@ -777,7 +844,7 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
         a.TeamName.localeCompare(b.TeamName),
       );
       const teamOptionsList = sortedTeams.map((x) => {
-        return { label: x.TeamName, value: x.ID.toString() };
+        return { label: `${x.TeamName} ${x.Mascot}`, value: x.ID.toString() };
       });
       const confs = sortedTeams.map((x) => {
         return { label: x.Conference, value: x.ConferenceID.toString() };
@@ -803,8 +870,9 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
 
   const collegeStandingsMapBySeason = useMemo(() => {
     const map: Record<number, CollegeStandings[]> = {};
-    for (let i = 0; i < allCHLStandings.length; i++) {
-      const standing = allCHLStandings[i];
+    const standings = Array.isArray(allCHLStandings) ? allCHLStandings : [];
+    for (let i = 0; i < standings.length; i++) {
+      const standing = standings[i];
       if (!standing) continue;
       if (!map[standing.SeasonID]) {
         map[standing.SeasonID] = [standing];
@@ -831,8 +899,9 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
 
   const proStandingsMapBySeason = useMemo(() => {
     const map: Record<number, ProfessionalStandings[]> = {};
-    for (let i = 0; i < allProStandings.length; i++) {
-      const standing = allProStandings[i];
+    const standings = Array.isArray(allProStandings) ? allProStandings : [];
+    for (let i = 0; i < standings.length; i++) {
+      const standing = standings[i];
       if (!standing) continue;
       if (!map[standing.SeasonID]) {
         map[standing.SeasonID] = [standing];
@@ -859,8 +928,9 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
 
   const collegeGamesMapBySeason = useMemo(() => {
     const map: Record<number, CollegeGame[]> = {};
-    for (let i = 0; i < allCollegeGames.length; i++) {
-      const game = allCollegeGames[i];
+    const games = Array.isArray(allCollegeGames) ? allCollegeGames : [];
+    for (let i = 0; i < games.length; i++) {
+      const game = games[i];
       if (!game) continue;
       if (!map[game.SeasonID]) {
         map[game.SeasonID] = [game];
@@ -885,8 +955,9 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
 
   const proGamesMapBySeason = useMemo(() => {
     const map: Record<number, ProfessionalGame[]> = {};
-    for (let i = 0; i < allProGames.length; i++) {
-      const game = allProGames[i];
+    const games = Array.isArray(allProGames) ? allProGames : [];
+    for (let i = 0; i < games.length; i++) {
+      const game = games[i];
       if (!game) continue;
       if (!map[game.SeasonID]) {
         map[game.SeasonID] = [game];
@@ -967,22 +1038,29 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
       return;
     }
     const res = await BootstrapService.GetHCKBootstrapData(chlid, phlid);
+    setCHLRosterMap(res.CollegeRosterMap);
+    setPortalPlayers(res.PortalPlayers);
+
     if (chlid > 0) {
-      setAllCollegeGames(res.AllCollegeGames);
+      const games = Array.isArray(res.AllCollegeGames)
+        ? res.AllCollegeGames
+        : [];
+      const sortedGames = games.sort((a, b) => {
+        return a.WeekID - b.WeekID || a.GameDay.localeCompare(b.GameDay);
+      });
+      setAllCollegeGames(sortedGames);
       setCollegeInjuryReport(res.CollegeInjuryReport);
       setCHLTeam(res.CollegeTeam);
-      setCollegePolls(res.OfficialPolls);
-      setCollegePollSubmission(res.CollegePoll);
       setCollegeNotifications(res.CollegeNotifications);
-      setAllCHLStandings(res.CollegeStandings);
+      setAllCHLStandings(
+        Array.isArray(res.CollegeStandings) ? res.CollegeStandings : [],
+      );
       setCHLGameplanMap(res.CHLGameplanMap);
       setCHLLineups(res.CollegeTeamLineups);
       setCHLShootoutLineup(res.CollegeTeamShootoutLineup);
-      setCHLRosterMap(res.CollegeRosterMap);
       setTopCHLGoals(res.TopCHLGoals);
       setTopCHLAssists(res.TopCHLAssists);
       setTopCHLSaves(res.TopCHLSaves);
-      setPortalPlayers(res.PortalPlayers);
       setProScoutingProfile({});
       setRecruits(res.Recruits);
       setRecruitProfiles(res.RecruitProfiles);
@@ -991,14 +1069,16 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
       setCollegePromises(res.CollegePromises);
     }
     if (phlid > 0) {
-      setAllProGames(res.AllProGames);
+      setAllProGames(Array.isArray(res.AllProGames) ? res.AllProGames : []);
       setCapsheetMap(res.CapsheetMap);
       setProInjuryReport(res.ProInjuryReport);
       setPHLTeam(res.ProTeam);
       setPHLLineups(res.ProTeamLineups);
       setPHLGameplanMap(res.PHLGameplanMap);
       setPHLShootoutLineup(res.ProTeamShootoutLineup);
-      setAllProStandings(res.ProStandings);
+      setAllProStandings(
+        Array.isArray(res.ProStandings) ? res.ProStandings : [],
+      );
       setProRosterMap(res.ProRosterMap);
       setFreeAgentOffers(res.FreeAgentOffers);
       setWaiverOffers(res.WaiverWireOffers);
@@ -1018,6 +1098,72 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
     isFetching.current = false;
   };
 
+  const getBootstrapLineupData = useCallback(async () => {
+    let chlid = 0;
+    let phlid = 0;
+    if (currentUser && currentUser.CHLTeamID) {
+      chlid = currentUser.CHLTeamID;
+    }
+    if (currentUser && currentUser.PHLTeamID) {
+      phlid = currentUser.PHLTeamID;
+    }
+    // if the user has no hockey teams, skip all HCK bootstrapping
+    if (chlid == 0 && phlid == 0) {
+      setIsLoading(false);
+      return;
+    }
+    const res = await BootstrapService.GetHCKBootstrapLineupData(chlid, phlid);
+
+    if (chlid > 0) {
+      setChlLineupsMap(res.CollegeLineupsMap);
+      setChlShootoutLineupsMap(res.CollegeShootoutLineupsMap);
+    }
+    if (phlid > 0) {
+      setPhlLineupsMap(res.ProLineupsMap);
+      setPhlShootoutLineupsMap(res.ProShootoutLineupsMap);
+    }
+  }, [currentUser?.CHLTeamID, currentUser?.PHLTeamID]);
+
+  const getBootstrapScheduleData = useCallback(async () => {
+    let chlid = 0;
+    let phlid = 0;
+    if (!currentUser) {
+      setIsLoading(false);
+      return;
+    }
+    if (currentUser && currentUser.CHLTeamID) {
+      chlid = currentUser.CHLTeamID;
+    }
+    if (currentUser && currentUser.PHLTeamID) {
+      phlid = currentUser.PHLTeamID;
+    }
+    // if the user has no hockey teams, skip all HCK bootstrapping
+    if (chlid == 0 && phlid == 0) {
+      setIsLoading(false);
+      return;
+    }
+    const res = await BootstrapService.GetHCKBootstrapScheduleData(
+      chlid,
+      phlid,
+      currentUser!.username,
+    );
+
+    setArenas(res.Arenas);
+
+    if (chlid > 0) {
+      setHockeyInvitationals(res.HockeyInvitationals);
+      setHockeyInvitationalRequests(res.HockeyInvitationalRequests);
+      setChlGameRequests(res.CollegeGameRequests);
+      setCollegePollSubmission(res.CollegePoll);
+      setCollegePolls(res.OfficialPolls);
+      setHistoricCollegePlayers(res.HistoricCollegePlayers);
+    }
+
+    if (phlid > 0) {
+      setRetiredPlayers(res.RetiredProPlayers);
+    }
+  }, [currentUser?.CHLTeamID, currentUser?.PHLTeamID, currentUser?.username]);
+
   const getBootstrapStatsData = useCallback(async () => {
     let chlid = 0;
     let phlid = 0;
@@ -1032,12 +1178,10 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
     }
     const res = await BootstrapService.GetHCKStatsBootstrapData(chlid, phlid);
 
-    if (chlid > 0) {
-      setHistoricCollegePlayers(res.HistoricCollegePlayers);
-    }
+    setHistoricCollegePlayers(res.HistoricCollegePlayers);
 
     if (phlid > 0) {
-      setRetiredPlayers(res.RetiredPlayers);
+      setRetiredPlayers(res.RetiredProPlayers);
     }
   }, [currentUser?.CHLTeamID, currentUser?.PHLTeamID]);
 
@@ -1060,7 +1204,12 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
       const res = await TeamService.RemoveUserFromPHLTeam(request);
       const phlTeamsList = [...phlTeams];
       const teamIDX = phlTeamsList.findIndex((x) => x.ID === request.TeamID);
-      if (request.Role === Owner) {
+      if (teamIDX < 0) {
+        console.warn(
+          "Resigned PHL team not found in the local team list",
+          request.TeamID,
+        );
+      } else if (request.Role === Owner) {
         phlTeamsList[teamIDX].Owner = "";
       } else if (request.Role === Coach) {
         phlTeamsList[teamIDX].Coach = "";
@@ -1268,9 +1417,16 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
   };
 
   const saveCHLGameplan = async (dto: any) => {
-    const res = await GameplanService.SaveCHLGameplan(dto);
-    setCHLLineups(dto.CHLLineups);
-    setCHLShootoutLineup(dto.CHLShootoutLineup);
+    await GameplanService.SaveCHLGameplan(dto);
+    if (dto.CHLTeamID === chlTeam?.ID) {
+      setCHLLineups(dto.CHLLineups);
+      setCHLShootoutLineup(dto.CHLShootoutLineup);
+    }
+    setChlLineupsMap((prev) => ({ ...prev, [dto.CHLTeamID]: dto.CHLLineups }));
+    setChlShootoutLineupsMap((prev) => ({
+      ...prev,
+      [dto.CHLTeamID]: dto.CHLShootoutLineup,
+    }));
     enqueueSnackbar("Lineups saved!", {
       variant: "success",
       autoHideDuration: 3000,
@@ -1278,9 +1434,16 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
   };
 
   const savePHLGameplan = async (dto: any) => {
-    const res = await GameplanService.SavePHLGameplan(dto);
-    setPHLLineups(dto.PHLLineups);
-    setPHLShootoutLineup(dto.CHLShootoutLineup);
+    await GameplanService.SavePHLGameplan(dto);
+    if (dto.PHLTeamID === phlTeam?.ID) {
+      setPHLLineups(dto.PHLLineups);
+      setPHLShootoutLineup(dto.PHLShootoutLineup);
+    }
+    setPhlLineupsMap((prev) => ({ ...prev, [dto.PHLTeamID]: dto.PHLLineups }));
+    setPhlShootoutLineupsMap((prev) => ({
+      ...prev,
+      [dto.PHLTeamID]: dto.PHLShootoutLineup,
+    }));
     enqueueSnackbar("Lineups saved!", {
       variant: "success",
       autoHideDuration: 3000,
@@ -2087,13 +2250,13 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
     }
   }, []);
 
-  const getBootstrapDraftData = useCallback(async () => {
+  const getBootstrapDraftData = useCallback(async (): Promise<DraftPick[]> => {
     let phlID = 0;
     if (currentUser && currentUser.PHLTeamID) {
       phlID = currentUser.PHLTeamID;
     }
     if (phlID === 0) {
-      return;
+      return [];
     }
     try {
       const res = await DraftService.GetPHLDraftPageData(phlID);
@@ -2101,7 +2264,20 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
         setPhlDraftPickMap(res.DraftPicks);
 
         if (res.DraftablePlayers) {
-          setProDraftablePlayers(res.DraftablePlayers);
+          const playersWithGrades = res.DraftablePlayers.map(
+            (p: DraftablePlayer) => ({
+              ...p,
+              OverallGrade: getOverallGrade(p, SimPHL),
+            }),
+          );
+          const sorted = playersWithGrades.sort((a: any, b: any) => {
+            const valA = getGradeValue(a.OverallGrade);
+            const valB = getGradeValue(b.OverallGrade);
+            if (valB !== valA) return valB - valA;
+            if (b.Overall !== a.Overall) return b.Overall - a.Overall;
+            return b.Age - a.Age;
+          });
+          setProDraftablePlayers(sorted);
         }
 
         if (res.WarRoomMap && res.WarRoomMap[phlID]) {
@@ -2114,10 +2290,15 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
           );
           setPhlScoutProfiles(profiles);
         }
+
+        return Object.values(
+          res.DraftPicks as Record<number, DraftPick[]>,
+        ).flat();
       }
     } catch (error) {
       console.error("Failed to load draft data:", error);
     }
+    return [];
   }, [currentUser?.PHLTeamID]);
 
   const addPlayerToScoutBoard = useCallback(
@@ -2147,10 +2328,25 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
       try {
         const res = await DraftService.CreatePHLScoutingProfile(dto);
         if (res) {
-          const newProfile = new ScoutingProfile(res);
-          setPhlScoutProfiles((prev) =>
-            prev.map((p) => (p.ID === tempId ? newProfile : p)),
-          );
+          const responseProfile =
+            typeof res === "object" && res !== null ? res : {};
+          const newProfile = new ScoutingProfile({
+            ...optimisticProfile,
+            ...responseProfile,
+            ID: responseProfile.ID ?? optimisticProfile.ID,
+            PlayerID: responseProfile.PlayerID ?? dto.PlayerID,
+            TeamID: responseProfile.TeamID ?? dto.TeamID,
+            ShowCount: responseProfile.ShowCount ?? 0,
+          });
+          if (newProfile.ID > 0) {
+            setPhlScoutProfiles((prev) =>
+              prev.map((p) => (p.ID === tempId ? newProfile : p)),
+            );
+          } else {
+            await getBootstrapDraftData();
+          }
+        } else {
+          await getBootstrapDraftData();
         }
       } catch (error) {
         console.error("Failed to add player to scouting board:", error);
@@ -2161,7 +2357,7 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
         });
       }
     },
-    [enqueueSnackbar],
+    [enqueueSnackbar, getBootstrapDraftData],
   );
 
   const revealScoutingAttribute = useCallback(
@@ -2259,14 +2455,48 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
   );
 
   const bringUpCollegePlayer = useCallback(
-    async (draftPickID: number) => {
+    async (dto: any) => {
+      const { DraftPickID, CollegePlayer } = dto;
       try {
-        const res = await DraftService.BringUpCollegePlayer(draftPickID);
+        const res = await DraftService.BringUpCHLPlayerToPHL(DraftPickID);
+
         if (res) {
           enqueueSnackbar("Player brought up to pro roster!", {
             variant: "success",
             autoHideDuration: 3000,
           });
+          // Convert player to pro player and add to pro team roster
+          const proPlayer = new ProfessionalPlayer(CollegePlayer);
+          // Add proPlayer to the pro team roster here
+          setProRosterMap((prev) => {
+            const teamRoster = prev[phlTeam!.ID] || [];
+            return {
+              ...prev,
+              [phlTeam!.ID]: [...teamRoster, proPlayer],
+            };
+          });
+          // Add Contract
+          const contract = new ProContract({
+            IsActive: true,
+            PlayerID: proPlayer.ID,
+            TeamID: phlTeam!.ID,
+            OriginalTeamID: phlTeam!.ID,
+            Y1BaseSalary: 1,
+            Y2BaseSalary: 1,
+            Y3BaseSalary: 1,
+            Y4BaseSalary: 1,
+            ContractLength: 4,
+            ContractType: "Rookie",
+          });
+          if (proContractMap) {
+            setProContractMap((prev) => {
+              if (!prev) return {};
+              return {
+                ...prev,
+                [proPlayer.ID]: contract,
+              };
+            });
+          }
         }
       } catch (error) {
         console.error("Failed to bring up player:", error);
@@ -2331,12 +2561,199 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
   );
 
   const exportPHLDraftees = useCallback(async () => {
+    if (proDraftablePlayers && proDraftablePlayers.length > 0) {
+      enqueueSnackbar("Exporting PHL Draftees...", {
+        variant: "info",
+        autoHideDuration: 2000,
+      });
+
+      const seasonStr = hck_Timestamp?.Season
+        ? String(hck_Timestamp.Season)
+        : "Official";
+      const filename = `${seasonStr}_Official_Draft_List.csv`;
+
+      const headers = [
+        "College",
+        "ID",
+        "First Name",
+        "Last Name",
+        "Position",
+        "Archetype",
+        "Height",
+        "Weight",
+        "City",
+        "Region",
+        "Country",
+        "Stars",
+        "Age",
+        "Overall",
+        "Agility",
+        "Faceoffs",
+        "LongShotAccuracy",
+        "LongShotPower",
+        "CloseShotAccuracy",
+        "CloseShotPower",
+        "Passing",
+        "PuckHandling",
+        "Strength",
+        "BodyChecking",
+        "StickChecking",
+        "ShotBlocking",
+        "Goalkeeping",
+        "GoalieVision",
+        "Stamina",
+        "Injury Rating",
+        "Goals",
+        "Assists",
+        "Points",
+        "+/-",
+        "Penalty Minutes",
+        "Even Strength Goals",
+        "Even Strength Points",
+        "Power Play Goals",
+        "Power Play Points",
+        "Shorthanded Goals",
+        "Shorthanded Points",
+        "Overtime Goals",
+        "Game Winning Goals",
+        "Shots",
+        "Shooting Percentage",
+        "Time One Ice",
+        "Faceoff Win Percentage",
+        "Faceoffs Won",
+        "Faceoffs",
+        "Goalie Wins",
+        "Goalie Losses",
+        "Goalie Ties",
+        "OT Losses",
+        "Shots Against",
+        "Saves",
+        "Goals Against",
+        "Save Percentage",
+        "Shutouts",
+        "Shots Blocked",
+        "Body Checks",
+        "Stick Checks",
+      ];
+
+      // Sort matching Draft Board & Scouting Board order: Display Grade desc, Overall desc, Age desc
+      const sorted = [...proDraftablePlayers].sort((a, b) => {
+        const gradeA = getOverallGrade(a, SimPHL);
+        const gradeB = getOverallGrade(b, SimPHL);
+        const valA = getGradeValue(gradeA);
+        const valB = getGradeValue(gradeB);
+        if (valB !== valA) return valB - valA;
+        if (b.Overall !== a.Overall) return b.Overall - a.Overall;
+        return b.Age - a.Age;
+      });
+
+      const getPotentialLetter = (val: number) => {
+        if (val > 85) return "A+";
+        if (val > 75) return "A";
+        if (val > 65) return "B";
+        if (val > 55) return "C";
+        if (val > 45) return "D";
+        return "F";
+      };
+
+      const rows = sorted.map((p: any) => {
+        const team = p.Team || p.College || "PORTAL";
+        const overallGrade = getOverallGrade(p, SimPHL);
+        const agility = getHockeyAttributeGrade(p, "Agility");
+        const faceoffs = getHockeyAttributeGrade(p, "Faceoffs");
+        const longShotAccuracy = getHockeyAttributeGrade(p, "LongShotAccuracy");
+        const longShotPower = getHockeyAttributeGrade(p, "LongShotPower");
+        const closeShotAccuracy = getHockeyAttributeGrade(
+          p,
+          "CloseShotAccuracy",
+        );
+        const closeShotPower = getHockeyAttributeGrade(p, "CloseShotPower");
+        const passing = getHockeyAttributeGrade(p, "Passing");
+        const puckHandling = getHockeyAttributeGrade(p, "PuckHandling");
+        const strength = getHockeyAttributeGrade(p, "Strength");
+        const bodyChecking = getHockeyAttributeGrade(p, "BodyChecking");
+        const stickChecking = getHockeyAttributeGrade(p, "StickChecking");
+        const shotBlocking = getHockeyAttributeGrade(p, "ShotBlocking");
+        const goalkeeping = getHockeyAttributeGrade(p, "Goalkeeping");
+        const goalieVision = getHockeyAttributeGrade(p, "GoalieVision");
+        const stamina = getPotentialLetter(p.Stamina || 0);
+        const injuryRating = getPotentialLetter(p.InjuryRating || 0);
+
+        return [
+          team,
+          p.ID,
+          p.FirstName,
+          p.LastName,
+          p.Position,
+          p.Archetype,
+          p.Height,
+          p.Weight,
+          p.City,
+          p.State || p.Region || "",
+          p.Country,
+          p.Stars,
+          p.Age,
+          overallGrade,
+          agility,
+          faceoffs,
+          longShotAccuracy,
+          longShotPower,
+          closeShotAccuracy,
+          closeShotPower,
+          passing,
+          puckHandling,
+          strength,
+          bodyChecking,
+          stickChecking,
+          shotBlocking,
+          goalkeeping,
+          goalieVision,
+          stamina,
+          injuryRating,
+          p.Goals ?? 0,
+          p.Assists ?? 0,
+          p.Points ?? 0,
+          p.PlusMinus ?? 0,
+          p.PenaltyMinutes ?? 0,
+          p.EvenStrengthGoals ?? 0,
+          p.EvenStrengthPoints ?? 0,
+          p.PowerPlayGoals ?? 0,
+          p.PowerPlayPoints ?? 0,
+          p.ShorthandedGoals ?? 0,
+          p.ShorthandedPoints ?? 0,
+          p.OvertimeGoals ?? 0,
+          p.GameWinningGoals ?? 0,
+          p.Shots ?? 0,
+          p.ShootingPercentage ?? 0,
+          p.TimeOnIce ?? "00:00",
+          p.FaceoffWinPercentage ?? 0,
+          p.FaceoffsWon ?? 0,
+          p.FaceoffsLost ?? 0,
+          p.GoalieWins ?? 0,
+          p.GoalieLosses ?? 0,
+          p.GoalieTies ?? 0,
+          p.OTLosses ?? 0,
+          p.ShotsAgainst ?? 0,
+          p.Saves ?? 0,
+          p.GoalsAgainst ?? 0,
+          p.SavePercentage ?? 0,
+          p.Shutouts ?? 0,
+          p.ShotsBlocked ?? 0,
+          p.BodyChecks ?? 0,
+          p.StickChecks ?? 0,
+        ];
+      });
+
+      exportToCsv(filename, headers, rows);
+      return;
+    }
+
     await DraftService.ExportPHLDraftees();
     enqueueSnackbar("Exporting PHL Draftees...", {
       variant: "warning",
       autoHideDuration: 3000,
     });
-  }, []);
+  }, [proDraftablePlayers, hck_Timestamp]);
 
   const exportPHLFreeAgents = useCallback(async () => {
     await FreeAgencyService.ExportPHLFreeAgents();
@@ -2363,12 +2780,19 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
         chlStandingsMap,
         chlRosterMap,
         chlPlayerMap,
+        hockeyInvitationalRequests,
+        hockeyInvitationals,
+        chlGameRequests,
         chlGameplan,
         chlGameplanMap,
         phlGameplanMap,
+        chlLineupsMap,
+        chlShootoutLineupsMap,
         chlLineups,
         chlShootoutLineup,
         phlGameplan,
+        phlLineupsMap,
+        phlShootoutLineupsMap,
         phlLineups,
         phlShootoutLineup,
         recruits,
@@ -2411,6 +2835,10 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
         collegePromiseMap,
         teamTransferPortalProfiles,
         transferProfileMapByPlayerID,
+        historicCollegePlayers,
+        retiredProPlayers,
+        arenas,
+        arenaMap,
         removeUserfromCHLTeamCall,
         removeUserfromPHLTeamCall,
         addUserToCHLTeam,
@@ -2492,6 +2920,8 @@ export const SimHCKProvider: React.FC<SimHCKProviderProps> = ({ children }) => {
         phlScoutProfiles,
         phlAllDraftPicks,
         getBootstrapDraftData,
+        getBootstrapLineupData,
+        getBootstrapScheduleData,
         addPlayerToScoutBoard,
         revealScoutingAttribute,
         removePlayerFromScoutBoard,

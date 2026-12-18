@@ -35,11 +35,5 @@ export const MINOR_SALARY = 40_000;
 export const PRE_ARB_SALARY = 800_000;
 export const ARB_ESTIMATED_SALARY = 3_000_000;
 
-// Shared formatters
-export const formatMoney = (n: number) =>
-  `$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
-
-export const signedMoney = (n: number) => {
-  if (n >= 0) return `+${formatMoney(n)}`;
-  return `-${formatMoney(Math.abs(n))}`;
-};
+// Shared formatters: the baseball-wide ones, under the names this folder uses.
+export { formatMoney, signedMoney } from "../../../../_utility/baseballMoney";

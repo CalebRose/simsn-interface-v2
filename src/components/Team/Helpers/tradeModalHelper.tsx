@@ -1,4 +1,8 @@
 import {
+  NBATradeOption,
+  NBATradeProposal,
+} from "../../../models/basketballModels";
+import {
   NFLTradeOption,
   NFLTradeProposal,
   NFLTradeProposalDTO,
@@ -13,12 +17,10 @@ export const getTradeOptionsList = (rows: TradeBlockRow[]) => {
     const item = rows[i];
     const label = item.isPlayer
       ? `${item.position} ${item.name} ${item.overall}`
-      : `${item.season} Round ${item.draftRound}, Pick ${item.draftPick}`;
+      : `${item.season} Round ${item.draftRound} - Pick ${item.draftPick} (${item.name})`;
 
-    // Keep index as the value.
     const value = i.toString();
-    const obj = { label: label, value: value };
-    list.push(obj);
+    list.push({ label, value });
   }
 
   return list;
@@ -67,6 +69,28 @@ export const mapHCKTradeProposals = (
       ),
       RecepientTeamTradeOptions: item.TeamTradeOptions.filter(
         (x) => x.TeamID !== teamID,
+      ),
+    });
+    list.push(obj);
+  }
+  return list;
+};
+
+export const mapNBATradeProposals = (
+  proposals: NBATradeProposal[],
+  teamID: number,
+): NBATradeProposal[] => {
+  const list: NBATradeProposal[] = [];
+  if (!proposals || proposals.length === 0) return list;
+  for (let i = 0; i < proposals.length; i++) {
+    const item = proposals[i];
+    const obj = new NBATradeProposal({
+      ...item,
+      TeamTradeOptions: item.NBATeamTradeOptions.filter(
+        (x) => x.NBATeamID === teamID,
+      ),
+      RecepientTeamTradeOptions: item.NBATeamTradeOptions.filter(
+        (x) => x.NBATeamID !== teamID,
       ),
     });
     list.push(obj);
@@ -125,6 +149,24 @@ export const mapNFLTradeOptions = (
     const item = options[i];
     if (item.NFLTeamID === teamID) {
       const obj = new NFLTradeOption({
+        ...item,
+      });
+      list.push(obj);
+    }
+  }
+  return list;
+};
+
+export const mapNBATradeOptions = (
+  options: NBATradeOption[],
+  teamID: number,
+): NBATradeOption[] => {
+  const list: NBATradeOption[] = [];
+  if (!options || options.length === 0) return list;
+  for (let i = 0; i < options.length; i++) {
+    const item = options[i];
+    if (item.NBATeamID === teamID) {
+      const obj = new NBATradeOption({
         ...item,
       });
       list.push(obj);

@@ -24,6 +24,7 @@ import {
   SimPHL,
   ToggleScholarshipType,
   TradeBlock,
+  PickUp,
 } from "../../_constants/constants";
 import { Modal } from "../../_design/Modal";
 import { Button, ButtonGroup } from "../../_design/Buttons";
@@ -62,6 +63,7 @@ interface ActionModalProps {
   toggleScholarship?: (dto: any) => Promise<void>;
   scoutAttribute?: (dto: any) => Promise<void>;
   cancelFAOffer?: (dto: any) => Promise<void>;
+  pickUpCollegePlayer?: (dto: any) => Promise<void>;
   tagPlayer?: (PlayerID: string, tagType: string) => Promise<void>;
 }
 
@@ -91,6 +93,7 @@ export const ActionModal: FC<ActionModalProps> = ({
   sendToPracticeSquad,
   placeOnInjuryReserve,
   tagPlayer,
+  pickUpCollegePlayer,
   attribute = "",
 }) => {
   const { enqueueSnackbar } = useSnackbar();
@@ -206,6 +209,14 @@ export const ActionModal: FC<ActionModalProps> = ({
           );
         }
         break;
+      case PickUp:
+        if (pickUpCollegePlayer) {
+          await pickUpCollegePlayer({
+            DraftPickID: player.DraftPickID!,
+            CollegePlayer: player,
+          });
+        }
+        break;
       case RemoveRecruitType:
         if (removePlayerFromBoard) {
           const dto = {
@@ -286,6 +297,18 @@ export const ActionModal: FC<ActionModalProps> = ({
     }
     onClose();
   };
+
+  const handleConfirm = async () => {
+    try {
+      await action();
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "The requested action could not be completed.";
+      enqueueSnackbar(message, { variant: "error", autoHideDuration: 5000 });
+    }
+  };
   const title = useMemo(() => {
     switch (modalAction) {
       case Affiliate:
@@ -324,6 +347,8 @@ export const ActionModal: FC<ActionModalProps> = ({
         return `Cancel FA Offer for ${playerLabel}?`;
       case FranchiseTag:
         return `Franchise Tag ${playerLabel}?`;
+      case PickUp:
+        return `Bring Up ${playerLabel} to the Pros?`;
       default:
         return "";
     }
@@ -346,7 +371,11 @@ export const ActionModal: FC<ActionModalProps> = ({
                       <Text variant="small">Cancel</Text>
                     </Button>
                     {/* Disable confirm if countdown is active */}
-                    <Button size="sm" onClick={action} disabled={!canConfirm}>
+                    <Button
+                      size="sm"
+                      onClick={handleConfirm}
+                      disabled={!canConfirm}
+                    >
                       <Text variant="small">
                         {canConfirm ? "Confirm" : `${countdownTime}...`}
                       </Text>
@@ -402,6 +431,21 @@ export const ActionModal: FC<ActionModalProps> = ({
             </Text>
           </>
         )}
+        {modalAction === PickUp && (
+          <>
+            <Text className="mb-4 text-start">
+              WARNING! Once you've confirmed,{" "}
+              <strong>
+                {playerID} {playerLabel}
+              </strong>{" "}
+              will be brought up to your SimPHL. They cannot go back down to the
+              collegiate league. This decision is <strong>final</strong>.
+            </Text>
+            <Text className="mb-4 text-start">
+              Are you sure you want to confirm this action?
+            </Text>
+          </>
+        )}
         {modalAction === PracticeSquad && (
           <>
             <Text className="mb-4 text-start">
@@ -450,7 +494,7 @@ export const ActionModal: FC<ActionModalProps> = ({
               <strong>
                 {playerID} {playerLabel}
               </strong>{" "}
-              will be {player.IsOnTradeBlock ? "placed on" : "taken off"} your
+              will be {player.IsOnTradeBlock ? "taken off" : "placed on"} your
               team's trade block.
             </Text>
             <Text className="mb4 text-start">
@@ -502,8 +546,7 @@ export const ActionModal: FC<ActionModalProps> = ({
             </Text>
             <Text classes="mb-3">
               <strong>
-                {playerID} {player.Stars} ⭐ {playerLabel} (
-                {player.PotentialGrade} Pot.)
+                {playerID} {player.Stars} ⭐ {playerLabel}
               </strong>
             </Text>
             {attribute === ScholarshipOffered && (

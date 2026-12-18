@@ -50,11 +50,22 @@ import {
   ScoutingProfile,
   NBAWarRoom,
   TransferPortalProfile,
+  CollegeLineup,
+  NBALineup,
+  CollegePlayerStats,
+  CollegePlayerSeasonStats,
+  TeamSeasonStats,
+  NBAPlayerStats,
+  NBAPlayerSeasonStats,
+  NBATeamStats,
+  NBATeamSeasonStats,
+  TeamStats,
+  Arena,
 } from "../models/basketballModels";
 import { useWebSockets } from "../_hooks/useWebsockets";
 import { BootstrapService } from "../_services/bootstrapService";
 import { bba_ws } from "../_constants/urls";
-import { SimBBA, SimCBB } from "../_constants/constants";
+import { SEASON_VIEW, SimBBA, SimCBB } from "../_constants/constants";
 import { StatsService } from "../_services/statsService";
 import { enqueueSnackbar } from "notistack";
 import { FreeAgencyService } from "../_services/freeAgencyService";
@@ -84,7 +95,9 @@ interface SimBBAContextProps {
   nbaTeam: NBATeam | null;
   nbaTeams: NBATeam[];
   nbaTeamOptions: { label: string; value: string }[];
+  nbaTeamOnlyOptions: { label: string; value: string }[];
   nbaConferenceOptions: { label: string; value: string }[];
+  arenaMap: Record<string, Arena>;
   cbbTeamMap: Record<number, Team> | null;
   currentCBBStandings: CollegeStandings[];
   cbbStandingsMap: Record<number, CollegeStandings> | null;
@@ -95,6 +108,7 @@ interface SimBBAContextProps {
   portalPlayers: TransferPlayerResponse[];
   collegeInjuryReport: CollegePlayer[];
   allCBBStandings: CollegeStandings[];
+  cbbStandingsMapBySeason: Record<number, CollegeStandings[]>;
   allCollegeGames: Match[];
   currentCollegeSeasonGames: Match[];
   collegeTeamsGames: Match[];
@@ -103,6 +117,7 @@ interface SimBBAContextProps {
   nbaTeamMap: Record<number, NBATeam> | null;
   allProStandings: NBAStandings[];
   currentProStandings: NBAStandings[];
+  proStandingsMapBySeason: Record<number, NBAStandings[]>;
   proRosterMap: {
     [key: number]: NBAPlayer[];
   } | null;
@@ -115,6 +130,7 @@ interface SimBBAContextProps {
   proNews: NewsLog[];
   allProGames: NBAMatch[];
   currentProSeasonGames: NBAMatch[];
+  proTeamsGames: NBAMatch[];
   proNotifications: Notification[];
   collegeGameplan: Gameplan[];
   nbaGameplan: NBAGameplan[];
@@ -139,7 +155,13 @@ interface SimBBAContextProps {
   redshirtPlayer: (playerID: number, teamID: number) => Promise<void>;
   promisePlayer: (playerID: number, teamID: number) => Promise<void>;
   updateCBBRosterMap: (newMap: Record<number, CollegePlayer[]>) => void;
-  updateNBARosterMap: (newMap: Record<number, NBAPlayer[]>) => void;
+  updateNBARosterMap: (
+    update:
+      | Record<number, NBAPlayer[]>
+      | ((
+          currentMap: Record<number, NBAPlayer[]>,
+        ) => Record<number, NBAPlayer[]>),
+  ) => void;
   scoutCrootAttribute: (dto: any) => Promise<void>;
   saveCBBGameplan: (dto: any) => Promise<void>;
   saveNBAGameplan: (dto: any) => Promise<void>;
@@ -164,7 +186,7 @@ interface SimBBAContextProps {
   ExportCBBRecruits: () => Promise<void>;
   ExportPlayByPlay: (dto: any) => Promise<void>;
   submitCollegePoll: (dto: any) => Promise<void>;
-  proposeTrade: (dto: NBATradeProposal) => Promise<void>;
+  proposeTrade: (dto: NBATradeProposalDTO) => Promise<void>;
   acceptTrade: (dto: NBATradeProposal) => Promise<void>;
   rejectTrade: (dto: NBATradeProposal) => Promise<void>;
   cancelTrade: (dto: NBATradeProposal) => Promise<void>;
@@ -179,6 +201,7 @@ interface SimBBAContextProps {
   tradeProposalsMap: Record<number, NBATradeProposal[]>;
   tradePreferencesMap: Record<number, NBATradePreferences>;
   nbaDraftPicks: DraftPick[];
+  currentSeasonDraftPicks: DraftPick[];
   nbaDraftPickMap: Record<number, DraftPick[]>;
   individualDraftPickMap: Record<number, DraftPick>;
   proPlayerMap: Record<number, NBAPlayer>;
@@ -188,7 +211,7 @@ interface SimBBAContextProps {
   collegeGameplanMap: Record<number, Gameplan | null>;
   nbaGameplanMap: Record<number, NBAGameplan | null>;
   nbaWarRoomMap: Record<number, NBAWarRoom | null>;
-  nbaScoutingProfileMap: Record<number, ScoutingProfile | null>;
+  nbaScoutingProfileMap: Record<number, ScoutingProfile[] | null>;
   transferPortalProfiles: TransferPortalProfile[];
   teamTransferPortalProfiles: TransferPortalProfile[];
   cbbPlayerMap: Record<number, CollegePlayer>;
@@ -196,6 +219,18 @@ interface SimBBAContextProps {
   teamCollegePromises: CollegePromise[];
   collegePromiseMap: Record<number, CollegePromise>;
   transferProfileMapByPlayerID: Record<number, TransferPortalProfile[]>;
+  cbbLineupMap: Record<number, CollegeLineup[]>;
+  nbaLineupMap: Record<number, NBALineup[]>;
+  cbbPlayerGameStatsMap: Record<number, CollegePlayerStats[]>;
+  cbbPlayerSeasonStatsMap: Record<number, CollegePlayerSeasonStats[]>;
+  cbbTeamGameStatsMap: Record<number, TeamStats[]>;
+  cbbTeamSeasonStatsMap: Record<number, TeamSeasonStats[]>;
+  nbaPlayerGameStatsMap: Record<number, NBAPlayerStats[]>;
+  nbaPlayerSeasonStatsMap: Record<number, NBAPlayerSeasonStats[]>;
+  nbaTeamGameStatsMap: Record<number, NBATeamStats[]>;
+  nbaTeamSeasonStatsMap: Record<number, NBATeamSeasonStats[]>;
+  updateCBBLineupMap: (newMap: Record<number, CollegeLineup[]>) => void;
+  updateNBALineupMap: (newMap: Record<number, NBALineup[]>) => void;
   getLandingBootstrapData: () => void;
   getBootstrapRosterData: () => void;
   getBootstrapRecruitingData: () => void;
@@ -223,6 +258,13 @@ interface SimBBAContextProps {
   deleteNotification: (notificationID: number, isPro: boolean) => Promise<void>;
   exportNBADraftees: () => Promise<void>;
   exportNBAFreeAgents: () => Promise<void>;
+  addPlayerToScoutBoard: (dto: any, playerData?: any) => Promise<void>;
+  revealScoutingAttribute: (dto: any) => Promise<void>;
+  removePlayerFromScoutBoard: (
+    id: number,
+    selectedTeamID: number,
+  ) => Promise<void>;
+  exportDraftPicks: (dto: any) => Promise<void>;
 }
 
 // ✅ Initial Context State
@@ -238,7 +280,9 @@ const defaultContext: SimBBAContextProps = {
   nbaTeam: null,
   nbaTeams: [],
   nbaTeamOptions: [],
+  nbaTeamOnlyOptions: [],
   nbaConferenceOptions: [],
+  arenaMap: {},
   cbbTeamMap: {},
   currentCBBStandings: [],
   cbbStandingsMap: {},
@@ -268,6 +312,7 @@ const defaultContext: SimBBAContextProps = {
   proNews: [],
   allProGames: [],
   currentProSeasonGames: [],
+  proTeamsGames: [],
   proNotifications: [],
   collegeGameplan: [],
   nbaGameplan: [],
@@ -280,6 +325,8 @@ const defaultContext: SimBBAContextProps = {
   playerFaces: {},
   proContractMap: {},
   proExtensionMap: {},
+  updateCBBLineupMap: () => {},
+  updateNBALineupMap: () => {},
   removeUserfromCBBTeamCall: async () => {},
   removeUserfromNBATeamCall: async () => {},
   addUserToCBBTeam: () => {},
@@ -287,7 +334,10 @@ const defaultContext: SimBBAContextProps = {
   cutCBBPlayer: async () => {},
   cutNBAPlayer: async () => {},
   scoutCrootAttribute: async () => {},
-
+  addPlayerToScoutBoard: async () => {},
+  revealScoutingAttribute: async () => {},
+  removePlayerFromScoutBoard: async () => {},
+  exportDraftPicks: async () => {},
   redshirtPlayer: async () => {},
   promisePlayer: async () => {},
   updateCBBRosterMap: () => {},
@@ -327,6 +377,7 @@ const defaultContext: SimBBAContextProps = {
   tradeProposalsMap: {},
   tradePreferencesMap: {},
   nbaDraftPicks: [],
+  currentSeasonDraftPicks: [],
   nbaDraftPickMap: [],
   individualDraftPickMap: [],
   freeAgents: [],
@@ -343,6 +394,18 @@ const defaultContext: SimBBAContextProps = {
   teamCollegePromises: [],
   collegePromiseMap: {},
   transferProfileMapByPlayerID: {},
+  cbbLineupMap: {},
+  nbaLineupMap: {},
+  cbbPlayerGameStatsMap: {},
+  cbbPlayerSeasonStatsMap: {},
+  cbbTeamGameStatsMap: {},
+  cbbTeamSeasonStatsMap: {},
+  nbaPlayerGameStatsMap: {},
+  nbaPlayerSeasonStatsMap: {},
+  nbaTeamGameStatsMap: {},
+  nbaTeamSeasonStatsMap: {},
+  cbbStandingsMapBySeason: {},
+  proStandingsMapBySeason: {},
   getLandingBootstrapData: async () => {},
   getBootstrapRosterData: async () => {},
   getBootstrapRecruitingData: async () => {},
@@ -378,6 +441,8 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   const { cbb_Timestamp, setCBB_Timestamp } = useWebSockets(bba_ws, SimBBA);
   const isFetching = useRef(false);
   const isScheduleDataFetching = useRef(false);
+  const isGameplanDataFetching = useRef(false);
+
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingTwo, setIsLoadingTwo] = useState<boolean>(true);
   const [isLoadingThree, setIsLoadingThree] = useState<boolean>(true);
@@ -394,9 +459,13 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   const [nbaTeamOptions, setNBATeamOptions] = useState<
     { label: string; value: string }[]
   >([]);
+  const [nbaTeamOnlyOptions, setNBATeamOnlyOptions] = useState<
+    { label: string; value: string }[]
+  >([]);
   const [nbaConferenceOptions, setNBAConferenceOptions] = useState<
     { label: string; value: string }[]
   >([]);
+  const [arenas, setArenas] = useState<Arena[]>([]);
   const [allCBBStandings, setAllCBBStandings] = useState<CollegeStandings[]>(
     [],
   );
@@ -427,10 +496,6 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   >([]);
   const [collegeNews, setCollegeNews] = useState<NewsLog[]>([]);
   const [allCollegeGames, setAllCollegeGames] = useState<Match[]>([]);
-  const [currentCollegeSeasonGames, setCurrentCollegeSeasonGames] = useState<
-    Match[]
-  >([]);
-  const [collegeTeamsGames, setCollegeTeamsGames] = useState<Match[]>([]);
   const [collegeNotifications, setCollegeNotifications] = useState<
     Notification[]
   >([]);
@@ -466,12 +531,8 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   const [proInjuryReport, setProInjuryReport] = useState<NBAPlayer[]>([]);
   const [proNews, setProNews] = useState<NewsLog[]>([]);
   const [allProGames, setAllProGames] = useState<NBAMatch[]>([]);
-  const [currentProSeasonGames, setCurrentProSeasonGames] = useState<
-    NBAMatch[]
-  >([]);
   const [collegeGameplan, setCollegeGameplan] = useState<Gameplan[]>([]);
   const [nbaGameplan, setNBAGameplan] = useState<NBAGameplan[]>([]);
-  const [proTeamsGames, setProTeamsGames] = useState<NBAMatch[]>([]);
   const [proNotifications, setProNotifications] = useState<Notification[]>([]);
   const [topCBBPoints, setTopCBBPoints] = useState<CollegePlayer[]>([]);
   const [topCBBAssists, setTopCBBAssists] = useState<CollegePlayer[]>([]);
@@ -517,12 +578,80 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   const [nbaGameplanMap, setNBAGameplanMap] = useState<
     Record<number, NBAGameplan | null>
   >({});
+  const [cbbLineupMap, setCBBLineupMap] = useState<
+    Record<number, CollegeLineup[]>
+  >([]);
+  const [nbaLineupMap, setNBALineupMap] = useState<Record<number, NBALineup[]>>(
+    {},
+  );
   const [nbaWarRoomMap, setNBAWarRoomMap] = useState<
     Record<number, NBAWarRoom | null>
   >({});
   const [nbaScoutingProfileMap, setNBAScoutingProfileMap] = useState<
-    Record<number, ScoutingProfile | null>
+    Record<number, ScoutingProfile[] | null>
   >({});
+
+  const [cbbPlayerGameStatsMap, setCbbPlayerGameStatsMap] = useState<
+    Record<number, CollegePlayerStats[]>
+  >({});
+  const [cbbPlayerSeasonStatsMap, setCbbPlayerSeasonStats] = useState<
+    Record<number, CollegePlayerSeasonStats[]>
+  >({});
+  const [cbbTeamGameStatsMap, setCbbTeamGameStats] = useState<
+    Record<number, TeamStats[]>
+  >({});
+  const [cbbTeamSeasonStatsMap, setCbbTeamSeasonStats] = useState<
+    Record<number, TeamSeasonStats[]>
+  >({});
+  const [nbaPlayerGameStatsMap, setNbaPlayerGameStats] = useState<
+    Record<number, NBAPlayerStats[]>
+  >({});
+  const [nbaPlayerSeasonStatsMap, setNbaPlayerSeasonStats] = useState<
+    Record<number, NBAPlayerSeasonStats[]>
+  >({});
+  const [nbaTeamGameStatsMap, setNbaTeamGameStats] = useState<
+    Record<number, NBATeamStats[]>
+  >({});
+  const [nbaTeamSeasonStatsMap, setNbaTeamSeasonStats] = useState<
+    Record<number, NBATeamSeasonStats[]>
+  >({});
+
+  const currentCollegeSeasonGames = useMemo(() => {
+    if (!allCollegeGames || !cbb_Timestamp) return [];
+    return allCollegeGames.filter(
+      (game) => game.SeasonID === cbb_Timestamp.SeasonID,
+    );
+  }, [allCollegeGames, cbb_Timestamp]);
+
+  const arenaMap = useMemo(() => {
+    return arenas.reduce<Record<string, Arena>>((map, arena) => {
+      map[arena.ArenaName] = arena;
+      return map;
+    }, {});
+  }, [arenas]);
+
+  const collegeTeamsGames = useMemo(() => {
+    if (!currentCollegeSeasonGames || !cbb_Timestamp) return [];
+    return currentCollegeSeasonGames.filter(
+      (game) =>
+        game.HomeTeamID === cbbTeam?.ID || game.AwayTeamID === cbbTeam?.ID,
+    );
+  }, [currentCollegeSeasonGames, cbb_Timestamp, cbbTeam]);
+
+  const currentProSeasonGames = useMemo(() => {
+    if (!allProGames || !cbb_Timestamp) return [];
+    return allProGames.filter(
+      (game) => game.SeasonID === cbb_Timestamp.SeasonID,
+    );
+  }, [allProGames, cbb_Timestamp]);
+
+  const proTeamsGames = useMemo(() => {
+    if (!currentProSeasonGames || !cbb_Timestamp) return [];
+    return currentProSeasonGames.filter(
+      (game) =>
+        game.HomeTeamID === nbaTeam?.ID || game.AwayTeamID === nbaTeam?.ID,
+    );
+  }, [currentProSeasonGames, cbb_Timestamp, nbaTeam]);
 
   const nbaDraftPickMap = useMemo(() => {
     const pickMap: Record<number, DraftPick[]> = {};
@@ -549,6 +678,13 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
 
     return pickMap;
   }, [nbaDraftPicks]);
+
+  const currentSeasonDraftPicks = useMemo(() => {
+    if (!nbaDraftPicks) return [];
+    return nbaDraftPicks.filter(
+      (pick) => pick.SeasonID === cbb_Timestamp?.SeasonID,
+    );
+  }, [nbaDraftPicks, cbb_Timestamp]);
 
   const teamTransferPortalProfiles = useMemo(() => {
     if (!cbbTeam) return [];
@@ -637,6 +773,34 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
     return transferProfileMap;
   }, [portalPlayers, transferPortalProfiles]);
 
+  const cbbStandingsMapBySeason = useMemo(() => {
+    const map: Record<number, CollegeStandings[]> = {};
+    if (allCBBStandings) {
+      for (let i = 0; i < allCBBStandings.length; i++) {
+        const standing = allCBBStandings[i];
+        if (!map[standing.SeasonID]) {
+          map[standing.SeasonID] = [];
+        }
+        map[standing.SeasonID].push(standing);
+      }
+    }
+    return map;
+  }, [allCBBStandings]);
+
+  const proStandingsMapBySeason = useMemo(() => {
+    const map: Record<number, NBAStandings[]> = {};
+    if (allProStandings) {
+      for (let i = 0; i < allProStandings.length; i++) {
+        const standing = allProStandings[i];
+        if (!map[standing.SeasonID]) {
+          map[standing.SeasonID] = [];
+        }
+        map[standing.SeasonID].push(standing);
+      }
+    }
+    return map;
+  }, [allProStandings]);
+
   useEffect(() => {
     getFaceData();
     getBootstrapTeamData();
@@ -686,7 +850,7 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
           a.Team.localeCompare(b.Team) && a.ConferenceID - b.ConferenceID,
       );
       const nbaTeamOptions = sortedNBATeams.map((team) => ({
-        label: team.Team,
+        label: `${team.Team} ${team.Nickname}`,
         value: team.ID.toString(),
       }));
       const nbaConferenceOptions = Array.from(
@@ -698,6 +862,14 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
         ).values(),
       ).sort((a, b) => a.label.localeCompare(b.label));
       setNBATeamOptions(nbaTeamOptions);
+      const sortedNBAOnlyTeams = sortedNBATeams.filter(
+        (team) => team.LeagueID === 1,
+      );
+      const nbaTeamOnlyOptions = sortedNBAOnlyTeams.map((team) => ({
+        label: `${team.Team} ${team.Nickname}`,
+        value: team.ID.toString(),
+      }));
+      setNBATeamOnlyOptions(nbaTeamOnlyOptions);
       setNBAConferenceOptions(nbaConferenceOptions);
       const nbaTeamMap = Object.fromEntries(
         sortedNBATeams.map((team) => [team.ID, team]),
@@ -772,7 +944,14 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       setTopCBBAssists(res.TopCBBAssists);
       setTopCBBRebounds(res.TopCBBRebounds);
       setPortalPlayers(res.PortalPlayers);
-      setAllCollegeGames(res.AllCollegeGames);
+
+      const sortedGames = res.AllCollegeGames.sort((a, b) => {
+        return (
+          a.WeekID - b.WeekID || a.MatchOfWeek.localeCompare(b.MatchOfWeek)
+        );
+      });
+
+      setAllCollegeGames(sortedGames);
       setAllCBBStandings(res.CollegeStandings);
     }
     if (nbaID > 0) {
@@ -806,11 +985,15 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       return;
     }
     const res = await BootstrapService.GetBBARosterBootstrapData(cbbID, nbaID);
+    setArenas(res.Arenas ?? []);
     setNBATradeProposals(res.TradeProposals);
     setTradePreferencesMap(res.TradePreferencesMap);
     setProContractMap(res.ContractMap);
     setProExtensionMap(res.ExtensionMap);
-    setNBADraftPicks(res.DraftPicks);
+    const filteredDraftPicks = (res.DraftPicks ?? []).filter(
+      (x) => x.DrafteeID == 0,
+    );
+    setNBADraftPicks(filteredDraftPicks);
   };
 
   const getBootstrapRecruitingData = async () => {
@@ -870,10 +1053,23 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       );
       setCollegePolls(res.CollegePolls);
       setCollegePollSubmission(res.PollSubmission);
+      if (res.AllCollegeGames.length > 0) {
+        const sortedGames = res.AllCollegeGames.sort((a, b) => {
+          return (
+            a.WeekID - b.WeekID && a.MatchOfWeek.localeCompare(b.MatchOfWeek)
+          );
+        });
+        setAllCollegeGames(sortedGames);
+        setAllCBBStandings(res.CollegeStandings);
+      }
+      if (res.AllProGames.length > 0) {
+        setAllProGames(res.AllProGames);
+        setAllProStandings(res.ProStandings);
+      }
     } finally {
       isScheduleDataFetching.current = false;
     }
-  }, [cbb_Timestamp?.SeasonID, currentUser?.username, currentUser?.teamId]);
+  }, [cbb_Timestamp?.SeasonID, currentUser?.username, currentUser?.cbb_id]);
 
   // Use this once the draft page is finished
   const getBootstrapDraftData = async () => {
@@ -888,6 +1084,7 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
     setNBADraftees(res.NBADraftees);
     setNBAWarRoomMap(res.WarRoomMap);
     setNBAScoutingProfileMap(res.ScoutingProfileMap);
+    setNBADraftPicks(res.DraftPicks);
   };
 
   // use this once the portal page is finished
@@ -905,25 +1102,34 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
     setCollegePromises(res.CollegePromises);
   };
 
-  const getBootstrapGameplanData = async () => {
-    let cfbID = 0;
+  const getBootstrapGameplanData = useCallback(async () => {
+    if (isGameplanDataFetching.current) return;
+
+    let cbbID = 0;
     let nbaID = 0;
-    if (currentUser && currentUser.teamId) {
-      cfbID = currentUser.teamId;
+    if (currentUser && currentUser.cbb_id) {
+      cbbID = currentUser.cbb_id;
     }
     if (currentUser && currentUser.NBATeamID) {
       nbaID = currentUser.NBATeamID;
     }
-    if (cfbID === 0 && nbaID === 0) {
+    if (cbbID === 0 && nbaID === 0) {
       return;
     }
-    const res = await BootstrapService.GetBBAGameplanBootstrapData(
-      cfbID,
-      nbaID,
-    );
-    setCollegeGameplanMap(res.CollegeGameplanMap);
-    setNBAGameplanMap(res.ProGameplanMap);
-  };
+    isGameplanDataFetching.current = true;
+    try {
+      const res = await BootstrapService.GetBBAGameplanBootstrapData(
+        cbbID,
+        nbaID,
+      );
+      setCollegeGameplanMap(res.CollegeGameplanMap);
+      setNBAGameplanMap(res.NBAGameplanMap);
+      setCBBLineupMap(res.CollegeLineupMap);
+      setNBALineupMap(res.ProLineupMap);
+    } finally {
+      // isGameplanDataFetching.current = false;
+    }
+  }, [currentUser?.cbb_id, currentUser?.NBATeamID]);
 
   const removeUserfromCBBTeamCall = useCallback(
     async (teamID: number) => {
@@ -947,7 +1153,12 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       );
       const NBATeamsList = [...nbaTeams];
       const teamIDX = NBATeamsList.findIndex((x) => x.ID === request.NBATeamID);
-      if (request.IsOwner) {
+      if (teamIDX < 0) {
+        console.warn(
+          "Resigned NBA team not found in the local team list",
+          request.NBATeamID,
+        );
+      } else if (request.IsOwner) {
         NBATeamsList[teamIDX].NBAOwnerName = "";
       } else if (request.IsCoach) {
         NBATeamsList[teamIDX].NBACoachName = "";
@@ -1052,16 +1263,80 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
     setCBBRosterMap(newMap);
   };
 
-  const updateNBARosterMap = (newMap: Record<number, NBAPlayer[]>) => {
-    setProRosterMap(newMap);
+  const updateNBARosterMap = (
+    update:
+      | Record<number, NBAPlayer[]>
+      | ((
+          currentMap: Record<number, NBAPlayer[]>,
+        ) => Record<number, NBAPlayer[]>),
+  ) => {
+    setProRosterMap((currentMap) =>
+      typeof update === "function" ? update(currentMap ?? {}) : update,
+    );
   };
 
   const saveCBBGameplan = async (dto: any) => {
     const res = await GameplanService.SaveCBBGameplan(dto);
+    enqueueSnackbar("Lineups saved!", {
+      variant: "success",
+      autoHideDuration: 3000,
+    });
+    setCollegeGameplanMap((prev) => ({
+      ...prev,
+      [dto.TeamID]: new Gameplan({
+        DefensiveFormation: dto.DefensiveFormation,
+        FocusPlayer: dto.FocusPlayer,
+        OffensiveFormation: dto.OffensiveFormation,
+        Pace: dto.Pace,
+        PreserveTimeouts: dto.PreserveTimeouts,
+        Trigger1Enabled: dto.Trigger1Enabled,
+        Trigger1Type: dto.Trigger1Type,
+        Trigger1Value: dto.Trigger1Value,
+        Trigger2Enabled: dto.Trigger2Enabled,
+        Trigger2Type: dto.Trigger2Type,
+        Trigger2Value: dto.Trigger2Value,
+        Trigger3Enabled: dto.Trigger3Enabled,
+        Trigger3Type: dto.Trigger3Type,
+        Trigger3Value: dto.Trigger3Value,
+        Trigger4Enabled: dto.Trigger4Enabled,
+        Trigger4Type: dto.Trigger4Type,
+        Trigger4Value: dto.Trigger4Value,
+      }),
+    }));
+    setCBBLineupMap((prev) => ({
+      ...prev,
+      [dto.TeamID]: [...dto.CollegeLineups],
+    }));
   };
 
   const saveNBAGameplan = async (dto: any) => {
     const res = await GameplanService.SaveNBAGameplan(dto);
+    setNBAGameplanMap((prev) => ({
+      ...prev,
+      [dto.TeamID]: new NBAGameplan({
+        DefensiveFormation: dto.DefensiveFormation,
+        FocusPlayer: dto.FocusPlayer,
+        OffensiveFormation: dto.OffensiveFormation,
+        Pace: dto.Pace,
+        PreserveTimeouts: dto.PreserveTimeouts,
+        Trigger1Enabled: dto.Trigger1Enabled,
+        Trigger1Type: dto.Trigger1Type,
+        Trigger1Value: dto.Trigger1Value,
+        Trigger2Enabled: dto.Trigger2Enabled,
+        Trigger2Type: dto.Trigger2Type,
+        Trigger2Value: dto.Trigger2Value,
+        Trigger3Enabled: dto.Trigger3Enabled,
+        Trigger3Type: dto.Trigger3Type,
+        Trigger3Value: dto.Trigger3Value,
+        Trigger4Enabled: dto.Trigger4Enabled,
+        Trigger4Type: dto.Trigger4Type,
+        Trigger4Value: dto.Trigger4Value,
+      }),
+    }));
+    setNBALineupMap((prev) => ({
+      ...prev,
+      [dto.TeamID]: [...dto.NBALineups],
+    }));
     enqueueSnackbar("Lineups saved!", {
       variant: "success",
       autoHideDuration: 3000,
@@ -1287,61 +1562,59 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   const SearchBasketballStats = useCallback(async (dto: any) => {
     if (dto.League === SimCBB) {
       const res = await StatsService.BBACollegeStatsSearch(dto);
-      // if (dto.ViewType === SEASON_VIEW) {
-      //   setCBBPlayerSeasonStats((prev) => {
-      //     return {...prev,
-      //       [dto.SeasonID]: res.CBBPlayerSeasonStats,
-      //     };
-      //   });
-      //   setCBBTeamSeasonStats((prev) => {
-      //     return {
-      //       ...prev,
-      //       [dto.SeasonID]: res.CBBTeamSeasonStats,
-      //     };
-      //   });
-      // } else {
-      //   setCBBPlayerGameStatsMap((prev) => {
-      //     return {
-      //       ...prev,
-      //       [dto.WeekID]: res.CBBPlayerGameStats,
-      //     }
-      //   });
-      //   setCBBTeamGameStats((prev) => {
-      //     return {
-      //       ...prev,
-      //       [dto.WeekID]: res.CBBTeamGameStats,
-      //     };
-      //   });
-      // }
+      if (dto.ViewType === SEASON_VIEW) {
+        setCbbPlayerSeasonStats((prev) => {
+          return { ...prev, [dto.SeasonID]: res.CBBPlayerSeasonStats };
+        });
+        setCbbTeamSeasonStats((prev) => {
+          return {
+            ...prev,
+            [dto.SeasonID]: res.CBBTeamSeasonStats,
+          };
+        });
+      } else {
+        setCbbPlayerGameStatsMap((prev) => {
+          return {
+            ...prev,
+            [dto.WeekID]: res.CBBPlayerGameStats,
+          };
+        });
+        setCbbTeamGameStats((prev) => {
+          return {
+            ...prev,
+            [dto.WeekID]: res.CBBTeamGameStats,
+          };
+        });
+      }
     } else {
-      const res = await StatsService.HCKProStatsSearch(dto);
-      // if (dto.ViewType === SEASON_VIEW) {
-      //   setNBAPlayerSeasonStats((prev) => {
-      //     return {
-      //       ...prev,
-      //       [dto.SeasonID]: res.NBAPlayerSeasonStats,
-      //     };
-      //   });
-      //   setNBATeamSeasonStats((prev) => {
-      //     return {
-      //       ...prev,
-      //       [dto.SeasonID]: res.NBATeamSeasonStats,
-      //     };
-      //   });
-      // } else {
-      //   setNBAPlayerGameStats((prev) => {
-      //     return {
-      //       ...prev,
-      //       [dto.WeekID]: res.NBAPlayerGameStats,
-      //     };
-      //   });
-      //   setNBATeamGameStats((prev) => {
-      //     return {
-      //       ...prev,
-      //       [dto.WeekID]: res.NBATeamGameStats,
-      //     };
-      //   });
-      // }
+      const res = await StatsService.BBAProStatsSearch(dto);
+      if (dto.ViewType === SEASON_VIEW) {
+        setNbaPlayerSeasonStats((prev) => {
+          return {
+            ...prev,
+            [dto.SeasonID]: res.NBAPlayerSeasonStats,
+          };
+        });
+        setNbaTeamSeasonStats((prev) => {
+          return {
+            ...prev,
+            [dto.SeasonID]: res.NBATeamSeasonStats,
+          };
+        });
+      } else {
+        setNbaPlayerGameStats((prev) => {
+          return {
+            ...prev,
+            [dto.WeekID]: res.NBAPlayerGameStats,
+          };
+        });
+        setNbaTeamGameStats((prev) => {
+          return {
+            ...prev,
+            [dto.WeekID]: res.NBATeamGameStats,
+          };
+        });
+      }
     }
   }, []);
 
@@ -1368,67 +1641,86 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
     await RecruitService.ExportCBBCroots();
   }, []);
 
-  const proposeTrade = useCallback(async (dto: NBATradeProposal) => {
-    const thisDTO = new NBATradeProposalDTO({ dto });
-    const res = await TradeService.BBACreateTradeProposal(thisDTO);
-    enqueueSnackbar(
-      `Sent trade proposal to ${nbaTeamMap![dto.RecepientTeamID].Team}!`,
-      {
-        variant: "success",
-        autoHideDuration: 3000,
-      },
-    );
-    setTradeProposalsMap((tp) => {
-      const team = tp[dto.NBATeamID];
-      if (!team) return tp;
-      return {
-        ...tp,
-        [dto.NBATeamID]: [...tp[dto.NBATeamID], dto],
-      };
-    });
-  }, []);
+  const proposeTrade = useCallback(
+    async (dto: NBATradeProposalDTO) => {
+      await TradeService.BBACreateTradeProposal(dto);
+      await getBootstrapRosterData();
+      enqueueSnackbar(
+        `Sent trade proposal to ${nbaTeamMap![dto.RecepientTeamID].Team}!`,
+        {
+          variant: "success",
+          autoHideDuration: 3000,
+        },
+      );
+      setTradeProposalsMap((tp) => {
+        const team = tp[dto.NBATeamID];
+        if (!team) return tp;
+        const proposal = new NBATradeProposal({
+          ...dto,
+          CreatedAt: {},
+          UpdatedAt: {},
+          DeletedAt: {},
+          IsSynced: false,
+        });
+        return {
+          ...tp,
+          [dto.NBATeamID]: [...team, proposal],
+        };
+      });
+    },
+    [enqueueSnackbar, getBootstrapRosterData, nbaTeamMap],
+  );
 
   const acceptTrade = useCallback(async (dto: NBATradeProposal) => {
     const res = await TradeService.BBAAcceptTradeProposal(dto.ID);
 
-    setTradeProposalsMap((tp) => {
-      const team = tp[dto.NBATeamID];
-      if (!team) return tp;
-      return {
-        ...tp,
-        [dto.NBATeamID]: [...tp[dto.NBATeamID]].filter((x) => x.ID !== dto.ID),
-      };
+    setNBATradeProposals((proposals) => {
+      return new NBATeamProposals({
+        ...proposals,
+        SentTradeProposals: (proposals.SentTradeProposals ?? []).filter(
+          (proposal) => proposal.ID !== dto.ID,
+        ),
+        ReceivedTradeProposals: (proposals.ReceivedTradeProposals ?? []).filter(
+          (proposal) => proposal.ID !== dto.ID,
+        ),
+      });
     });
   }, []);
 
   const rejectTrade = useCallback(async (dto: NBATradeProposal) => {
-    const res = await TradeService.FBARejectTradeProposal(dto.ID);
+    const res = await TradeService.BBARejectTradeProposal(dto.ID);
 
-    setTradeProposalsMap((tp) => {
-      const team = tp[dto.NBATeamID];
-      if (!team) return tp;
-      return {
-        ...tp,
-        [dto.NBATeamID]: [...tp[dto.NBATeamID]].filter((x) => x.ID !== dto.ID),
-      };
+    setNBATradeProposals((proposals) => {
+      return new NBATeamProposals({
+        ...proposals,
+        SentTradeProposals: (proposals.SentTradeProposals ?? []).filter(
+          (proposal) => proposal.ID !== dto.ID,
+        ),
+        ReceivedTradeProposals: (proposals.ReceivedTradeProposals ?? []).filter(
+          (proposal) => proposal.ID !== dto.ID,
+        ),
+      });
     });
   }, []);
 
   const cancelTrade = useCallback(async (dto: NBATradeProposal) => {
-    const res = await TradeService.FBACancelTradeProposal(dto.ID);
+    const res = await TradeService.BBACancelTradeProposal(dto.ID);
 
-    setTradeProposalsMap((tp) => {
-      const team = tp[dto.NBATeamID];
-      if (!team) return tp;
-      return {
-        ...tp,
-        [dto.NBATeamID]: [...tp[dto.NBATeamID]].filter((x) => x.ID !== dto.ID),
-      };
+    setNBATradeProposals((proposals) => {
+      return new NBATeamProposals({
+        ...proposals,
+        SentTradeProposals: (proposals.SentTradeProposals ?? []).filter(
+          (proposal) => proposal.ID !== dto.ID,
+        ),
+        ReceivedTradeProposals: (proposals.ReceivedTradeProposals ?? []).filter(
+          (proposal) => proposal.ID !== dto.ID,
+        ),
+      });
     });
   }, []);
 
   const syncAcceptedTrade = useCallback(async (dto: NBATradeProposal) => {
-    const res = await TradeService.FBAConfirmAcceptedTrade(dto.ID);
+    await TradeService.BBAConfirmAcceptedTrade(dto.ID);
 
     setTradeProposalsMap((tp) => {
       const team = tp[dto.NBATeamID];
@@ -1441,7 +1733,7 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   }, []);
 
   const vetoTrade = useCallback(async (dto: NBATradeProposal) => {
-    const res = await TradeService.FBAVetoAcceptedTrade(dto.ID);
+    await TradeService.BBAVetoAcceptedTrade(dto.ID);
 
     setTradeProposalsMap((tp) => {
       const team = tp[dto.NBATeamID];
@@ -1753,7 +2045,7 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
   };
 
   const exportNBADraftees = useCallback(async () => {
-    await DraftService.ExportNFLDraftees();
+    await DraftService.ExportNBADraftees();
     enqueueSnackbar("Exporting NBA Draftees...", {
       variant: "warning",
       autoHideDuration: 3000,
@@ -1767,6 +2059,186 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
       autoHideDuration: 3000,
     });
   }, []);
+
+  const updateCBBLineupMap = (newMap: Record<number, CollegeLineup[]>) => {
+    setCBBLineupMap(newMap);
+  };
+  const updateNBALineupMap = (newMap: Record<number, NBALineup[]>) => {
+    setNBALineupMap(newMap);
+  };
+
+  // Draft Controls
+  const addPlayerToScoutBoard = useCallback(
+    async (dto: any, playerData?: any) => {
+      const tempId = -Date.now();
+      const optimisticProfile = new ScoutingProfile({
+        ID: tempId,
+        PlayerID: dto.PlayerID,
+        TeamID: dto.TeamID,
+        FirstName: playerData?.FirstName || "",
+        LastName: playerData?.LastName || "",
+        Position: playerData?.Position || "",
+        Archetype: playerData?.Archetype || "",
+        College: playerData?.College || "",
+        Overall: playerData?.Overall || 0,
+        ShowCount: 0,
+      });
+      // Optimistic update - append to the team's profiles array
+      setNBAScoutingProfileMap((prev) => {
+        const safe = prev ?? {};
+        return {
+          ...safe,
+          [dto.TeamID]: [...(safe[dto.TeamID] ?? []), optimisticProfile],
+        };
+      });
+      enqueueSnackbar("Player added to scouting board!", {
+        variant: "success",
+        autoHideDuration: 3000,
+      });
+
+      try {
+        const res = await DraftService.CreateNBAScoutingProfile(dto);
+        if (res) {
+          const newProfile = new ScoutingProfile(res);
+          setNBAScoutingProfileMap((prev) => {
+            const safe = prev ?? {};
+            return {
+              ...safe,
+              [dto.TeamID]: (safe[dto.TeamID] ?? []).map((p) =>
+                p.ID === tempId ? newProfile : p,
+              ),
+            };
+          });
+        }
+      } catch (error) {
+        console.error("Failed to add player to scouting board:", error);
+        setNBAScoutingProfileMap((prev) => {
+          const safe = prev ?? {};
+          return {
+            ...safe,
+            [dto.TeamID]: (safe[dto.TeamID] ?? []).filter(
+              (p) => p.ID !== tempId,
+            ),
+          };
+        });
+        enqueueSnackbar("Failed to add player to scouting board", {
+          variant: "error",
+          autoHideDuration: 3000,
+        });
+      }
+    },
+    [enqueueSnackbar],
+  );
+
+  const revealScoutingAttribute = useCallback(
+    async (dto: any) => {
+      try {
+        const res = await DraftService.RevealNBAAttribute(dto);
+        // Testing purposes
+        // console.log({ dto });
+        // const res = true;
+        if (res) {
+          setNBAScoutingProfileMap((prev) => {
+            if (!dto.TeamID) return prev;
+            const profiles = prev[dto.TeamID] ?? [];
+            return {
+              ...prev,
+              [dto.TeamID]: profiles.map((p) =>
+                p.ID === dto.ScoutProfileID
+                  ? new ScoutingProfile({
+                      ...p,
+                      [dto.Attribute]: true,
+                      ShowCount: p.ShowCount + 1,
+                    })
+                  : p,
+              ),
+            };
+          });
+          if (dto.TeamID) {
+            setNBAWarRoomMap((prev) => {
+              const currentWarRoom = prev[dto.TeamID];
+              if (!currentWarRoom) return prev;
+              return {
+                ...prev,
+                [dto.TeamID]: new NBAWarRoom({
+                  ...currentWarRoom,
+                  SpentPoints: currentWarRoom.SpentPoints + dto.Points,
+                }),
+              };
+            });
+          }
+          enqueueSnackbar("Attribute revealed!", {
+            variant: "success",
+            autoHideDuration: 3000,
+          });
+        }
+      } catch (error) {
+        console.error("Failed to reveal attribute:", error);
+        enqueueSnackbar("Failed to reveal attribute", {
+          variant: "error",
+          autoHideDuration: 3000,
+        });
+      }
+    },
+    [nbaTeam, enqueueSnackbar],
+  );
+
+  const removePlayerFromScoutBoard = useCallback(
+    async (id: number, selectedTeamID: number) => {
+      const teamID = selectedTeamID;
+      const removedProfile = teamID
+        ? (nbaScoutingProfileMap[teamID] ?? []).find((p) => p.ID === id)
+        : null;
+
+      // Optimistic update - filter from the team's profiles array
+      if (teamID) {
+        setNBAScoutingProfileMap((prev) => ({
+          ...prev,
+          [teamID]: (prev[teamID] ?? []).filter((p) => p.ID !== id),
+        }));
+      }
+
+      try {
+        await DraftService.RemoveNBAPlayerFromBoard(id);
+      } catch (error) {
+        console.error("Failed to remove player from scouting board:", error);
+        if (teamID && removedProfile) {
+          setNBAScoutingProfileMap((prev) => ({
+            ...prev,
+            [teamID]: [...(prev[teamID] ?? []), removedProfile],
+          }));
+        }
+        enqueueSnackbar("Failed to remove player from scouting board", {
+          variant: "error",
+          autoHideDuration: 3000,
+        });
+      }
+      enqueueSnackbar("Player removed from scouting board!", {
+        variant: "success",
+        autoHideDuration: 3000,
+      });
+    },
+    [nbaScoutingProfileMap, enqueueSnackbar],
+  );
+
+  const exportDraftPicks = useCallback(
+    async (dto: any) => {
+      try {
+        await DraftService.ExportNBADraftPicks(dto);
+        enqueueSnackbar("Draft picks exported!", {
+          variant: "success",
+          autoHideDuration: 3000,
+        });
+      } catch (error) {
+        console.error("Failed to export draft picks:", error);
+        enqueueSnackbar("Failed to export draft picks", {
+          variant: "error",
+          autoHideDuration: 3000,
+        });
+      }
+    },
+    [enqueueSnackbar],
+  );
 
   return (
     <SimBBAContext.Provider
@@ -1782,7 +2254,9 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
         nbaTeam,
         nbaTeams,
         nbaTeamOptions,
+        nbaTeamOnlyOptions,
         nbaConferenceOptions,
+        arenaMap,
         cbbTeamMap,
         currentCBBStandings,
         cbbStandingsMap,
@@ -1812,6 +2286,7 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
         proNews,
         allProGames,
         currentProSeasonGames,
+        proTeamsGames,
         proNotifications,
         collegeGameplan,
         nbaGameplan,
@@ -1828,6 +2303,7 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
         collegePollSubmission,
         nbaDraftPicks,
         individualDraftPickMap,
+        currentSeasonDraftPicks,
         nbaDraftPickMap,
         tradeProposalsMap,
         tradePreferencesMap,
@@ -1848,6 +2324,16 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
         teamCollegePromises,
         collegePromiseMap,
         transferProfileMapByPlayerID,
+        cbbLineupMap,
+        nbaLineupMap,
+        cbbPlayerGameStatsMap,
+        cbbPlayerSeasonStatsMap,
+        cbbTeamGameStatsMap,
+        cbbTeamSeasonStatsMap,
+        nbaPlayerGameStatsMap,
+        nbaPlayerSeasonStatsMap,
+        nbaTeamGameStatsMap,
+        nbaTeamSeasonStatsMap,
         getLandingBootstrapData,
         getBootstrapRosterData,
         getBootstrapRecruitingData,
@@ -1906,6 +2392,14 @@ export const SimBBAProvider: React.FC<SimBBAProviderProps> = ({ children }) => {
         scoutCrootAttribute,
         exportNBADraftees,
         exportNBAFreeAgents,
+        updateCBBLineupMap,
+        updateNBALineupMap,
+        addPlayerToScoutBoard,
+        revealScoutingAttribute,
+        removePlayerFromScoutBoard,
+        exportDraftPicks,
+        cbbStandingsMapBySeason,
+        proStandingsMapBySeason,
       }}
     >
       {children}

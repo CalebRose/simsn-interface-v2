@@ -1,19 +1,30 @@
 import { FC, memo } from "react";
-import { Text } from "../../../../../_design/Typography";
-import { Border } from "../../../../../_design/Borders";
-import { ratingColor, gradeColor } from "../../baseballColorConfig";
-import { AttrRow } from "../sections/AttrRow";
-import type { ScoutingPlayerResponse } from "../../../../../models/baseball/baseballScoutingModels";
 import type { VisibilityContext } from "../../../../../models/baseball/baseballModels";
+import type { ScoutingPlayerResponse } from "../../../../../models/baseball/baseballScoutingModels";
+import { gradeColor, ratingColor } from "../../baseballColorConfig";
+import { AttrRow } from "../sections/AttrRow";
+import {
+  PitchBlock,
+  PlayerGroupTitle,
+  PlayerNote,
+  PlayerPanel,
+  PrecisionNote,
+} from "../sections/playerPanels";
 import {
   BATTING_ATTRS,
-  RUNNING_ATTRS,
-  FIELDING_ATTRS,
   CATCHER_ATTRS,
+  FIELDING_ATTRS,
+  PEER_COMPARISON_NOTE,
   PITCHING_ATTRS,
   PITCH_SUB_LABELS,
-  PEER_COMPARISON_NOTE,
+  RUNNING_ATTRS,
 } from "../utils/attributeGroups";
+
+/**
+ * Whether the ratings outside a player's own role (a pitcher's bat, a
+ * hitter's pitches) are laid out, or folded away behind a line to open.
+ */
+export type CrossRole = "shown" | "folded";
 
 interface AttributesTabProps {
   pool?: string;
@@ -24,90 +35,80 @@ interface AttributesTabProps {
   visibilityContext?: VisibilityContext;
   displayFormat?: string;
   unlocked?: string[];
+  crossRole?: CrossRole;
 }
 
-/** Renders a group of AttrRows with a title */
-const AttrGroup: FC<{
-  title: string;
-  attrs: { key: string; label: string }[];
+interface Shown {
   letterGrades?: Record<string, string>;
   attributes?: Record<string, number>;
   isHidden: boolean;
   isFuzzed: boolean;
-  dimmed?: boolean;
-}> = ({ title, attrs, letterGrades, attributes, isHidden, isFuzzed, dimmed }) => (
-  <div className={dimmed ? "opacity-50" : undefined}>
-    <Text variant="xs" classes="font-semibold text-gray-400 mb-1">
-      {title}
-    </Text>
+}
+
+const AttrGroup: FC<
+  Shown & { title: string; attrs: { key: string; label: string }[] }
+> = ({ title, attrs, ...shown }) => (
+  <div>
+    <PlayerGroupTitle>{title}</PlayerGroupTitle>
     <div className="space-y-0.5">
       {attrs.map((attr) => (
-        <AttrRow
-          key={attr.key}
-          attrKey={attr.key}
-          label={attr.label}
-          letterGrades={letterGrades}
-          attributes={attributes}
-          isHidden={isHidden}
-          isFuzzed={isFuzzed}
-        />
+        <AttrRow key={attr.key} attrKey={attr.key} label={attr.label} {...shown} />
       ))}
     </div>
   </div>
 );
 
-/** Renders pitch sub-abilities in a column layout matching PotentialsTab style */
-const PitchCard: FC<{
-  slot: number;
-  pitchName: string;
-  letterGrades?: Record<string, string>;
-  attributes?: Record<string, number>;
-  isHidden: boolean;
-  isFuzzed: boolean;
-}> = ({ slot, pitchName, letterGrades, attributes, isHidden, isFuzzed }) => {
-  const ovrKey = `pitch${slot}_ovr`;
-  const ovr = attributes?.[`${ovrKey}_display`] ?? attributes?.[ovrKey];
-  const subKeys = ["pacc", "pcntrl", "pbrk", "consist"];
+const PITCH_SUBS = ["pacc", "pcntrl", "pbrk", "consist"];
 
+const PitchCard: FC<Shown & { slot: number; pitchName: string }> = ({
+  slot,
+  pitchName,
+  ...shown
+}) => {
+  const ovrKey = `pitch${slot}_ovr`;
+  const ovr = shown.attributes?.[`${ovrKey}_display`] ?? shown.attributes?.[ovrKey];
+  const grade = shown.letterGrades?.[ovrKey];
   return (
-    <div className="bg-gray-50 dark:bg-gray-700/50 rounded-sm p-2">
-      <div className="flex items-center gap-2 mb-1">
-        <Text variant="xs" classes="font-semibold">
-          {pitchName}
-        </Text>
-        {ovr != null && (
-          <span className={`text-xs font-semibold ${ratingColor(ovr)}`}>
-            OVR: {ovr.toFixed(0)}
-          </span>
-        )}
-        {!ovr && letterGrades?.[ovrKey] && (
-          <span
-            className={`text-xs font-semibold ${gradeColor(letterGrades[ovrKey])}`}
-          >
-            OVR: {letterGrades[ovrKey]}
-          </span>
-        )}
-      </div>
-      <div className="space-y-0.5">
-        {subKeys.map((sub) => {
-          const key = `pitch${slot}_${sub}`;
-          return (
-            <AttrRow
-              key={key}
-              attrKey={key}
-              label={PITCH_SUB_LABELS[sub] ?? sub}
-              letterGrades={letterGrades}
-              attributes={attributes}
-              isHidden={isHidden}
-              isFuzzed={isFuzzed}
-            />
-          );
-        })}
-      </div>
-    </div>
+    <PitchBlock
+      name={pitchName}
+      overall={
+        ovr != null ? (
+          <span className={ratingColor(ovr)}>Overall {ovr.toFixed(0)}</span>
+        ) : grade ? (
+          <span className={gradeColor(grade)}>Overall {grade}</span>
+        ) : undefined
+      }
+    >
+      {PITCH_SUBS.map((sub) => (
+        <AttrRow
+          key={sub}
+          attrKey={`pitch${slot}_${sub}`}
+          label={PITCH_SUB_LABELS[sub] ?? sub}
+          {...shown}
+        />
+      ))}
+    </PitchBlock>
   );
 };
 
+const Pitches: FC<Shown & { slots: { slot: number; name: string }[] }> = ({
+  slots,
+  ...shown
+}) => (
+  <div className="mt-3">
+    <PlayerGroupTitle>Pitches</PlayerGroupTitle>
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {slots.map(({ slot, name }) => (
+        <PitchCard key={slot} slot={slot} pitchName={name} {...shown} />
+      ))}
+    </div>
+  </div>
+);
+
+/**
+ * A player's ratings as the viewer's scouts have them: his own role first,
+ * then (for a position player) his fielding, then the rest.
+ */
 export const AttributesTab: FC<AttributesTabProps> = memo(
   ({
     pool,
@@ -118,209 +119,106 @@ export const AttributesTab: FC<AttributesTabProps> = memo(
     visibilityContext,
     displayFormat,
     unlocked = [],
+    crossRole = "shown",
   }) => {
-    const hasLetterGrades =
-      letterGrades && Object.keys(letterGrades).length > 0;
-    const hasNumeric = attributes && Object.keys(attributes).length > 0;
-    const isHidden =
-      displayFormat === "hidden" || (pool === "hs" && !displayFormat);
+    const hasLetterGrades = Boolean(letterGrades && Object.keys(letterGrades).length > 0);
+    const hasNumeric = Boolean(attributes && Object.keys(attributes).length > 0);
+    const isHidden = displayFormat === "hidden" || (pool === "hs" && !displayFormat);
     const isPrecise =
       visibilityContext?.attributes_precise === true ||
       displayFormat === "20-80" ||
       unlocked.includes("pro_attrs_precise") ||
       unlocked.includes("draft_attrs_precise");
-    const isFuzzed = !isPrecise;
+    const shown: Shown = { letterGrades, attributes, isHidden, isFuzzed: !isPrecise };
 
-    if (isHidden && !hasLetterGrades && !hasNumeric) {
-      return (
-        <Border classes="p-3">
-          <Text variant="xs" classes="text-gray-400">
-            Attributes are hidden. Use scouting actions to unlock information.
-          </Text>
-        </Border>
-      );
+    if (!hasLetterGrades && !hasNumeric) {
+      return isHidden ? (
+        <PlayerPanel>
+          <PlayerNote>
+            His ratings are hidden. Use a scouting action to see them.
+          </PlayerNote>
+        </PlayerPanel>
+      ) : null;
     }
 
-    if (!hasLetterGrades && !hasNumeric) return null;
-
     const isPitcher = ptype === "Pitcher";
-
-    // Primary groups: the player's main role attributes
-    const primaryGroups = isPitcher
+    const primary = isPitcher
       ? [{ title: "Pitching", attrs: PITCHING_ATTRS }]
       : [
           { title: "Batting", attrs: BATTING_ATTRS },
           { title: "Running", attrs: RUNNING_ATTRS },
         ];
-
-    // Secondary groups: cross-role attributes (grayed, with disclaimer)
-    // For pitchers, fielding is also peer-compared so it goes in secondary
-    const secondaryGroups = isPitcher
+    const fielding = [
+      { title: "Fielding", attrs: FIELDING_ATTRS },
+      { title: "Catching", attrs: CATCHER_ATTRS },
+    ];
+    // A pitcher's fielding is compared with other pitchers', so it sits with
+    // the rest of what is outside his role.
+    const secondary = isPitcher
       ? [
           { title: "Batting", attrs: BATTING_ATTRS },
           { title: "Running", attrs: RUNNING_ATTRS },
-          { title: "Fielding", attrs: FIELDING_ATTRS },
-          { title: "Catching", attrs: CATCHER_ATTRS },
+          ...fielding,
         ]
       : [{ title: "Pitching", attrs: PITCHING_ATTRS }];
+    const slots = [1, 2, 3, 4, 5].flatMap((slot) => {
+      const name = bio[`pitch${slot}_name` as keyof typeof bio];
+      return typeof name === "string" && name ? [{ slot, name }] : [];
+    });
 
-    // Fielding section — only for position players (universal for them)
-    const fieldingGroups = isPitcher
-      ? []
-      : [
-          { title: "Fielding", attrs: FIELDING_ATTRS },
-          { title: "Catching", attrs: CATCHER_ATTRS },
-        ];
-
-    // Pitch slots — all players can have pitches
-    const pitchSlots = [1, 2, 3, 4, 5].filter(
-      (i) => bio[`pitch${i}_name` as keyof typeof bio],
+    const secondaryTitle = isPitcher ? "Batting and fielding" : "Pitching";
+    const secondaryBody = (
+      <>
+        <PlayerNote>{PEER_COMPARISON_NOTE}</PlayerNote>
+        <div className="mt-2 grid grid-cols-1 gap-3 opacity-70 sm:grid-cols-2">
+          {secondary.map((group) => (
+            <AttrGroup key={group.title} title={group.title} attrs={group.attrs} {...shown} />
+          ))}
+        </div>
+        {!isPitcher && slots.length > 0 && (
+          <div className="opacity-70">
+            <Pitches slots={slots} {...shown} />
+          </div>
+        )}
+      </>
     );
 
     return (
       <div className="flex flex-col gap-3">
-        {/* Primary Role Attributes */}
-        <Border classes="p-3">
-          <Text variant="small" classes="font-semibold mb-2">
-            {isPitcher ? "Pitching" : "Player"} Attributes
-            {hasNumeric && hasLetterGrades && (
-              <span className="text-xs text-gray-400 font-normal ml-1">
-                (Grade / Numeric)
-              </span>
-            )}
-          </Text>
-          {isFuzzed && (
-            <Text variant="xs" classes="text-gray-400 mb-2">
-              Estimated values — scout for precise data
-            </Text>
-          )}
-          {!isFuzzed && hasNumeric && (
-            <Text
-              variant="xs"
-              classes="text-green-600 dark:text-green-400 mb-2"
-            >
-              Precise
-            </Text>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {primaryGroups.map((group) => (
-              <AttrGroup
-                key={group.title}
-                title={group.title}
-                attrs={group.attrs}
-                letterGrades={letterGrades}
-                attributes={attributes}
-                isHidden={isHidden}
-                isFuzzed={isFuzzed}
-              />
+        <PlayerPanel
+          title={`${isPitcher ? "Pitching" : "Batting and running"}${hasNumeric && hasLetterGrades ? " (grade and number)" : ""}`}
+          aside={<PrecisionNote precise={isPrecise && hasNumeric} />}
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {primary.map((group) => (
+              <AttrGroup key={group.title} title={group.title} attrs={group.attrs} {...shown} />
             ))}
           </div>
+          {isPitcher && slots.length > 0 && <Pitches slots={slots} {...shown} />}
+        </PlayerPanel>
 
-          {/* Pitch sub-abilities in column layout (pitchers only — primary) */}
-          {isPitcher && pitchSlots.length > 0 && (
-            <div className="mt-3">
-              <Text variant="xs" classes="font-semibold text-gray-400 mb-1">
-                Pitches
-              </Text>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {pitchSlots.map((slot) => {
-                  const pitchName = bio[
-                    `pitch${slot}_name` as keyof typeof bio
-                  ] as string;
-                  return (
-                    <PitchCard
-                      key={slot}
-                      slot={slot}
-                      pitchName={pitchName}
-                      letterGrades={letterGrades}
-                      attributes={attributes}
-                      isHidden={isHidden}
-                      isFuzzed={isFuzzed}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </Border>
-
-        {/* Fielding — position players only */}
-        {fieldingGroups.length > 0 && (
-          <Border classes="p-3">
-            <Text variant="small" classes="font-semibold mb-2">
-              Fielding
-            </Text>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {fieldingGroups.map((group) => (
-                <AttrGroup
-                  key={group.title}
-                  title={group.title}
-                  attrs={group.attrs}
-                  letterGrades={letterGrades}
-                  attributes={attributes}
-                  isHidden={isHidden}
-                  isFuzzed={isFuzzed}
-                />
+        {!isPitcher && (
+          <PlayerPanel title="Fielding">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {fielding.map((group) => (
+                <AttrGroup key={group.title} title={group.title} attrs={group.attrs} {...shown} />
               ))}
             </div>
-          </Border>
+          </PlayerPanel>
         )}
 
-        {/* Secondary (cross-role) Attributes — dimmed with disclaimer */}
-        <Border classes="p-3 border-dashed">
-          <Text variant="small" classes="font-semibold mb-1 opacity-60">
-            {isPitcher ? "Position / Fielding" : "Pitching"} Attributes
-          </Text>
-          <Text
-            variant="xs"
-            classes="text-gray-400 dark:text-gray-500 mb-2 italic"
-          >
-            {PEER_COMPARISON_NOTE}
-          </Text>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {secondaryGroups.map((group) => (
-              <AttrGroup
-                key={group.title}
-                title={group.title}
-                attrs={group.attrs}
-                letterGrades={letterGrades}
-                attributes={attributes}
-                isHidden={isHidden}
-                isFuzzed={isFuzzed}
-                dimmed
-              />
-            ))}
-          </div>
-
-          {/* Pitch sub-abilities for position players (secondary/dimmed) */}
-          {!isPitcher && pitchSlots.length > 0 && (
-            <div className="mt-3 opacity-50">
-              <Text variant="xs" classes="font-semibold text-gray-400 mb-1">
-                Pitches
-              </Text>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {pitchSlots.map((slot) => {
-                  const pitchName = bio[
-                    `pitch${slot}_name` as keyof typeof bio
-                  ] as string;
-                  return (
-                    <PitchCard
-                      key={slot}
-                      slot={slot}
-                      pitchName={pitchName}
-                      letterGrades={letterGrades}
-                      attributes={attributes}
-                      isHidden={isHidden}
-                      isFuzzed={isFuzzed}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </Border>
+        {crossRole === "folded" ? (
+          <details className="rounded-xl border border-dashed border-(--sport-divider) p-3 text-left">
+            <summary className="cursor-pointer text-sm font-semibold text-(--text-muted)">
+              {secondaryTitle} (outside his role)
+            </summary>
+            <div className="mt-2">{secondaryBody}</div>
+          </details>
+        ) : (
+          <PlayerPanel title={`${secondaryTitle} (outside his role)`} quiet>
+            {secondaryBody}
+          </PlayerPanel>
+        )}
       </div>
     );
   },

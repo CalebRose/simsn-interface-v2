@@ -1,183 +1,138 @@
-import { FC, memo } from "react";
-import { Text } from "../../../../../_design/Typography";
-import { Border } from "../../../../../_design/Borders";
-import { formatMoney, faPhaseBadge } from "../utils/playerModalUtils";
+import { FC } from "react";
+import { formatMoney } from "../../../../../_utility/baseballMoney";
+import { statText } from "../../../../../_utility/baseballStats";
 import type { FAPlayerDetailResponse } from "../../../../../models/baseball/baseballFreeAgencyModels";
+import { SportButton, SportChip } from "../../../../Common/SportKit";
+import { SportFact } from "../../../../Common/SportTable";
+import { SCOUTING_ACTION_COSTS } from "../../../../../_utility/baseballHelpers";
+import { PlayerNote, PlayerPanel, PrecisionNote } from "./playerPanels";
+
+type ScoutAction = "pro_attrs_precise" | "pro_potential_precise";
 
 interface FreeAgencyInfoProps {
   faDetail: FAPlayerDetailResponse;
   scoutingAction: string | null;
-  onScoutFA: (
-    actionType: "pro_attrs_precise" | "pro_potential_precise",
-  ) => void;
+  onScoutFA: (actionType: ScoutAction) => void;
 }
 
-export const FreeAgencyInfo: FC<FreeAgencyInfoProps> = memo(
-  ({ faDetail, scoutingAction, onScoutFA }) => {
-    const { ratings, potentials, scouting, stats_summary, demand, contract_history, auction } =
-      faDetail;
-    const canScoutAttrs = scouting.available_actions.includes(
-      "pro_attrs_precise",
-    );
-    const canScoutPots = scouting.available_actions.includes(
-      "pro_potential_precise",
-    );
-    const attrLabel = scouting.attrs_precise ? "Precise" : "Fuzzed";
-    const potsLabel = scouting.pots_precise ? "Precise" : "Fuzzed";
+const wordsOf = (key: string): string =>
+  key.replace(/_(display|pot)$/, "").replace(/_/g, " ");
 
-    return (
-      <div className="space-y-4">
-        {/* Attributes + Potentials */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Border direction="col" classes="p-3 text-start">
-            <div className="flex items-center justify-between mb-2">
-              <Text variant="h6">Attributes ({attrLabel})</Text>
-              {canScoutAttrs && (
-                <button
-                  className="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/40 px-2 py-0.5 rounded-sm disabled:opacity-40"
-                  onClick={() => onScoutFA("pro_attrs_precise")}
-                  disabled={scoutingAction != null}
-                >
-                  {scoutingAction === "pro_attrs_precise"
-                    ? "..."
-                    : "Scout (15 pts)"}
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
-              {Object.entries(ratings).map(([key, val]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-gray-400 capitalize">
-                    {key.replace(/_display$/, "").replace(/_/g, " ")}
-                  </span>
-                  <span className="font-semibold">{val}</span>
-                </div>
-              ))}
-            </div>
-          </Border>
-          <Border direction="col" classes="p-3 text-start">
-            <div className="flex items-center justify-between mb-2">
-              <Text variant="h6">Potentials ({potsLabel})</Text>
-              {canScoutPots && (
-                <button
-                  className="text-xs bg-blue-600/20 text-blue-400 hover:bg-blue-600/40 px-2 py-0.5 rounded-sm disabled:opacity-40"
-                  onClick={() => onScoutFA("pro_potential_precise")}
-                  disabled={scoutingAction != null}
-                >
-                  {scoutingAction === "pro_potential_precise"
-                    ? "..."
-                    : "Scout (15 pts)"}
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
-              {Object.entries(potentials).map(([key, val]) => (
-                <div key={key} className="flex justify-between">
-                  <span className="text-gray-400 capitalize">
-                    {key.replace(/_pot$/, "").replace(/_/g, " ")}
-                  </span>
-                  <span className="font-semibold">{val ?? "?"}</span>
-                </div>
-              ))}
-            </div>
-          </Border>
+/**
+ * A free agent from his free agency record alone, shown while (or if) his
+ * scouting view has not arrived: ratings, last season, what he is asking.
+ */
+export const FreeAgencyInfo: FC<FreeAgencyInfoProps> = ({ faDetail, scoutingAction, onScoutFA }) => {
+  const { ratings, potentials, scouting, stats_summary, demand, contract_history, auction } = faDetail;
+  const block = (
+    title: string,
+    values: Record<string, string | number | null>,
+    precise: boolean,
+    action: ScoutAction,
+  ) => (
+    <PlayerPanel title={title} aside={<PrecisionNote precise={precise} />}>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs">
+        {Object.entries(values).map(([key, value]) => (
+          <div key={key} className="flex justify-between">
+            <dt className="capitalize text-(--text-muted)">{wordsOf(key)}</dt>
+            <dd className="font-semibold tabular-nums">{value ?? "?"}</dd>
+          </div>
+        ))}
+      </dl>
+      {scouting.available_actions.includes(action) && (
+        <div className="mt-2">
+          <SportButton
+            size="xs"
+            variant="secondary"
+            disabled={scoutingAction !== null}
+            onClick={() => onScoutFA(action)}
+          >
+            {scoutingAction === action
+              ? "Scouting…"
+              : `Scout for precise values · ${SCOUTING_ACTION_COSTS[action] ?? "?"} points`}
+          </SportButton>
         </div>
+      )}
+    </PlayerPanel>
+  );
 
-        {/* Stats Summary */}
-        {(stats_summary.batting || stats_summary.pitching) && (
-          <Border direction="col" classes="p-3 text-start">
-            <Text variant="h6" classes="mb-2">
-              Last Season
-            </Text>
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {block("Ratings", ratings, scouting.attrs_precise, "pro_attrs_precise")}
+        {block("Potential", potentials, scouting.pots_precise, "pro_potential_precise")}
+      </div>
+
+      {(stats_summary.batting || stats_summary.pitching) && (
+        <PlayerPanel title="Last season">
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
             {stats_summary.batting && (
-              <div className="flex flex-wrap gap-x-4 text-sm">
-                <span>{stats_summary.batting.avg} AVG</span>
-                <span>{stats_summary.batting.hr} HR</span>
-                <span>{stats_summary.batting.hits} H</span>
-                <span>{stats_summary.batting.walks} BB</span>
-                <span>{stats_summary.batting.ab} AB</span>
-                <span>{stats_summary.batting.sb} SB</span>
-              </div>
+              <>
+                <SportFact label="AVG">{statText(stats_summary.batting.avg)}</SportFact>
+                <SportFact label="HR">{stats_summary.batting.hr}</SportFact>
+                <SportFact label="H">{stats_summary.batting.hits}</SportFact>
+                <SportFact label="BB">{stats_summary.batting.walks}</SportFact>
+                <SportFact label="AB">{stats_summary.batting.ab}</SportFact>
+                <SportFact label="SB">{stats_summary.batting.sb}</SportFact>
+              </>
             )}
             {stats_summary.pitching && (
-              <div className="flex flex-wrap gap-x-4 text-sm">
-                <span>{stats_summary.pitching.era} ERA</span>
-                <span>
-                  {stats_summary.pitching.wins}W-
-                  {stats_summary.pitching.losses}L
-                </span>
-                <span>{stats_summary.pitching.ip} IP</span>
-                <span>{stats_summary.pitching.so} SO</span>
-                <span>{stats_summary.pitching.bb} BB</span>
-                <span>{stats_summary.pitching.whip} WHIP</span>
-              </div>
+              <>
+                <SportFact label="ERA">{stats_summary.pitching.era}</SportFact>
+                <SportFact label="W-L">
+                  {stats_summary.pitching.wins}-{stats_summary.pitching.losses}
+                </SportFact>
+                <SportFact label="IP">{stats_summary.pitching.ip}</SportFact>
+                <SportFact label="SO">{stats_summary.pitching.so}</SportFact>
+                <SportFact label="BB">{stats_summary.pitching.bb}</SportFact>
+                <SportFact label="WHIP">{stats_summary.pitching.whip}</SportFact>
+              </>
             )}
-          </Border>
-        )}
+          </div>
+        </PlayerPanel>
+      )}
 
-        {/* Demands + Contract History */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {demand && (
-            <Border direction="col" classes="p-3 text-start">
-              <Text variant="h6" classes="mb-2">
-                Demands
-              </Text>
-              <Text variant="small">
-                Min AAV: <strong>{formatMoney(demand.min_aav)}</strong>
-              </Text>
-              <Text variant="small">
-                Years:{" "}
-                <strong>
-                  {demand.min_years}-{demand.max_years ?? 5}
-                </strong>
-              </Text>
-              <Text variant="small">
-                WAR: <strong>{demand.war}</strong>
-              </Text>
-            </Border>
-          )}
-          {contract_history.length > 0 && (
-            <Border direction="col" classes="p-3 text-start">
-              <Text variant="h6" classes="mb-2">
-                Contract History
-              </Text>
-              {contract_history.map((ch, i) => (
-                <Text key={i} variant="small">
-                  {ch.org} - {ch.years}yr, $
-                  {(ch.salary / 1_000_000).toFixed(1)}M/yr
-                  {ch.is_extension ? " (ext)" : ""} — signed {ch.signed_year}
-                </Text>
-              ))}
-            </Border>
-          )}
-        </div>
+      {demand && (
+        <PlayerPanel title="What he is asking">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <SportFact label="At least, a year">{formatMoney(Number(demand.min_aav))}</SportFact>
+            <SportFact label="Years">
+              {demand.min_years} to {demand.max_years ?? 5}
+            </SportFact>
+            <SportFact label="WAR last season">{demand.war}</SportFact>
+          </div>
+        </PlayerPanel>
+      )}
 
-        {/* Auction Status */}
-        {auction && (
-          <Border direction="col" classes="p-3 text-start">
-            <div className="flex items-center gap-2 mb-2">
-              <Text variant="h6">Auction Status</Text>
-              {faPhaseBadge(auction.phase)}
-            </div>
-            <Text variant="small">{auction.offer_count} offer(s)</Text>
-            {auction.competing_teams.length > 0 && (
-              <Text variant="small">
-                Competing: {auction.competing_teams.join(", ")}
-              </Text>
-            )}
-            {auction.my_offer ? (
-              <Text variant="small" classes="text-green-400">
-                Your offer: {auction.my_offer.years}yr, $
-                {auction.my_offer.aav.toLocaleString()} AAV
-              </Text>
-            ) : (
-              <Text variant="small" classes="text-gray-400">
-                No offer submitted
-              </Text>
-            )}
-          </Border>
-        )}
-      </div>
-    );
-  },
-);
+      {contract_history.length > 0 && (
+        <PlayerPanel title="Past contracts">
+          <ul className="flex flex-col gap-1 text-sm">
+            {contract_history.map((deal, index) => (
+              <li key={index}>
+                <span className="font-semibold">{deal.org}</span>, signed {deal.signed_year}:{" "}
+                {deal.years} {deal.years === 1 ? "year" : "years"} at {formatMoney(deal.salary)} a
+                year{deal.is_extension ? " (extension)" : ""}
+              </li>
+            ))}
+          </ul>
+        </PlayerPanel>
+      )}
+
+      {auction && (
+        <PlayerPanel title="Auction" aside={<SportChip>{auction.phase}</SportChip>}>
+          {auction.my_offer ? (
+            <PlayerNote>
+              {auction.offer_count} {auction.offer_count === 1 ? "offer" : "offers"}. Yours:{" "}
+              {auction.my_offer.years} yr, {formatMoney(auction.my_offer.aav)} a year.
+            </PlayerNote>
+          ) : (
+            <PlayerNote>
+              {auction.offer_count} {auction.offer_count === 1 ? "offer" : "offers"}. You have not
+              made one.
+            </PlayerNote>
+          )}
+        </PlayerPanel>
+      )}
+    </div>
+  );
+};

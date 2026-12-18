@@ -42,7 +42,9 @@ import {
   getHCKAICheckPreferenceObject,
   getHCKAIShotPreferenceObject,
   getHCKAISortObject,
+  getHCKForeCheckTriggerObject,
   getHCKGoalieSortObject,
+  getHCKSpecialSituationSystemObject,
   getOffensiveSystemFromMap,
 } from "./useLineupUtils";
 import { getHockeyLetterGrade } from "../../../_utility/getLetterGrade";
@@ -247,7 +249,7 @@ export const LineupPlayer: FC<LineupPlayerProps> = ({
         </div>
         {playerID > 0 && player && (
           <>
-            <div className="grid grid-cols-2 gap-y-2 text-start mb-2">
+            <div className="grid grid-cols-2 gap-y-2 text-center mb-2">
               <Text variant="xs">Archetype: {player.Archetype}</Text>
               <Text variant="xs">
                 Overall: {getHockeyLetterGrade(player.Overall, player.Year)}
@@ -400,7 +402,7 @@ export const LineupPlayer: FC<LineupPlayerProps> = ({
                 </>
               )}
             </div>
-            <div className="flex flex-col gap-y-2 flex-1">
+            <div className="flex flex-col gap-y-2 flex-1 w-full">
               {property !== "GoalieID" &&
                 zoneInputList.map((x) => (
                   <Input
@@ -410,6 +412,7 @@ export const LineupPlayer: FC<LineupPlayerProps> = ({
                     name={x.key}
                     value={player[x.key] as number}
                     onChange={ChangeInput}
+                    classes="w-full"
                   />
                 ))}
               {property === "GoalieID" && (
@@ -472,6 +475,7 @@ interface ShootoutPlayerProps {
   property: string;
   shootoutProperty: string;
   activatePlayer: (player: CollegePlayer | ProfessionalPlayer) => void;
+  canModify?: boolean;
 }
 
 export const ShootoutPlayer: FC<ShootoutPlayerProps> = ({
@@ -485,6 +489,7 @@ export const ShootoutPlayer: FC<ShootoutPlayerProps> = ({
   shootoutProperty,
   lineCategory,
   activatePlayer,
+  canModify = true,
 }) => {
   // if (playerID === 0) {
   //   return <></>;
@@ -543,102 +548,116 @@ export const ShootoutPlayer: FC<ShootoutPlayerProps> = ({
         >
           <Info />
         </Button>
-        <SelectDropdown
-          key={`${property}-${playerID}`}
-          value={selectedOption}
-          onChange={GetValue}
-          options={optionList}
-          placeholder={`${placeHolder}`}
-          styles={{
-            control: (provided, state) => ({
-              ...provided,
-              backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
-              borderColor: state.isFocused ? "#4A90E2" : "#4A5568",
-              color: "#ffffff",
-              width: "15rem",
-              maxWidth: "300px",
-              padding: "0.3rem",
-              boxShadow: state.isFocused ? "0 0 0 1px #4A90E2" : "none",
-              borderRadius: "8px",
-              transition: "all 0.2s ease",
-            }),
-            menu: (provided) => ({
-              ...provided,
-              backgroundColor: "#1a202c",
-              borderRadius: "8px",
-            }),
-            menuList: (provided) => ({
-              ...provided,
-              backgroundColor: "#1a202c",
-              padding: "0",
-            }),
-            option: (provided, state) => ({
-              ...provided,
-              backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
-              color: "#ffffff",
-              padding: "10px",
-              cursor: "pointer",
-            }),
-            singleValue: (provided) => ({
-              ...provided,
-              color: "#ffffff",
-            }),
-            placeholder: (provided) => ({
-              ...provided,
-              color: "#ffffff",
-            }),
-          }}
-        />
+        {canModify ? (
+          <SelectDropdown
+            key={`${property}-${playerID}`}
+            value={selectedOption}
+            onChange={GetValue}
+            options={optionList}
+            placeholder={`${placeHolder}`}
+            styles={{
+              control: (provided, state) => ({
+                ...provided,
+                backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
+                borderColor: state.isFocused ? "#4A90E2" : "#4A5568",
+                color: "#ffffff",
+                width: "15rem",
+                maxWidth: "300px",
+                padding: "0.3rem",
+                boxShadow: state.isFocused ? "0 0 0 1px #4A90E2" : "none",
+                borderRadius: "8px",
+                transition: "all 0.2s ease",
+              }),
+              menu: (provided) => ({
+                ...provided,
+                backgroundColor: "#1a202c",
+                borderRadius: "8px",
+              }),
+              menuList: (provided) => ({
+                ...provided,
+                backgroundColor: "#1a202c",
+                padding: "0",
+              }),
+              option: (provided, state) => ({
+                ...provided,
+                backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
+                color: "#ffffff",
+                padding: "10px",
+                cursor: "pointer",
+              }),
+              singleValue: (provided) => ({
+                ...provided,
+                color: "#ffffff",
+              }),
+              placeholder: (provided) => ({
+                ...provided,
+                color: "#ffffff",
+              }),
+            }}
+          />
+        ) : (
+          <Text variant="small" classes="flex-1 truncate text-left">
+            {player
+              ? `${player.Position} ${player.FirstName} ${player.LastName}`
+              : "Unassigned"}
+          </Text>
+        )}
       </div>
       <div className="flex flex-col w-full">
         <label className="flex items-center min-[1025px]:justify-start mr-2">
           Shot Type {idx}
         </label>
-        <SelectDropdown
-          value={shotTypeSelectedOption}
-          onChange={GetShootoutValue}
-          options={getShootoutOptionList()}
-          placeholder={shootoutPlaceholder}
-          styles={{
-            control: (provided, state) => ({
-              ...provided,
-              backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
-              borderColor: state.isFocused ? "#4A90E2" : "#4A5568",
-              color: "#ffffff",
-              width: "100%",
-              maxWidth: "300px",
-              padding: "0.3rem",
-              boxShadow: state.isFocused ? "0 0 0 1px #4A90E2" : "none",
-              borderRadius: "8px",
-              transition: "all 0.2s ease",
-            }),
-            menu: (provided) => ({
-              ...provided,
-              backgroundColor: "#1a202c",
-              borderRadius: "8px",
-            }),
-            menuList: (provided) => ({
-              ...provided,
-              backgroundColor: "#1a202c",
-              padding: "0",
-            }),
-            option: (provided, state) => ({
-              ...provided,
-              backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
-              color: "#ffffff",
-              padding: "10px",
-              cursor: "pointer",
-            }),
-            singleValue: (provided) => ({
-              ...provided,
-              color: "#ffffff",
-            }),
-            placeholder: (provided) => ({
-              ...provided,
-              color: "#ffffff",
-            }),
-          }}
-        />
+        {canModify ? (
+          <SelectDropdown
+            value={shotTypeSelectedOption}
+            onChange={GetShootoutValue}
+            options={getShootoutOptionList()}
+            placeholder={shootoutPlaceholder}
+            styles={{
+              control: (provided, state) => ({
+                ...provided,
+                backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
+                borderColor: state.isFocused ? "#4A90E2" : "#4A5568",
+                color: "#ffffff",
+                width: "100%",
+                maxWidth: "300px",
+                padding: "0.3rem",
+                boxShadow: state.isFocused ? "0 0 0 1px #4A90E2" : "none",
+                borderRadius: "8px",
+                transition: "all 0.2s ease",
+              }),
+              menu: (provided) => ({
+                ...provided,
+                backgroundColor: "#1a202c",
+                borderRadius: "8px",
+              }),
+              menuList: (provided) => ({
+                ...provided,
+                backgroundColor: "#1a202c",
+                padding: "0",
+              }),
+              option: (provided, state) => ({
+                ...provided,
+                backgroundColor: state.isFocused ? "#2d3748" : "#1a202c",
+                color: "#ffffff",
+                padding: "10px",
+                cursor: "pointer",
+              }),
+              singleValue: (provided) => ({
+                ...provided,
+                color: "#ffffff",
+              }),
+              placeholder: (provided) => ({
+                ...provided,
+                color: "#ffffff",
+              }),
+            }}
+          />
+        ) : (
+          <Text variant="small" classes="text-left">
+            {shootoutPlaceholder}
+          </Text>
+        )}
       </div>
       {player && (
         <div className="grid grid-cols-2 w-[80%]">
@@ -689,7 +708,7 @@ export const LineupHelpModal: FC<HelpModalProps> = ({
 }) => {
   let title = "Lineup Page";
   if (modalAction === InfoType) {
-    title = `${player.ID} ${player.Position} ${player.FirstName} ${player.LastName}`;
+    title = `${player.ID} ${player.Position} ${player.Archetype} ${player.FirstName} ${player.LastName}`;
   } else if (modalAction === Help2) {
     title = `Zone Input Fields`;
   } else if (modalAction === Help3) {
@@ -924,6 +943,27 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
     return getHCKGoalieSortObject(currentGameplan.GoalieSortPreference);
   }, [currentGameplan]);
 
+  const selectedForeCheckTrigger = useMemo(() => {
+    return getHCKForeCheckTriggerObject(currentGameplan.ForeCheckTrigger);
+  }, [currentGameplan]);
+
+  const selectedSpecialSituationSystem = useMemo(() => {
+    return getHCKSpecialSituationSystemObject(
+      currentGameplan.SpecialSituationSystem,
+    );
+  }, [currentGameplan]);
+
+  const updateGameplanFields = useCallback(
+    (patch: Partial<CollegeGameplan & ProGameplan>) => {
+      if (league === SimCHL) {
+        setCurrentGameplan((gp) => new CollegeGameplan({ ...gp, ...patch }));
+      } else {
+        setCurrentGameplan((gp) => new ProGameplan({ ...gp, ...patch }));
+      }
+    },
+    [league],
+  );
+
   const toggleAIGameplan = () => {
     if (league === SimCHL) {
       setCurrentGameplan((gp) => {
@@ -1054,6 +1094,28 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
     [],
   );
 
+  const toggleSystemAdaptation = () => {
+    updateGameplanFields({ SystemAdaptation: !currentGameplan.SystemAdaptation });
+  };
+
+  const GetForeCheckTrigger = useCallback(
+    (opts: SingleValue<SelectOption>) => {
+      if (opts) {
+        updateGameplanFields({ ForeCheckTrigger: Number(opts.value) });
+      }
+    },
+    [updateGameplanFields],
+  );
+
+  const GetSpecialSituationSystem = useCallback(
+    (opts: SingleValue<SelectOption>) => {
+      if (opts) {
+        updateGameplanFields({ SpecialSituationSystem: Number(opts.value) });
+      }
+    },
+    [updateGameplanFields],
+  );
+
   const dropdownOptions = getHCKAIGameplanOptionsOptions();
 
   const save = async () => {
@@ -1182,7 +1244,7 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
         }
       >
         <div className="overflow-y-auto max-h-[60vh] md:max-h-full">
-          <div className="grid grid-cols-2 items-start space-x-2  mb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 items-start gap-2 mb-4">
             <div className="flex flex-row space-x-3">
               <Text>AI Toggle</Text>
               <ToggleSwitch
@@ -1195,6 +1257,13 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
               <ToggleSwitch
                 checked={currentGameplan.LongerPassesEnabled}
                 onChange={toggleLongPasses}
+              />
+            </div>
+            <div className="flex flex-row space-x-3">
+              <Text>System Adaptation</Text>
+              <ToggleSwitch
+                checked={Boolean(currentGameplan.SystemAdaptation)}
+                onChange={toggleSystemAdaptation}
               />
             </div>
           </div>
@@ -1716,6 +1785,28 @@ export const HCKAIGameplanModal: FC<HCKAIGameplanModalProps> = ({
                     color: "#ffffff",
                   }),
                 }}
+              />
+            </div>
+            <div className="flex flex-col w-full">
+              <label className="flex items-center min-[1025px]:justify-start mr-2">
+                Forecheck Trigger
+              </label>
+              <SelectDropdown
+                value={selectedForeCheckTrigger}
+                onChange={GetForeCheckTrigger}
+                options={dropdownOptions.foreCheckTriggerOptions}
+                styles={selectStyles()}
+              />
+            </div>
+            <div className="flex flex-col w-full">
+              <label className="flex items-center min-[1025px]:justify-start mr-2">
+                Special Teams Preset
+              </label>
+              <SelectDropdown
+                value={selectedSpecialSituationSystem}
+                onChange={GetSpecialSituationSystem}
+                options={dropdownOptions.specialSituationSystemOptions}
+                styles={selectStyles()}
               />
             </div>
           </div>

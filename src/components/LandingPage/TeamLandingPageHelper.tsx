@@ -64,6 +64,7 @@ export const getLandingCFBData = (
   collegeNews: NewsLog[],
   cfbRosterMap: Record<number, CollegePlayer[]> | null,
   cfbTeamMap: Record<number, CollegeTeam> | null,
+  ts: any,
 ) => {
   // Team Standings
   const teamStandings = allCFBStandings
@@ -87,7 +88,8 @@ export const getLandingCFBData = (
     const nextMatch = allCollegeGames.filter(
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
-        game.Week === testWeek,
+        game.Week === testWeek &&
+        game.IsSpringGame === ts.CFBSpringGames,
     );
 
     if (nextMatch.length > 0) {
@@ -131,7 +133,9 @@ export const getLandingCFBData = (
   // Team Schedule
   const teamSchedule = allCollegeGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.IsSpringGame === ts.CFBSpringGames,
     )
     .map((game) => ({
       ...game,
@@ -196,6 +200,7 @@ export const getLandingNFLData = (
   proNews: NewsLog[],
   proRosterMap: Record<number, NFLPlayer[]> | null,
   nflTeamMap: Record<number, NFLTeam> | null,
+  ts: any,
 ) => {
   // Team Standings
   const teamStandings = allProStandings
@@ -219,7 +224,8 @@ export const getLandingNFLData = (
     const nextMatch = allProGames.filter(
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
-        game.Week === testWeek,
+        game.Week === testWeek &&
+        game.IsPreseasonGame === ts.NFLPreseason,
     );
 
     if (nextMatch.length > 0) {
@@ -263,7 +269,9 @@ export const getLandingNFLData = (
   // Team Schedule
   const teamSchedule = allProGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.IsPreseasonGame === ts.NFLPreseason,
     )
     .map((game) => ({
       ...game,
@@ -287,8 +295,8 @@ export const getLandingNFLData = (
 
   // Team Injuries
   const teamInjuries =
-    proRosterMap && team.ID
-      ? proRosterMap[team.ID]?.filter((player) => player.IsInjured) || []
+    proRosterMap && team?.ID && proRosterMap[team.ID]
+      ? proRosterMap[team.ID].filter((player) => player.IsInjured)
       : [];
 
   // Team News
@@ -356,6 +364,7 @@ export const getLandingCBBData = (
     const nextMatch = allCBBGames.filter(
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.SeasonID === timestamp.SeasonID &&
         game.Week === testWeek &&
         game.MatchOfWeek === nextGameDay,
     );
@@ -401,8 +410,11 @@ export const getLandingCBBData = (
   // Team Schedule
   const teamSchedule = allCBBGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.SeasonID === timestamp.SeasonID,
     )
+    .sort((a, b) => a.Week - b.Week)
     .map((game) => ({
       ...game,
       HomeTeamAbbr: teamAbbrMap.get(game.HomeTeamID),
@@ -494,6 +506,7 @@ export const getLandingNBAData = (
     const nextMatch = allNBAGames.filter(
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.SeasonID === timestamp.SeasonID &&
         game.Week === testWeek &&
         game.MatchOfWeek === nextGameDay,
     );
@@ -539,8 +552,11 @@ export const getLandingNBAData = (
   // Team Schedule
   const teamSchedule = allNBAGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.SeasonID === timestamp.SeasonID,
     )
+    .sort((a, b) => a.Week - b.Week)
     .map((game) => ({
       ...game,
       HomeTeamAbbr: teamAbbrMap.get(game.HomeTeamID),
@@ -637,7 +653,8 @@ export const getLandingCHLData = (
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
         game.Week === testWeek &&
-        game.GameDay === nextGameDay,
+        game.GameDay === nextGameDay &&
+        game.IsPreseason === timestamp.IsPreseason,
     );
 
     if (nextMatch.length > 0) {
@@ -681,7 +698,9 @@ export const getLandingCHLData = (
   // Team Schedule
   const teamSchedule = allCHLGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.IsPreseason === timestamp.IsPreseason,
     )
     .map((game) => ({
       ...game,
@@ -778,7 +797,8 @@ export const getLandingPHLData = (
       (game) =>
         (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
         game.Week === testWeek &&
-        game.GameDay === nextGameDay,
+        game.GameDay === nextGameDay &&
+        game.IsPreseason === timestamp.IsPreseason,
     );
 
     if (nextMatch.length > 0) {
@@ -822,7 +842,9 @@ export const getLandingPHLData = (
   // Team Schedule
   const teamSchedule = allPHLGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.IsPreseason === timestamp.IsPreseason,
     )
     .map((game) => ({
       ...game,
@@ -979,7 +1001,7 @@ export const getLandingBoxStats = (
         firstName: teamStats.TopSaves?.FirstName,
         lastName: teamStats.TopSaves?.LastName,
         position: teamStats.TopSaves?.Position,
-        topStat: teamStats.TopSaves?.SeasonStats?.Points,
+        topStat: teamStats.TopSaves?.SeasonStats?.Saves,
         bottomStat: ConvertTimeOnIce(
           teamStats.TopSaves?.SeasonStats?.TimeOnIce,
         ).toFixed(1),

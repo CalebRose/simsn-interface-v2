@@ -1,5 +1,5 @@
-import React, { useCallback } from "react";
-import { League } from "../../../_constants/constants";
+import React, { useCallback, useMemo } from "react";
+import { League, SimNBA } from "../../../_constants/constants";
 import { Text } from "../../../_design/Typography";
 import { DraftStateObj } from "../hooks/useDraftState";
 import { Button } from "../../../_design/Buttons";
@@ -26,8 +26,10 @@ interface DraftAdminBoardProps {
   startDraft: () => Promise<void>;
   pauseDraft: () => Promise<void>;
   handleExportDraft: () => Promise<void>;
-  handleOpenAdminProposalsModal: () => void;
-  approvedRequestsCount: number;
+  handleOpenAdminProposalsModal?: () => void;
+  approvedRequestsCount?: number;
+  canTrade?: boolean;
+  realignOrder: () => Promise<void>;
 }
 
 export const DraftAdminBoard: React.FC<DraftAdminBoardProps> = ({
@@ -44,9 +46,24 @@ export const DraftAdminBoard: React.FC<DraftAdminBoardProps> = ({
   pauseDraft,
   handleExportDraft,
   handleOpenAdminProposalsModal,
-  approvedRequestsCount,
+  approvedRequestsCount = 0,
+  canTrade = false,
+  realignOrder,
 }) => {
-  const draftPickOptions = getDraftPickOptions(league);
+  const draftRound = useMemo(() => {
+    return draftState.currentRound;
+  }, [draftState]);
+
+  const totalNumberOfPicksInRound = useMemo(() => {
+    const draftPickMap = draftState.allDraftPicks;
+    const picksInRound = draftPickMap[draftRound] || [];
+    return picksInRound.length;
+  }, [draftState, draftRound]);
+
+  const draftPickOptions = getDraftPickOptions(
+    league,
+    totalNumberOfPicksInRound,
+  );
   const draftRoundOptions = getDraftRoundOptions();
 
   const selectDraftPickOption = async (opt: SingleValue<SelectOption>) => {
@@ -89,6 +106,13 @@ export const DraftAdminBoard: React.FC<DraftAdminBoardProps> = ({
 
     await handleManualDraftStateUpdate({ allDraftPicks: draftPickMap });
   }, [draftState, handleManualDraftStateUpdate]);
+
+  const totalRounds = useMemo(() => {
+    if (league === SimNBA) {
+      return 2;
+    }
+    return 7;
+  }, [league]);
 
   return (
     <>
@@ -158,6 +182,16 @@ export const DraftAdminBoard: React.FC<DraftAdminBoardProps> = ({
               Resync
             </Button>
           </div>
+          {/* <div className="flex flex-col">
+            <Text variant="body-small">Realign Order</Text>
+            <Button
+              disabled={draftState.currentPick > 1}
+              variant="success"
+              onClick={realignOrder}
+            >
+              Realign
+            </Button>
+          </div> */}
           <div className="flex flex-col">
             <Text variant="body-small">Start Draft</Text>
             <Button
@@ -197,28 +231,31 @@ export const DraftAdminBoard: React.FC<DraftAdminBoardProps> = ({
             <Text variant="body-small">Export Draft</Text>
             <Button
               disabled={
-                draftState.currentRound < 8 || draftState.exportComplete
+                draftState.currentRound < totalRounds ||
+                draftState.exportComplete
               }
               onClick={handleExportDraft}
             >
               Export
             </Button>
           </div>
-          <div className="flex flex-col">
-            <Text variant="body-small">Draft Trades</Text>
-            <Button
-              disabled={!draftState.isPaused}
-              onClick={handleOpenAdminProposalsModal}
-              classes="relative"
-            >
-              Process Trades
-              {approvedRequestsCount > 0 && (
-                <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-                  {approvedRequestsCount}
-                </span>
-              )}
-            </Button>
-          </div>
+          {canTrade && (
+            <div className="flex flex-col">
+              <Text variant="body-small">Draft Trades</Text>
+              <Button
+                disabled={!draftState.isPaused}
+                onClick={handleOpenAdminProposalsModal}
+                classes="relative"
+              >
+                Process Trades
+                {approvedRequestsCount > 0 && (
+                  <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+                    {approvedRequestsCount}
+                  </span>
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </>

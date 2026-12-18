@@ -4,14 +4,16 @@ import { League, ModalAction } from "../../../_constants/constants";
 import { ProfessionalTeam } from "../../../models/hockeyModels";
 import { DraftPickCard } from "./DraftPick";
 import { NFLTeam } from "../../../models/footballModels";
+import { NBATeam } from "../../../models/basketballModels";
 
 interface BigDraftBoardProps {
   league: League;
   backgroundColor: string;
   draftPicks: DraftPick[];
-  selectedTeam: ProfessionalTeam | NFLTeam | null;
+  selectedTeam: ProfessionalTeam | NFLTeam | NBATeam | null;
   draftablePlayerMap: Record<number, Draftee>;
   currentPick: DraftPick | null;
+  currentRoundPickCount?: number;
   handlePlayerModal?: (action: ModalAction, player: Draftee) => void;
 }
 
@@ -22,6 +24,7 @@ export const BigDraftBoard: React.FC<BigDraftBoardProps> = ({
   selectedTeam,
   draftablePlayerMap,
   currentPick,
+  currentRoundPickCount,
   handlePlayerModal,
 }) => {
   return (
@@ -37,6 +40,7 @@ export const BigDraftBoard: React.FC<BigDraftBoardProps> = ({
             userTeamId={selectedTeam?.ID}
             league={league}
             currentPick={currentPick}
+            currentRoundPickCount={currentRoundPickCount}
             view="bigboard"
             draftablePlayerMap={draftablePlayerMap}
             handlePlayerModal={handlePlayerModal}

@@ -36,7 +36,7 @@ import {
   getCFBCrootAttributes,
 } from "../../Team/TeamPageUtils";
 import { Input } from "../../../_design/Inputs";
-import { Button, ButtonGroup } from "../../../_design/Buttons";
+import { Button, ButtonGrid, ButtonGroup } from "../../../_design/Buttons";
 import {
   Croot as BasketballCroot,
   RecruitPlayerProfile as BasketballCrootProfile,
@@ -57,10 +57,8 @@ import {
 import { getLogo } from "../../../_utility/getLogo";
 import { Logo } from "../../../_design/Logo";
 import {
-  CalculateAdjustedCFBPoints,
   isBadFit,
   isGoodFit,
-  ValidateAffinity,
   ValidateCloseToHome,
 } from "../../../_helper/recruitingHelper";
 import { CFBRecruitingPrefLabel } from "./RecruitingPrefColumn";
@@ -72,7 +70,7 @@ const getRecruitProfileColumns = (
 ) => {
   if (league === SimCHL) {
     let columns: { header: string; accessor: string }[] = [
-      { header: "ID", accessor: "" },
+      { header: "ID", accessor: "ID" },
       { header: "Name", accessor: "LastName" },
       { header: "Pos", accessor: "Position" },
       { header: "Arch", accessor: "Archetype" },
@@ -117,8 +115,8 @@ const getRecruitProfileColumns = (
       ]);
     } else if (!isMobile && category === Preferences) {
       columns = columns.concat([
-        { header: "Off.", accessor: "" },
-        { header: "Def.", accessor: "" },
+        { header: "Off.", accessor: "OffFit" },
+        { header: "Def.", accessor: "DefFit" },
         { header: "Prog.", accessor: "ProgramPref" },
         { header: "Prof. Dev.", accessor: "ProfDevPref" },
         { header: "Trad.", accessor: "TraditionsPref" },
@@ -133,8 +131,9 @@ const getRecruitProfileColumns = (
     columns = columns.concat([
       { header: "Status", accessor: "RecruitingStatus" },
       { header: "Leaders", accessor: "lead" },
-      { header: "Add Points", accessor: "CurrentWeeksPoints" },
-      { header: "Mod.", accessor: "ModifiedPoints" },
+      { header: "Add Points", accessor: "" },
+      { header: "Streak", accessor: "SpendingCount" },
+      { header: "Mod.", accessor: "Modifier" },
       { header: "Total", accessor: "TotalPoints" },
       { header: "Actions", accessor: "actions" },
     ]);
@@ -142,7 +141,7 @@ const getRecruitProfileColumns = (
   }
   if (league === SimCFB) {
     let columns: { header: string; accessor: string }[] = [
-      { header: "ID", accessor: "" },
+      { header: "ID", accessor: "ID" },
       { header: "Name", accessor: "LastName" },
       { header: "Pos", accessor: "Position" },
       { header: "Arch", accessor: "Archetype" },
@@ -151,7 +150,6 @@ const getRecruitProfileColumns = (
     if (!isMobile && category === Attributes) {
       columns = columns.concat([
         { header: "City", accessor: "City" },
-        { header: "HS", accessor: "HighSchool" },
         { header: "State", accessor: "State" },
         { header: "Ovr", accessor: "OverallGrade" },
         { header: "Pot", accessor: "PotentialGrade" },
@@ -180,8 +178,9 @@ const getRecruitProfileColumns = (
 
     columns = columns.concat([
       { header: "Leaders", accessor: "lead" },
-      { header: "Add Points", accessor: "CurrentWeeksPoints" },
-      { header: "Mod.", accessor: "ModifiedPoints" },
+      { header: "Add Points", accessor: "AddedPoints" },
+      { header: "Streak", accessor: "SpendingCount" },
+      { header: "Mod.", accessor: "PreferenceModifier" },
       { header: "Total", accessor: "TotalPoints" },
       { header: "Actions", accessor: "actions" },
     ]);
@@ -189,7 +188,7 @@ const getRecruitProfileColumns = (
   }
   if (league === SimCBB) {
     let columns: { header: string; accessor: string }[] = [
-      { header: "ID", accessor: "" },
+      { header: "ID", accessor: "ID" },
       { header: "Name", accessor: "LastName" },
       { header: "Pos", accessor: "Position" },
       { header: "Arch", accessor: "Archetype" },
@@ -202,6 +201,7 @@ const getRecruitProfileColumns = (
         { header: "Mid", accessor: "Shooting2" },
         { header: "3pt", accessor: "Shooting3" },
         { header: "FT", accessor: "FreeThrow" },
+        { header: "BIQ", accessor: "BasketballIQ" },
         { header: "Agi", accessor: "Agility" },
         { header: "BW", accessor: "Ballwork" },
         { header: "ST", accessor: "Stealing" },
@@ -228,8 +228,9 @@ const getRecruitProfileColumns = (
     columns = columns.concat([
       { header: "Status", accessor: "RecruitingStatus" },
       { header: "Leaders", accessor: "lead" },
-      { header: "Add Points", accessor: "CurrentWeeksPoints" },
-      { header: "Mod.", accessor: "ModifiedPoints" },
+      { header: "Add Points", accessor: "AddedPoints" },
+      { header: "Streak", accessor: "SpendingCount" },
+      { header: "Mod.", accessor: "Modifier" },
       { header: "Total", accessor: "TotalPoints" },
       { header: "Actions", accessor: "actions" },
     ]);
@@ -358,7 +359,7 @@ export const CHLProfileRow: FC<CHLProfileRowProps> = ({
 
   return (
     <div
-      className="table-row border-b dark:border-gray-700 text-left"
+      className="table-row border-b dark:border-gray-700 text-start"
       style={{ backgroundColor }}
     >
       <TableCell>
@@ -484,6 +485,9 @@ export const CHLProfileRow: FC<CHLProfileRowProps> = ({
             onChange={onPointsChange}
           />
         </div>
+      </TableCell>
+      <TableCell>
+        <span className={`text-xs`}>{profile.SpendingCount}</span>
       </TableCell>
       <TableCell>
         <span className={`text-xs`}>{modValue.toFixed(2)}</span>
@@ -651,9 +655,6 @@ export const CFBProfileRow: FC<CFBProfileRowProps> = ({
             <span className={`text-xs`}>{croot.City}</span>
           </TableCell>
           <TableCell>
-            <span className={`text-xs`}>{croot.HighSchool}</span>
-          </TableCell>
-          <TableCell>
             <span className={`text-xs`}>{annotateRegion(croot.State)}</span>
           </TableCell>
           <TableCell>
@@ -818,18 +819,22 @@ export const CFBProfileRow: FC<CFBProfileRowProps> = ({
         </div>
       </TableCell>
       <TableCell>
+        <span className={`text-xs`}>{profile.SpendingCount}</span>
+      </TableCell>
+      <TableCell>
         <span className={`text-xs`}>{recruitModifier.toFixed(3)}</span>
       </TableCell>
       <TableCell>
         <span className={`text-xs`}>{profile.TotalPoints.toFixed(3)}</span>
       </TableCell>
       <TableCell>
-        <ButtonGroup classes="flex-nowrap">
+        <ButtonGrid classes="">
           <Button
             variant={toggleVariant as ButtonColor}
             size="xs"
             onClick={toggleScholarship}
             disabled={profile.ScholarshipRevoked}
+            classes="flex items-center justify-center"
           >
             {profile.ScholarshipRevoked ? <SadFace /> : <Scholarship />}
           </Button>
@@ -837,10 +842,11 @@ export const CFBProfileRow: FC<CFBProfileRowProps> = ({
             variant="danger"
             size="xs"
             onClick={() => openModal(RemoveRecruitType, croot)}
+            classes="flex items-center justify-center"
           >
             <TrashCan />
           </Button>
-        </ButtonGroup>
+        </ButtonGrid>
       </TableCell>
     </div>
   );
@@ -878,21 +884,17 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
         : "secondary";
 
   // 3) Compute modifier
-  let modifier = 1.0;
-  if (profile.HasStateBonus) {
-    modifier += 0.25;
-  }
-  if (profile.HasRegionBonus) {
-    modifier += 0.15;
-  }
-  let modValue = profile.CurrentWeeksPoints * modifier;
+
+  const modValue = useMemo(() => {
+    return profile.Modifier;
+  }, [profile]);
 
   const scoutCount = useMemo(() => {
     let count = 0;
     if (profile.InsideShooting) {
       count++;
     }
-    if (profile.MidRangeShooting) {
+    if (profile.MidrangeShooting) {
       count++;
     }
     if (profile.ThreePointShooting) {
@@ -922,11 +924,18 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
     if (profile.Blocking) {
       count++;
     }
+    if (profile.BasketballIQ) {
+      count++;
+    }
     if (profile.Potential) {
       count++;
     }
     return count;
   }, [profile]);
+
+  const scoutingPointsRemaining = useMemo(() => {
+    return teamProfile.WeeklyScoutingPoints;
+  }, [teamProfile]);
 
   // 4) Change handler
   const onPointsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1029,6 +1038,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("InsideShooting")}
                 >
                   ?
@@ -1044,6 +1054,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("MidRangeShooting")}
                 >
                   ?
@@ -1059,6 +1070,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("ThreePointShooting")}
                 >
                   ?
@@ -1074,7 +1086,24 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("FreeThrow")}
+                >
+                  ?
+                </Button>
+              )}
+            </span>
+          </TableCell>
+          <TableCell>
+            <span className={`text-xs`}>
+              {profile.BasketballIQ ? (
+                croot.BasketballIQ
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
+                  onClick={() => scoutAttribute("BasketballIQ")}
                 >
                   ?
                 </Button>
@@ -1089,6 +1118,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("Agility")}
                 >
                   ?
@@ -1104,6 +1134,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("Ballwork")}
                 >
                   ?
@@ -1119,6 +1150,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("Stealing")}
                 >
                   ?
@@ -1134,6 +1166,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("Blocking")}
                 >
                   ?
@@ -1149,6 +1182,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("Rebounding")}
                 >
                   ?
@@ -1164,6 +1198,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("InteriorDefense")}
                 >
                   ?
@@ -1179,6 +1214,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                 <Button
                   variant="secondary"
                   size="xs"
+                  disabled={scoutingPointsRemaining <= 0}
                   onClick={() => scoutAttribute("PerimeterDefense")}
                 >
                   ?
@@ -1195,6 +1231,7 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
                   <Button
                     variant="secondary"
                     size="xs"
+                    disabled={scoutingPointsRemaining <= 0}
                     onClick={() => scoutAttribute("Potential")}
                   >
                     ?
@@ -1258,6 +1295,9 @@ export const CBBProfileRow: FC<CBBProfileRowProps> = ({
             onChange={onPointsChange}
           />
         </div>
+      </TableCell>
+      <TableCell>
+        <span className={`text-xs`}>{profile.SpendingCount}</span>
       </TableCell>
       <TableCell>
         <span className={`text-xs`}>{modValue.toFixed(3)}</span>

@@ -84,7 +84,7 @@ export const useFootballStats = () => {
   const [selectedLeagueOption, setSelectedLeagueOption] = useState<number>(1);
   const [selectedWeek, setSelectedWeek] = useState<number>(2501);
   const [selectedSeason, setSelectedSeason] = useState<number>(
-    cfb_Timestamp!.CollegeSeasonID,
+    cfb_Timestamp?.CollegeSeasonID ?? 0,
   ); // SEASON ID
   const [selectedTeams, setSelectedTeams] = useState<string[]>([]);
   const [selectedConferences, setSelectedConferences] = useState<string[]>([]);
@@ -118,42 +118,50 @@ export const useFootballStats = () => {
     } else if (selectedLeague === SimNFL) {
       return nflPlayerMap;
     }
-    return [];
+    return {};
   }, [selectedLeague, cfbPlayerMap, nflPlayerMap]);
 
   const teamMap = useMemo(() => {
-    if (selectedLeague === SimCFB) {
+    if (selectedLeague === SimCFB && cfbTeamMap) {
+      if (!cfbTeamMap) return {};
       return cfbTeamMap!!;
     }
-    return proTeamMap!!;
+    if (selectedLeague === SimNFL && proTeamMap) {
+      if (!proTeamMap) return {};
+      return proTeamMap!!;
+    }
+    return {};
   }, [selectedLeague, cfbTeamMap, proTeamMap]);
 
   const selectedStats = useMemo(() => {
-    if (selectedLeague === SimCFB) {
-      return GetFBACollegeStats(
-        statsView,
-        statsType,
-        selectedWeek,
-        selectedSeason,
-        cfbPlayerGameStatsMap,
-        cfbPlayerSeasonStatsMap,
-        cfbTeamGameStatsMap,
-        cfbTeamSeasonStatsMap,
-      );
-    }
-    if (selectedLeague === SimNFL) {
-      return GetFBAProStats(
-        statsView,
-        statsType,
-        selectedWeek,
-        selectedSeason,
-        nflPlayerGameStatsMap,
-        nflPlayerSeasonStatsMap,
-        nflTeamGameStatsMap,
-        nflTeamSeasonStatsMap,
-      );
-    }
-    return [];
+    const stats = (() => {
+      if (selectedLeague === SimCFB) {
+        return GetFBACollegeStats(
+          statsView,
+          statsType,
+          selectedWeek,
+          selectedSeason,
+          cfbPlayerGameStatsMap ?? {},
+          cfbPlayerSeasonStatsMap ?? {},
+          cfbTeamGameStatsMap ?? {},
+          cfbTeamSeasonStatsMap ?? {},
+        );
+      }
+      if (selectedLeague === SimNFL) {
+        return GetFBAProStats(
+          statsView,
+          statsType,
+          selectedWeek,
+          selectedSeason,
+          nflPlayerGameStatsMap ?? {},
+          nflPlayerSeasonStatsMap ?? {},
+          nflTeamGameStatsMap ?? {},
+          nflTeamSeasonStatsMap ?? {},
+        );
+      }
+      return [];
+    })();
+    return (stats ?? []).filter((s: any) => s != null);
   }, [
     selectedLeague,
     statsView,
@@ -193,6 +201,7 @@ export const useFootballStats = () => {
 
   const teamOptions = useMemo(() => {
     if (selectedLeague === SimCFB) {
+      if (!cfbTeamMap) return [];
       return GetFilteredCFBTeamOptions(
         selectedLeagueOption,
         cfbTeamOptions,

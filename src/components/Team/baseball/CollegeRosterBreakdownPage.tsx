@@ -29,22 +29,19 @@ import "./baseballMobile.css";
 // Constants
 // ═══════════════════════════════════════════════
 
-/** Combine RS + non-RS into 4 base class buckets. */
-const BASE_CLASSES = ["FR", "SO", "JR", "SR"] as const;
+/** The five classes: college is five seasons of eligibility, with no redshirt. */
+const BASE_CLASSES = ["FR", "SO", "JR", "SR", "GR"] as const;
 const BASE_CLASS_LABELS: Record<string, string> = {
   FR: "Freshmen",
   SO: "Sophomores",
   JR: "Juniors",
   SR: "Seniors",
+  GR: "Graduates",
 };
 
-/** Map any class abbrev (e.g. "RS JR") to its base bucket ("JR"). */
-const toBaseClass = (abbrev: string): string => {
-  for (const base of BASE_CLASSES) {
-    if (abbrev === base || abbrev === `RS ${base}`) return base;
-  }
-  return "SR"; // fallback
-};
+/** A class abbreviation as one of the five buckets. */
+const toBaseClass = (abbrev: string): string =>
+  (BASE_CLASSES as readonly string[]).includes(abbrev) ? abbrev : "GR";
 
 const td = "px-2 py-1.5 text-sm whitespace-nowrap";
 const th =
@@ -120,13 +117,6 @@ const PlayerRow = ({
         </span>
       </td>
       <td className={`${td} text-center`}>
-        {p.contract?.is_extension && (
-          <span className="inline-block px-1.5 py-0.5 rounded-sm text-xs bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
-            RS
-          </span>
-        )}
-      </td>
-      <td className={`${td} text-center`}>
         {eligible && (
           <span className="inline-block px-1.5 py-0.5 rounded-sm text-xs bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 font-medium">
             Eligible
@@ -144,16 +134,7 @@ const PlayerRow = ({
 // Sort logic
 // ═══════════════════════════════════════════════
 
-const CLASS_SORT_ORDER = [
-  "FR",
-  "RS FR",
-  "SO",
-  "RS SO",
-  "JR",
-  "RS JR",
-  "SR",
-  "RS SR",
-];
+const CLASS_SORT_ORDER: readonly string[] = BASE_CLASSES;
 
 const resolveSortValue = (p: Player, key: string): string | number => {
   switch (key) {
@@ -395,17 +376,18 @@ export const CollegeRosterBreakdownPage = () => {
     return Object.values(pageRosterMap).flat();
   }, [pageRosterMap]);
 
-  /** 4 combined class buckets: FR (incl RS FR), SO, JR, SR */
+  /** The five class buckets: FR, SO, JR, SR, GR */
   const classBuckets = useMemo(() => {
     const buckets: Record<string, Player[]> = {
       FR: [],
       SO: [],
       JR: [],
       SR: [],
+      GR: [],
     };
     for (const p of allPlayers) {
       const cy = getClassYear(p.contract);
-      const base = toBaseClass(cy.abbrev || "SR");
+      const base = toBaseClass(cy.abbrev || "GR");
       buckets[base].push(p);
     }
     return BASE_CLASSES.map((key) => ({
@@ -493,7 +475,7 @@ export const CollegeRosterBreakdownPage = () => {
               Loading roster...
             </Text>
           ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-3">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-8 gap-3">
               {classBuckets.map((b) => (
                 <div
                   key={b.key}
@@ -587,7 +569,6 @@ export const CollegeRosterBreakdownPage = () => {
                       sortConfig={sortConfig}
                       onSort={handleSort}
                     />
-                    <th className={`${th} text-center`}>RS</th>
                     <SortHeader
                       label="Draft"
                       sortKey="eligible"
@@ -601,7 +582,7 @@ export const CollegeRosterBreakdownPage = () => {
                   {sortedPlayers.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={9}
+                        colSpan={8}
                         className={`${td} text-center text-gray-400 py-8`}
                       >
                         No players found.

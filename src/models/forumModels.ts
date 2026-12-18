@@ -49,7 +49,12 @@ export interface RichTextDocument {
 // Forum
 // ─────────────────────────────────────────────
 
-export type ForumVisibility = "public" | "members" | "admin_only";
+export type ForumVisibility =
+  | "guest"
+  | "public"
+  | "subscriber"
+  | "members"
+  | "admin_only";
 export type ForumType = "top_level" | "subforum";
 
 export interface Forum {
@@ -61,6 +66,7 @@ export interface Forum {
   description?: string;
   sortOrder: number;
   visibility: ForumVisibility;
+  subscribersCanPost?: boolean;
   isLocked: boolean;
   threadCount: number;
   postCount: number;
@@ -88,6 +94,16 @@ export interface ThreadAuthor {
   username: string;
   displayName: string;
   logoUrl?: string;
+  role?: ForumRole;
+  league?: string;
+  forumAchievements?: ForumAchievementBadge[];
+}
+
+export interface ForumAchievementBadge {
+  id: string;
+  title: string;
+  league: string;
+  description: string;
 }
 
 export interface Thread {
@@ -132,6 +148,9 @@ export interface PostAuthor {
   username: string;
   displayName: string;
   logoUrl?: string;
+  role?: ForumRole;
+  league?: string;
+  forumAchievements?: ForumAchievementBadge[];
 }
 
 export interface PostMention {
@@ -382,6 +401,15 @@ export interface ThreadFilters {
   showPinned?: boolean;
 }
 
+export interface ThreadSearchParams {
+  /** Single forum/subforum id, or multiple ids (parent + children) to search a whole category */
+  forumIds?: string[];
+  authorUid?: string;
+  /** Case-sensitive "starts with" match against thread title */
+  titlePrefix?: string;
+  pageSize?: number;
+}
+
 export interface PostCursor {
   threadId: string;
   startAfterDoc?: unknown;
@@ -392,7 +420,19 @@ export interface PostCursor {
 // User forum role helpers
 // ─────────────────────────────────────────────
 
-export type ForumRole = "guest" | "member" | "commissioner" | "admin";
+export type ForumRole =
+  | "guest"
+  | "subscriber"
+  | "member"
+  | "commissioner"
+  | "admin";
+
+/** Role and league captured on an author snapshot when a thread or post is written. */
+export interface AuthorBadgeInfo {
+  role?: ForumRole;
+  league?: string;
+  forumAchievements?: ForumAchievementBadge[];
+}
 
 export interface ForumPermissions {
   canRead: boolean;
@@ -448,4 +488,21 @@ export interface CreateReportDTO {
   reportedUsername: string;
   category: ReportCategory;
   reason: string;
+}
+
+// ─────────────────────────────────────────────
+// User Achievements
+// ─────────────────────────────────────────────
+
+export interface Achievement {
+  id: string;
+  userId: string;
+  createdAt: Timestamp;
+  title: string;
+  league: string;
+  teamId: number;
+  seasonId: number;
+  description: string;
+  achievementTypeID?: number;
+  oneTime?: boolean;
 }

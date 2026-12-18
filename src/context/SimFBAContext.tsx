@@ -154,6 +154,7 @@ interface SimFBAContextProps {
   proInjuryReport: NFLPlayer[];
   practiceSquadPlayers: NFLPlayer[];
   freeAgents: NFLPlayer[];
+  udfas: NFLPlayer[];
   waiverPlayers: NFLPlayer[];
   proNews: NewsLog[];
   allProGames: NFLGame[];
@@ -310,9 +311,12 @@ interface SimFBAContextProps {
   exportNFLFreeAgents: () => Promise<void>;
   nflUDFABoard: NFLUDFABoard | null;
   getUDFABoard: (teamID: number) => Promise<void>;
+  processUDFAs: () => Promise<void>;
   addPlayerToUDFABoard: (player: any) => Promise<void>;
   saveUDFABoard: (board: any) => Promise<void>;
   removePlayerFromUDFABoard: (profileID: number) => Promise<void>;
+  collegeStandingsMapBySeason: Record<number, CollegeStandings[]>;
+  proStandingsMapBySeason: Record<number, NFLStandings[]>;
 }
 
 // ✅ Initial Context State
@@ -376,6 +380,7 @@ const defaultContext: SimFBAContextProps = {
   topNFLRushers: [],
   topNFLReceivers: [],
   freeAgents: [],
+  udfas: [],
   waiverPlayers: [],
   nflDraftees: [],
   collegePolls: [],
@@ -487,6 +492,9 @@ const defaultContext: SimFBAContextProps = {
   addPlayerToUDFABoard: async () => {},
   saveUDFABoard: async () => {},
   removePlayerFromUDFABoard: async () => {},
+  processUDFAs: async () => {},
+  collegeStandingsMapBySeason: {},
+  proStandingsMapBySeason: {},
 };
 
 export const SimFBAContext = createContext<SimFBAContextProps>(defaultContext);
@@ -620,22 +628,22 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
   >({});
   const [cfbTeamGameStatsMap, setCfbTeamGameStats] = useState<
     Record<number, CollegeTeamStats[]>
-  >([]);
+  >({});
   const [cfbTeamSeasonStatsMap, setCfbTeamSeasonStats] = useState<
     Record<number, CollegeTeamSeasonStats[]>
-  >([]);
+  >({});
   const [nflPlayerGameStatsMap, setNflPlayerGameStats] = useState<
     Record<number, NFLPlayerStats[]>
-  >([]);
+  >({});
   const [nflPlayerSeasonStatsMap, setNflPlayerSeasonStats] = useState<
     Record<number, NFLPlayerSeasonStats[]>
-  >([]);
+  >({});
   const [nflTeamGameStatsMap, setNflTeamGameStats] = useState<
     Record<number, NFLTeamStats[]>
-  >([]);
+  >({});
   const [nflTeamSeasonStatsMap, setNflTeamSeasonStats] = useState<
     Record<number, NFLTeamSeasonStats[]>
-  >([]);
+  >({});
   const [collegeGameplanMap, setCollegeGameplanMap] = useState<
     Record<number, CollegeGameplan | null>
   >({});
@@ -648,47 +656,10 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
     null,
   );
   const [freeAgents, setFreeAgents] = useState<NFLPlayer[]>([]);
+  const [udfas, setUDFAs] = useState<NFLPlayer[]>([]);
   const [waiverPlayers, setWaiverPlayers] = useState<NFLPlayer[]>([]);
   const [nflDraftees, setNFLDraftees] = useState<NFLDraftee[]>([]);
   const [nflUDFABoard, setNflUDFABoard] = useState<NFLUDFABoard | null>(null);
-
-  const getUDFABoard = async (teamID: number) => {
-    try {
-      const res = await DraftService.GetUDFABoard(teamID);
-      setNflUDFABoard(new NFLUDFABoard(res));
-    } catch (e) {
-      console.error("Could not fetch UDFA Board", e);
-      // Fallback: Set an empty board so the loading spinner stops!
-      setNflUDFABoard(new NFLUDFABoard({ TeamID: teamID, Profiles: [] }));
-    }
-  };
-
-  const addPlayerToUDFABoard = async (player: any) => {
-    if (!nflTeam) return;
-    const dto = {
-      PlayerID: player.ID,
-      PlayerName: `${player.FirstName} ${player.LastName}`,
-      Position: player.Position,
-      TeamID: nflTeam.ID,
-      TeamAbbr: nflTeam.TeamAbbr,
-      Points: 1,
-    };
-    await DraftService.AddPlayerToUDFABoard(dto);
-    await getUDFABoard(nflTeam.ID);
-    enqueueSnackbar("Added to UDFA Board", { variant: "success" });
-  };
-
-  const saveUDFABoard = async (board: any) => {
-    await DraftService.SaveUDFABoard(board);
-    setNflUDFABoard(board);
-    enqueueSnackbar("Bids Saved", { variant: "success" });
-  };
-
-  const removePlayerFromUDFABoard = async (profileID: number) => {
-    await DraftService.RemovePlayerFromUDFABoard(profileID);
-    if (nflTeam) await getUDFABoard(nflTeam.ID);
-    enqueueSnackbar("Removed from Board", { variant: "info" });
-  };
   const [collegePolls, setCollegePolls] = useState<CollegePollOfficial[]>([]);
   const [collegePollSubmission, setCollegePollSubmission] =
     useState<CollegePollSubmission>({} as CollegePollSubmission);
@@ -886,11 +857,13 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
 
   const getBootstrapTeamData = async () => {
     const res = await BootstrapService.GetFBABootstrapTeamData();
-    setCFBTeams(res.AllCollegeTeams);
-    setNFLTeams(res.AllProTeams);
+    const allCollegeTeams: CollegeTeam[] = res.AllCollegeTeams ?? [];
+    const allProTeams: NFLTeam[] = res.AllProTeams ?? [];
+    setCFBTeams(allCollegeTeams);
+    setNFLTeams(allProTeams);
 
-    if (res.AllCollegeTeams.length > 0) {
-      const sortedCollegeTeams = res.AllCollegeTeams.sort(
+    if (allCollegeTeams.length > 0) {
+      const sortedCollegeTeams = allCollegeTeams.sort(
         (a: CollegeTeam, b: CollegeTeam) =>
           a.TeamName.localeCompare(b.TeamName),
       );
@@ -913,8 +886,8 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
       );
       setCFBTeamMap(collegeTeamMap);
     }
-    if (res.AllProTeams.length > 0) {
-      const sortedNFLTeams = res.AllProTeams.sort((a, b) =>
+    if (allProTeams.length > 0) {
+      const sortedNFLTeams = allProTeams.sort((a, b) =>
         a.TeamName.localeCompare(b.TeamName),
       );
       const nflTeamOptions = sortedNFLTeams.map((team) => ({
@@ -953,9 +926,11 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
   const cfbPlayerMap = useMemo(() => {
     if (!cfbRosterMap || !cfbTeams) return {};
     const initialMap = MakeCFBPlayerMapFromRosterMap(cfbTeams, cfbRosterMap);
-    for (let i = 0; i < historicCollegePlayers.length; i++) {
-      const player = new CollegePlayer(historicCollegePlayers[i]);
-      initialMap[player.ID] = player;
+    if (historicCollegePlayers && historicCollegePlayers.length > 0) {
+      for (let i = 0; i < historicCollegePlayers.length; i++) {
+        const player = new CollegePlayer(historicCollegePlayers[i]);
+        initialMap[player.ID] = player;
+      }
     }
     return initialMap;
   }, [cfbTeams, cfbRosterMap, historicCollegePlayers]);
@@ -963,9 +938,11 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
   const nflPlayerMap = useMemo(() => {
     if (!proRosterMap || !nflTeams) return {};
     const initialMap = MakeNFLPlayerMapFromRosterMap(nflTeams, proRosterMap!!);
-    for (let i = 0; i < nflRetiredPlayers.length; i++) {
-      const player = new NFLPlayer(nflRetiredPlayers[i]);
-      initialMap[player.ID] = player;
+    if (nflRetiredPlayers && nflRetiredPlayers.length > 0) {
+      for (let i = 0; i < nflRetiredPlayers.length; i++) {
+        const player = new NFLPlayer(nflRetiredPlayers[i]);
+        initialMap[player.ID] = player;
+      }
     }
     return initialMap;
   }, [nflTeams, proRosterMap, nflRetiredPlayers]);
@@ -1009,6 +986,36 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
     }
     return [];
   }, [currentProSeasonGames, nflTeam]);
+
+  const collegeStandingsMapBySeason = useMemo(() => {
+    const map: Record<number, CollegeStandings[]> = {};
+    const standings = Array.isArray(allCFBStandings) ? allCFBStandings : [];
+    for (let i = 0; i < standings.length; i++) {
+      const standing = standings[i];
+      if (!standing) continue;
+      if (!map[standing.SeasonID]) {
+        map[standing.SeasonID] = [standing];
+      } else {
+        map[standing.SeasonID].push(standing);
+      }
+    }
+    return map;
+  }, [allCFBStandings, cfb_Timestamp?.CollegeSeasonID]);
+
+  const proStandingsMapBySeason = useMemo(() => {
+    const map: Record<number, NFLStandings[]> = {};
+    const standings = Array.isArray(allProStandings) ? allProStandings : [];
+    for (let i = 0; i < standings.length; i++) {
+      const standing = standings[i];
+      if (!standing) continue;
+      if (!map[standing.SeasonID]) {
+        map[standing.SeasonID] = [standing];
+      } else {
+        map[standing.SeasonID].push(standing);
+      }
+    }
+    return map;
+  }, [allProStandings, cfb_Timestamp?.NFLSeasonID]);
 
   const bootstrapAllData = async () => {
     await getLandingBootstrapData();
@@ -1115,6 +1122,9 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
     setWaiverOffers(res.WaiverWireOffers);
     setFreeAgents(res.FreeAgents);
     setWaiverPlayers(res.WaiverPlayers);
+    setUDFAs(res.UDFAs);
+    setPracticeSquadPlayers(res.PracticeSquadPlayers);
+    setProContractMap(res.ContractMap);
   };
 
   const getBootstrapScheduleData = useCallback(async () => {
@@ -1124,10 +1134,14 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
     }
 
     let cfbID = 0;
+    let proID = 0;
     const seasonId = cfb_Timestamp?.CollegeSeasonID || 0;
     const username = currentUser?.username || "";
     if (currentUser && currentUser.teamId) {
       cfbID = currentUser.teamId;
+    }
+    if (currentUser && currentUser.NFLTeamID) {
+      proID = currentUser.NFLTeamID;
     }
     if (seasonId === 0 || username === "") {
       return;
@@ -1140,12 +1154,17 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
       const res = await BootstrapService.GetFBASchedulingBootstrapData(
         username,
         cfbID,
+        proID,
         seasonId,
       );
+      setAllCollegeGames(res.AllCollegeGames);
+      setAllProGames(res.AllProGames);
+      setAllCFBStandings(res.CollegeStandings);
+      setAllProStandings(res.ProStandings);
       setCollegePolls(res.OfficialPolls);
       setCollegePollSubmission(res.PollSubmission);
-      setHistoricCollegePlayers(res.HistoricCollegePlayers);
-      setNFLRetiredPlayers(res.RetiredPlayers);
+      setHistoricCollegePlayers(res.HistoricCollegePlayers ?? []);
+      setNFLRetiredPlayers(res.RetiredPlayers ?? []);
       setStadiums(res.Stadiums || []);
       setCFBGameRequests(res.CFBGameRequests || []);
       setNFLGameRequests(res.NFLGameRequests || []);
@@ -1158,6 +1177,7 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
     cfb_Timestamp?.CollegeSeasonID,
     currentUser?.username,
     currentUser?.teamId,
+    currentUser?.NFLTeamID,
   ]);
 
   const getBootstrapStatsData = useCallback(async () => {
@@ -1185,9 +1205,9 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
 
     try {
       const res = await BootstrapService.GetFBAStatsBootstrapData(cfbID, nflID);
-      setCFBPostSeasonAwards(res.PostSeasonAwards);
-      setHistoricCollegePlayers(res.HistoricCollegePlayers);
-      setNFLRetiredPlayers(res.RetiredPlayers);
+      setCFBPostSeasonAwards(res.PostSeasonAwards ?? ({} as AwardsList));
+      setHistoricCollegePlayers(res.HistoricCollegePlayers ?? []);
+      setNFLRetiredPlayers(res.RetiredPlayers ?? []);
     } finally {
       isStatsDataFetching.current = false;
     }
@@ -1220,13 +1240,13 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
         nflID,
       );
       if (cfbID > 0) {
-        setCFBRosterMap(res.CollegeRosterMap);
-        setCollegeInjuryReport(res.CollegeInjuryReport);
+        setCFBRosterMap(res.CollegeRosterMap ?? {});
+        setCollegeInjuryReport(res.CollegeInjuryReport ?? []);
       }
       if (nflID > 0) {
-        setProRosterMap(res.ProRosterMap);
-        setPracticeSquadPlayers(res.PracticeSquadPlayers);
-        setProInjuryReport(res.ProInjuryReport);
+        setProRosterMap(res.ProRosterMap ?? {});
+        setPracticeSquadPlayers(res.PracticeSquadPlayers ?? []);
+        setProInjuryReport(res.ProInjuryReport ?? []);
       }
     } catch (e) {
       isPlayerDataLoaded.current = false;
@@ -1317,6 +1337,47 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
     }
   }, [currentUser?.teamId, currentUser?.NFLTeamID]);
 
+  const getUDFABoard = async (teamID: number) => {
+    try {
+      const res = await DraftService.GetUDFABoard(teamID);
+      setNflUDFABoard(new NFLUDFABoard(res));
+    } catch (e) {
+      console.error("Could not fetch UDFA Board", e);
+      // Fallback: Set an empty board so the loading spinner stops!
+      setNflUDFABoard(new NFLUDFABoard({ TeamID: teamID, Profiles: [] }));
+    }
+  };
+
+  const addPlayerToUDFABoard = async (player: any) => {
+    if (!nflTeam) return;
+    const dto = {
+      PlayerID: player.ID,
+      PlayerName: `${player.FirstName} ${player.LastName}`,
+      Position: player.Position,
+      TeamID: nflTeam.ID,
+      TeamAbbr: nflTeam.TeamAbbr,
+      Points: 1,
+    };
+    await DraftService.AddPlayerToUDFABoard(dto);
+    await getUDFABoard(nflTeam.ID);
+    enqueueSnackbar("Added to UDFA Board", { variant: "success" });
+  };
+
+  const saveUDFABoard = async (board: any) => {
+    await DraftService.SaveUDFABoard(board);
+    setNflUDFABoard(board);
+    enqueueSnackbar("Bids Saved", {
+      variant: "success",
+      autoHideDuration: 2000,
+    });
+  };
+
+  const removePlayerFromUDFABoard = async (profileID: number) => {
+    await DraftService.RemovePlayerFromUDFABoard(profileID);
+    if (nflTeam) await getUDFABoard(nflTeam.ID);
+    enqueueSnackbar("Removed from Board", { variant: "info" });
+  };
+
   const cutCFBPlayer = useCallback(
     async (playerID: number, teamID: number) => {
       const rosterMap = { ...cfbRosterMap };
@@ -1356,7 +1417,8 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
       const gamesCompleted = collegeTeamsGames.filter(
         (game) =>
           (game.HomeTeamID === teamID || game.AwayTeamID === teamID) &&
-          game.GameComplete,
+          game.GameComplete &&
+          !game.IsSpringGame,
       ).length;
 
       if (gamesCompleted > 4) {
@@ -1505,7 +1567,7 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
         if (cfbTeam?.ID && cfbDepthChartMap) {
           setCFBDepthChartMap((prev) => ({
             ...prev,
-            [cfbTeam.ID]: updatedDepthChart,
+            [updatedDepthChart.TeamID]: updatedDepthChart,
           }));
         }
       }
@@ -1537,7 +1599,7 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
         if (nflTeam?.ID && nflDepthChartMap) {
           setNFLDepthChartMap((prev) => ({
             ...prev,
-            [nflTeam.ID]: updatedDepthChart,
+            [updatedDepthChart.TeamID]: updatedDepthChart,
           }));
         }
       }
@@ -2020,10 +2082,12 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
       const res = await TeamService.RemoveUserFromNFLTeam(request);
       const nflTeamsList = [...nflTeams];
       const teamIDX = nflTeamsList.findIndex((x) => x.ID === request.NFLTeamID);
-      if (request.IsOwner) {
+      if (teamIDX < 0) {
+        console.warn("Resigned NFL team not found in the local team list", request.NFLTeamID);
+      } else if (request.IsOwner) {
         nflTeamsList[teamIDX].NFLOwnerName = "";
       } else if (request.IsCoach) {
-        nflTeamsList[teamIDX].Coach = "";
+        nflTeamsList[teamIDX].NFLCoachName = "";
       } else if (request.IsManager) {
         nflTeamsList[teamIDX].NFLGMName = "";
       } else if (request.IsAssistant) {
@@ -2793,6 +2857,16 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
     [nflTeam],
   );
 
+  const processUDFAs = useCallback(async () => {
+    const res = await DraftService.ProcessUDFAs(false);
+    if (res) {
+      enqueueSnackbar("UDFAs Processed!", {
+        variant: "success",
+        autoHideDuration: 3000,
+      });
+    }
+  }, []);
+
   return (
     <SimFBAContext.Provider
       value={{
@@ -2834,6 +2908,7 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
         freeAgentOffers,
         waiverOffers,
         practiceSquadPlayers,
+        udfas,
         capsheetMap,
         proInjuryReport,
         proNews,
@@ -2966,6 +3041,9 @@ export const SimFBAProvider: React.FC<SimFBAProviderProps> = ({ children }) => {
         addPlayerToUDFABoard,
         saveUDFABoard,
         removePlayerFromUDFABoard,
+        processUDFAs,
+        collegeStandingsMapBySeason,
+        proStandingsMapBySeason,
       }}
     >
       {children}

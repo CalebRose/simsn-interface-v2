@@ -2,19 +2,28 @@ import { useMemo, useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { enqueueSnackbar } from "notistack";
 import { AuthService } from "../../_services/auth";
+import { useSimLAXStore } from "../../context/SimLAXContext";
+import { getLaxLogoUrl } from "../../_services/lacrosseService";
+import { useSimVBStore } from "../../context/SimVBContext";
+import { vbTeamLogo } from "../Volleyball/vbFormatting";
 import { getLogo } from "../../_utility/getLogo";
 import routes from "../../_constants/routes";
 import { useForumStore } from "../../context/ForumContext";
+import { useDMStore } from "../../context/DMContext";
+import { InboxModal } from "../DirectMessages/InboxModal";
 import {
   League,
   SimCBB,
   SimCFB,
   SimCHL,
+  SimCLAX,
   SimCollegeBaseball,
+  SimCVB,
   SimMLB,
   SimNBA,
   SimNFL,
   SimPHL,
+  SimPVB,
 } from "../../_constants/constants";
 import { SideMenuItem } from "../../_design/SideMenuItem";
 import { NavDropdown, NavDropdownItem } from "../../_design/DropdownList";
@@ -26,6 +35,9 @@ import { ThemeToggle } from "../Common/ThemeToggle";
 import { useResponsive } from "../../_hooks/useMobile";
 import { useBackgroundColor } from "../../_hooks/useBackgroundColor";
 import { getTextColorBasedOnBg } from "../../_utility/getBorderClass";
+import { ChatIcon, DMIcon, NotificationIcon } from "../../_design/Icons";
+import { ChatDrawer } from "../PublicChat/ChatDrawer";
+import { useChatUnread } from "../../_hooks/useChatUnread";
 
 export const SideMenu = ({}) => {
   const {
@@ -36,13 +48,24 @@ export const SideMenu = ({}) => {
     isNBAUser,
     isNFLUser,
     isPHLUser,
+    defaultLogo: authDefaultLogo,
+    cfbLogo,
+    nflLogo,
+    cbbLogo,
+    nbaLogo,
+    chlLogo,
+    phlLogo,
+    mlbLogo,
   } = useAuthStore();
   const {
     isCollegeBaseballUser,
     isMlbUser,
     collegeOrganization,
     mlbOrganization,
+    collegeBaseballLogo,
   } = useSimBaseballStore();
+  // AuthContext leaves defaultLogo empty for SimCBL (needs team_id, not org_id)
+  const logo = authDefaultLogo || collegeBaseballLogo;
   const { isOpen, isDropdownOpen, toggleMenu, toggleDropdown, dropdowns } =
     useSideMenu();
   const {
@@ -52,9 +75,16 @@ export const SideMenu = ({}) => {
     markAllNotificationsRead,
     clearNotifications,
   } = useForumStore();
-  const { isDesktop } = useResponsive();
+  const { totalUnreadDMs, isInboxOpen, openInbox, closeInbox } = useDMStore();
+  const { isDesktop, isMobile } = useResponsive();
   const [processing, setProcessing] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const { unreadCount: chatUnreadCount, hasMention: chatHasMention } =
+    useChatUnread(currentUser?.id, isChatOpen);
+  const { laxAdminStatus, claxTeam } = useSimLAXStore();
+  const { cvbTeam, pvbTeam, vbLeagues } = useSimVBStore();
+  const isLaxAdmin = Boolean(laxAdminStatus?.isAdmin);
   const notifRef = useRef<HTMLDivElement>(null);
 
   // Close notification dropdown on outside click
@@ -72,127 +102,6 @@ export const SideMenu = ({}) => {
   const textColor = getTextColorBasedOnBg(baseColor);
   const navigate = useNavigate();
   // ✅ Generate logos based on current user
-  const {
-    cfbLogo,
-    nflLogo,
-    cbbLogo,
-    nbaLogo,
-    chlLogo,
-    phlLogo,
-    collegeBaseballLogo,
-    mlbLogo,
-    logo,
-  } = useMemo(() => {
-    let cfbLogo = "";
-    let nflLogo = "";
-    let cbbLogo = "";
-    let nbaLogo = "";
-    let chlLogo = "";
-    let phlLogo = "";
-    let collegeBaseballLogo = "";
-    let mlbLogo = "";
-    let logo = "";
-
-    if (currentUser) {
-      const {
-        teamId,
-        NFLTeamID,
-        cbb_id,
-        NBATeamID,
-        CHLTeamID,
-        PHLTeamID,
-        IsRetro,
-        DefaultLeague,
-      } = currentUser;
-
-      if (teamId) {
-        cfbLogo = getLogo(SimCFB, teamId, IsRetro);
-      }
-      if (NFLTeamID) {
-        nflLogo = getLogo(SimNFL, NFLTeamID, IsRetro);
-      }
-      if (cbb_id) {
-        cbbLogo = getLogo(SimCBB, cbb_id, IsRetro);
-      }
-      if (NBATeamID) {
-        nbaLogo = getLogo(SimNBA, NBATeamID, IsRetro);
-      }
-      if (CHLTeamID) {
-        chlLogo = getLogo(SimCHL, CHLTeamID, IsRetro);
-      }
-      if (PHLTeamID) {
-        phlLogo = getLogo(SimPHL, PHLTeamID, IsRetro);
-      }
-      if (collegeOrganization && collegeOrganization.teams) {
-        const teamEntries = Object.values(collegeOrganization.teams);
-        if (teamEntries.length > 0) {
-          collegeBaseballLogo = getLogo(
-            SimCollegeBaseball,
-            teamEntries[0].team_id,
-            IsRetro,
-          );
-        }
-      }
-      if (mlbOrganization && mlbOrganization.teams) {
-        const mlbTeam = mlbOrganization.teams["mlb"];
-        if (mlbTeam) {
-          mlbLogo = getLogo(SimMLB, mlbTeam.team_id, IsRetro);
-        }
-      }
-
-      switch (DefaultLeague) {
-        case SimCFB:
-          logo = cfbLogo;
-          break;
-        case SimNFL:
-          logo = nflLogo;
-          break;
-        case SimCBB:
-          logo = cbbLogo;
-          break;
-        case SimNBA:
-          logo = nbaLogo;
-          break;
-        case SimCHL:
-          logo = chlLogo;
-          break;
-        case SimPHL:
-          logo = phlLogo;
-          break;
-        case SimCollegeBaseball:
-          logo = collegeBaseballLogo;
-          break;
-        case SimMLB:
-          logo = mlbLogo;
-          break;
-        default:
-          // Fallback priority if DefaultLeague is not defined
-          logo =
-            cfbLogo ||
-            nflLogo ||
-            cbbLogo ||
-            nbaLogo ||
-            chlLogo ||
-            phlLogo ||
-            mlbLogo ||
-            collegeBaseballLogo ||
-            "";
-          break;
-      }
-    }
-
-    return {
-      cfbLogo,
-      nflLogo,
-      cbbLogo,
-      nbaLogo,
-      chlLogo,
-      phlLogo,
-      collegeBaseballLogo,
-      mlbLogo,
-      logo,
-    };
-  }, [currentUser, collegeOrganization, mlbOrganization]);
 
   const isBanned = useMemo(() => {
     if (!currentUser) return false;
@@ -202,10 +111,11 @@ export const SideMenu = ({}) => {
   const isCommissioner = useMemo(() => {
     if (!currentUser) return false;
     return (
+      isLaxAdmin ||
       currentUser.roleID === "Admin" ||
       currentUser.roleID?.includes("Commissioner")
     );
-  }, [currentUser]);
+  }, [currentUser, isLaxAdmin]);
 
   // ✅ Handle Logout
   const logout = async () => {
@@ -233,6 +143,11 @@ export const SideMenu = ({}) => {
   const navigateToNews = () => navigate(routes.NEWS);
   const navigateToHelp = () => navigate(routes.HELP);
 
+  const clickToHelp = () => {
+    navigateToHelp();
+    toggleDropdown();
+  };
+
   return (
     <>
       {/* ✅ Top Navigation Bar */}
@@ -250,14 +165,17 @@ export const SideMenu = ({}) => {
                 <path d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zm0 10.5a.75.75 0 01.75-.75h7.5a.75.75 0 010 1.5h-7.5a.75.75 0 01-.75-.75zM2 10a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 10z" />
               </svg>
             </button>
-            <button onClick={() => navigate(routes.HOME)} className="flex ml-2">
+            <button
+              onClick={() => navigate(routes.HOME)}
+              className={`inline-flex ${isMobile ? "px-2 py-2" : ""} mx-2 items-center`}
+            >
               <img
                 src={`${simLogos.SimSN_Icon}`}
-                className="h-8 mr-3"
+                className={`${isMobile ? "h-6 mr-2" : "h-8 mr-3"} px-0`}
                 alt="SimSNLogo"
               />
               <span
-                className={`self-center text-xl font-semibold sm:text-2xl ${textColor}`}
+                className={`self-center text-${isMobile ? "sm" : "xl"} font-semibold ${textColor}`}
               >
                 SimSN
               </span>
@@ -265,7 +183,7 @@ export const SideMenu = ({}) => {
           </div>
           {/* User Dropdown */}
           {currentUser && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center space-x-2">
               {/* Theme Toggle */}
               {isDesktop && <ThemeToggle />}
 
@@ -283,20 +201,7 @@ export const SideMenu = ({}) => {
                   className="relative p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-hidden"
                 >
                   {/* Bell SVG */}
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-5 h-5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-                    />
-                  </svg>
+                  <NotificationIcon />
                   {/* Red dot for unread */}
                   {unreadCount > 0 && (
                     <span className="absolute top-0.5 right-0.5 block h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-gray-800" />
@@ -305,7 +210,7 @@ export const SideMenu = ({}) => {
 
                 {/* Notification Dropdown */}
                 {isNotifOpen && (
-                  <div className="absolute right-0 z-50 mt-2 w-[calc(100vw-1rem)] sm:w-[420px] max-h-96 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-600 dark:bg-gray-800">
+                  <div className="absolute -right-40 z-50 mt-2 w-[calc(100vw-3rem)] sm:w-105 max-h-96 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-600 dark:bg-gray-800">
                     <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-600">
                       <span className="text-sm font-semibold text-gray-900 dark:text-white">
                         Notifications
@@ -342,13 +247,16 @@ export const SideMenu = ({}) => {
                         No notifications
                       </div>
                     ) : (
-                      <ul>
+                      <ul className="space-y-2 px-2 pt-2">
                         {notifications.map((notif) => (
-                          <li key={notif.id}>
+                          <li
+                            key={notif.id}
+                            className="hover:bg-gray-50 dark:hover:bg-gray-200 dark:hover:text-black rounded-lg"
+                          >
                             <button
                               type="button"
-                              className={`w-full text-left px-4 py-3 text-sm transition-colors hover:bg-gray-50 dark:hover:bg-gray-700 ${
-                                notif.isRead ? "opacity-60" : "bg-yellow-500/5"
+                              className={`w-full text-left px-4 py-3 text-sm transition-colors hover:bg-gray-500 dark:hover:bg-gray-200 dark:hover:text-black ${
+                                notif.isRead ? "opacity-70" : "bg-yellow-500/5"
                               }`}
                               onClick={() => {
                                 if (!notif.isRead)
@@ -362,7 +270,7 @@ export const SideMenu = ({}) => {
                                 if (destination) navigate(destination);
                               }}
                             >
-                              <p className="text-gray-800 dark:text-gray-100 leading-snug">
+                              <p className="text-gray-800 dark:text-gray-300 dark:hover:text-black leading-snug">
                                 {notif.message}
                               </p>
                               {!notif.isRead && (
@@ -376,6 +284,41 @@ export const SideMenu = ({}) => {
                   </div>
                 )}
               </div>
+              {/* Chatroom Button */}
+              <button
+                type="button"
+                aria-label="Chat"
+                aria-expanded={isChatOpen}
+                onClick={() => setIsChatOpen(true)}
+                className={`relative rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 focus:outline-hidden dark:text-gray-400 dark:hover:bg-gray-700 ${chatUnreadCount > 0 ? "border-3 border-blue-400" : ""}`}
+              >
+                <ChatIcon />
+                {chatUnreadCount > 0 &&
+                  (chatHasMention ? (
+                    <span
+                      aria-label="New chat messages"
+                      className="absolute top-0.5 right-0.5 block h-2 w-2 rounded-full bg-yellow-400 ring-2 ring-white dark:ring-gray-800"
+                    />
+                  ) : (
+                    <span
+                      aria-label="New chat messages"
+                      className="absolute top-0.5 right-0.5 block h-2 w-2 rounded-full bg-blue-500 ring-2 ring-white dark:ring-gray-800"
+                    />
+                  ))}
+              </button>
+
+              {/* Inbox (DMs) Button */}
+              <button
+                type="button"
+                aria-label="Messages"
+                onClick={openInbox}
+                className="relative p-1.5 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 focus:outline-hidden"
+              >
+                <DMIcon />
+                {totalUnreadDMs > 0 && (
+                  <span className="absolute top-0.5 right-0.5 block h-2 w-2 rounded-full bg-blue-500 ring-2 ring-white dark:ring-gray-800" />
+                )}
+              </button>
 
               {/* User Avatar Dropdown */}
               <div className="relative">
@@ -384,7 +327,7 @@ export const SideMenu = ({}) => {
                   className="flex text-sm bg-gray-800 rounded-full focus:ring-4 focus:ring-gray-300 dark:focus:ring-gray-600"
                 >
                   <img
-                    className="w-8 h-8 rounded-full"
+                    className="w-8 h-8 rounded-full object-contain"
                     src={logo}
                     alt="User Avatar"
                   />
@@ -404,13 +347,22 @@ export const SideMenu = ({}) => {
                       <NavDropdownItem
                         label="Profile"
                         isRoute={true}
-                        route={routes.USER}
+                        route={routes.USER.replace(
+                          ":username",
+                          currentUser.username,
+                        )}
+                        click={toggleDropdown}
+                      />
+                      <NavDropdownItem
+                        click={clickToHelp}
+                        label="How to Play"
                       />
                       {isCommissioner && !isBanned && (
                         <NavDropdownItem
-                          label="Admin"
+                          label="League Management"
                           isRoute={true}
                           route="/admin"
+                          click={toggleDropdown}
                         />
                       )}
                       {currentUser.roleID === "Admin" && !isBanned && (
@@ -418,8 +370,19 @@ export const SideMenu = ({}) => {
                           label="Users"
                           isRoute={true}
                           route="/users"
+                          click={toggleDropdown}
                         />
                       )}
+                      <NavDropdownItem
+                        label="Discord"
+                        click={() => {
+                          toggleDropdown();
+                          window.open(
+                            "https://discord.gg/MhFqnzz8fd",
+                            "_blank",
+                          );
+                        }}
+                      />
                       <NavDropdownItem label="Sign Out" click={logout} />
                     </NavDropdown>
                   </div>
@@ -436,7 +399,7 @@ export const SideMenu = ({}) => {
           isOpen ? "translate-x-0" : "-translate-x-full"
         } bg-white border-r dark:bg-gray-800 dark:border-gray-700`}
       >
-        <div className="h-full px-3 pb-4 overflow-y-auto">
+        <div className="h-full px-3 pb-4 overflow-y-scroll">
           <ul className="space-y-2 font-medium">
             <SideMenuItem
               label="Dashboard"
@@ -447,6 +410,11 @@ export const SideMenu = ({}) => {
               label="Forums"
               toggle={toggleMenu}
               click={() => navigate(routes.FORUMS)}
+            />
+            <SideMenuItem
+              click={navigateToHelp}
+              label="How to Play"
+              toggle={toggleMenu}
             />
             {isCFBUser && (
               <SideMenuItem
@@ -528,6 +496,36 @@ export const SideMenu = ({}) => {
                 isTop
               />
             )}
+            {claxTeam && (
+              <SideMenuItem
+                label={SimCLAX}
+                logo={getLaxLogoUrl(claxTeam.logoFileName) || simLogos.SimCLAX}
+                dropdown={dropdowns.SimCLAX}
+                league={SimCLAX}
+                toggle={toggleMenu}
+                isTop
+              />
+            )}
+            {cvbTeam && (
+              <SideMenuItem
+                label={SimCVB}
+                logo={vbTeamLogo(cvbTeam, "college", vbLeagues.college)}
+                dropdown={dropdowns.SimCVB}
+                league={SimCVB}
+                toggle={toggleMenu}
+                isTop
+              />
+            )}
+            {pvbTeam && (
+              <SideMenuItem
+                label={SimPVB}
+                logo={vbTeamLogo(pvbTeam, "pro", vbLeagues.pro)}
+                dropdown={dropdowns.SimPVB}
+                league={SimPVB}
+                toggle={toggleMenu}
+                isTop
+              />
+            )}
             <SideMenuItem
               click={navigateToAvailableTeams}
               label="Available Teams"
@@ -539,13 +537,18 @@ export const SideMenu = ({}) => {
               toggle={toggleMenu}
             />
             <SideMenuItem
-              click={navigateToHelp}
-              label="Help"
+              label="Discord"
               toggle={toggleMenu}
+              click={() =>
+                window.open("https://discord.gg/MhFqnzz8fd", "_blank")
+              }
             />
           </ul>
         </div>
       </aside>
+
+      <ChatDrawer isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+      <InboxModal isOpen={isInboxOpen} onClose={closeInbox} />
     </>
   );
 };

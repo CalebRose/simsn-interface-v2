@@ -81,7 +81,7 @@ export const AdminRequestsTab = () => {
 
   return (
     <div
-      className={`grid grid-cols-1 sm:grid-cols-2 gap-4 w-full px-2 py-2 ${
+      className={`grid grid-cols-1 sm:grid-cols-2 gap-2 w-full p-2 ${
         hckCHLRequests.length === 1 ? "justify-center" : "justify-start"
       }`}
     >
@@ -210,6 +210,13 @@ export const CHLRequestCard: React.FC<CHLRequestCardProps> = ({
   const reject = async () => {
     await rejectCHLRequest(request);
   };
+  const createdAtDate = useMemo(() => {
+    // Date into MM/DD/YYYY format
+    const createdAt = request.CreatedAt;
+    const date = createdAt ? new Date(createdAt.toString()) : null;
+    if (!date) return "N/A";
+    return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+  }, [request]);
   return (
     <AdminRequestCard
       teamLabel={`${chlTeam.TeamName} ${chlTeam.Mascot}`}
@@ -220,6 +227,7 @@ export const CHLRequestCard: React.FC<CHLRequestCardProps> = ({
       backgroundColor={backgroundColor}
       borderColor={borderColor}
       username={request.Username}
+      createdAt={createdAtDate}
     />
   );
 };
@@ -243,9 +251,9 @@ export const PHLRequestCard: React.FC<PHLRequestCardProps> = ({
     currentUser?.IsRetro,
   );
   const teamColors = useTeamColors(
-    phlTeam.ColorOne,
-    phlTeam.ColorTwo,
-    phlTeam.ColorThree,
+    phlTeam?.ColorOne || "#1f2937",
+    phlTeam?.ColorTwo || "#111827",
+    phlTeam?.ColorThree,
   );
   const backgroundColor = teamColors.One;
   const borderColor = teamColors.Two;
@@ -262,6 +270,15 @@ export const PHLRequestCard: React.FC<PHLRequestCardProps> = ({
     await rejectPHLRequest(request);
   };
 
+  const createdAtDate = useMemo(() => {
+    const createdAt = request.CreatedAt;
+    const date = createdAt ? new Date(createdAt.toString()) : null;
+    if (!date) return "N/A";
+    return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+  }, [request]);
+
+  if (!phlTeam) return null;
+
   return (
     <AdminRequestCard
       teamLabel={`${phlTeam.TeamName} ${phlTeam.Mascot}`}
@@ -273,6 +290,7 @@ export const PHLRequestCard: React.FC<PHLRequestCardProps> = ({
       backgroundColor={backgroundColor}
       borderColor={borderColor}
       username={request.Username}
+      createdAt={createdAtDate}
     />
   );
 };
@@ -310,6 +328,13 @@ export const CBBRequestCard: React.FC<CBBRequestCardProps> = ({
     await rejectCBBRequest(request);
   };
 
+  const createdAtDate = useMemo(() => {
+    const createdAt = request.CreatedAt;
+    const date = createdAt ? new Date(createdAt.toString()) : null;
+    if (!date) return "N/A";
+    return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+  }, [request]);
+
   return (
     <AdminRequestCard
       teamLabel={`${cbbTeam.Team} ${cbbTeam.Nickname}`}
@@ -320,6 +345,7 @@ export const CBBRequestCard: React.FC<CBBRequestCardProps> = ({
       backgroundColor={backgroundColor}
       borderColor={borderColor}
       username={request.Username}
+      createdAt={createdAtDate}
     />
   );
 };
@@ -383,6 +409,13 @@ export const NBARequestCard: React.FC<NBARequestCardProps> = ({
     return "Unknown Role";
   }, [request]);
 
+  const createdAtDate = useMemo(() => {
+    const createdAt = request.CreatedAt;
+    const date = createdAt ? new Date(createdAt.toString()) : null;
+    if (!date) return "N/A";
+    return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+  }, [request]);
+
   return (
     <AdminRequestCard
       teamLabel={teamLabel}
@@ -394,6 +427,7 @@ export const NBARequestCard: React.FC<NBARequestCardProps> = ({
       borderColor={borderColor}
       username={request.Username}
       role={role}
+      createdAt={createdAtDate}
     />
   );
 };
@@ -435,6 +469,13 @@ export const CFBRequestCard: React.FC<CFBRequestCardProps> = ({
     await rejectCFBRequest(request);
   };
 
+  const createdAtDate = useMemo(() => {
+    const createdAt = request.CreatedAt;
+    const date = createdAt ? new Date(createdAt.toString()) : null;
+    if (!date) return "N/A";
+    return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+  }, [request]);
+
   return (
     <AdminRequestCard
       teamLabel={`${cfbTeam.TeamName} ${cfbTeam.Mascot}`}
@@ -445,6 +486,7 @@ export const CFBRequestCard: React.FC<CFBRequestCardProps> = ({
       backgroundColor={backgroundColor}
       borderColor={borderColor}
       username={request.Username}
+      createdAt={createdAtDate}
     />
   );
 };
@@ -505,6 +547,13 @@ export const NFLRequestCard: React.FC<NFLRequestCardProps> = ({
     return `${nflTeam.TeamName} ${nflTeam.Mascot}`;
   }, [nflTeam]);
 
+  const createdAtDate = useMemo(() => {
+    const createdAt = request.CreatedAt;
+    const date = createdAt ? new Date(createdAt.toString()) : null;
+    if (!date) return "N/A";
+    return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+  }, [request]);
+
   return (
     <AdminRequestCard
       teamLabel={teamLabel}
@@ -516,6 +565,7 @@ export const NFLRequestCard: React.FC<NFLRequestCardProps> = ({
       borderColor={borderColor}
       username={request.Username}
       role={role}
+      createdAt={createdAtDate}
     />
   );
 };
@@ -549,6 +599,10 @@ export const CollegeBaseballRequestCard: React.FC<
     return org.org_abbrev;
   }, [org]);
 
+  const createdAtDate = useMemo(() => {
+    return ``;
+  }, [request]);
+
   return (
     <AdminRequestCard
       teamLabel={teamLabel}
@@ -558,6 +612,7 @@ export const CollegeBaseballRequestCard: React.FC<
       reject={reject}
       username={request.Username}
       role="Coach"
+      createdAt={createdAtDate}
     />
   );
 };
@@ -602,6 +657,10 @@ export const MLBRequestCard: React.FC<MLBRequestCardProps> = ({
     return request.Role || "Unknown Role";
   }, [request]);
 
+  const createdAtDate = useMemo(() => {
+    return ``;
+  }, [request]);
+
   return (
     <AdminRequestCard
       teamLabel={teamLabel}
@@ -611,6 +670,7 @@ export const MLBRequestCard: React.FC<MLBRequestCardProps> = ({
       reject={reject}
       username={request.Username}
       role={role}
+      createdAt={createdAtDate}
     />
   );
 };

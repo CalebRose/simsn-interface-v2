@@ -114,7 +114,7 @@ export class NFLGame {
   AwayTeam: string;
   AwayTeamCoach: string;
   AwayTeamWin: boolean;
-  MVP: string;
+  MVP: number;
   HomeTeamScore: number;
   AwayTeamScore: number;
   TimeSlot: string;
@@ -146,6 +146,8 @@ export class NFLGame {
   NextGameHOA: string;
   HomePreviousBye: boolean;
   AwayPreviousBye: boolean;
+  IsRevealed: boolean;
+  StreamChannel: string;
 
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
@@ -196,6 +198,8 @@ export class NFLGame {
     this.NextGameHOA = source["NextGameHOA"];
     this.HomePreviousBye = source["HomePreviousBye"];
     this.AwayPreviousBye = source["AwayPreviousBye"];
+    this.IsRevealed = source["IsRevealed"];
+    this.StreamChannel = source["StreamChannel"];
   }
 
   convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -577,6 +581,8 @@ export class NFLStandings {
   AwayWins: number;
   Coach: string;
   TeamAbbr: string;
+  TotalWinPercentage: number;
+  ConfWinPercentage: number;
 
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
@@ -614,6 +620,8 @@ export class NFLStandings {
     this.AwayWins = source["AwayWins"];
     this.Coach = source["Coach"];
     this.TeamAbbr = source["TeamAbbr"];
+    this.TotalWinPercentage = source["TotalWinPercentage"];
+    this.ConfWinPercentage = source["ConfWinPercentage"];
   }
 
   convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1197,6 +1205,13 @@ export class NFLPlayerSeasonStats {
   Snaps: number;
   Pancakes: number;
   SacksAllowed: number;
+  DefensivePressures: number;
+  Hurries: number;
+  PassRushSnaps: number;
+  PassRushWins: number;
+  PressuresAllowed: number;
+  PassBlockSnaps: number;
+  PassBlockWins: number;
   PlayedGame: number;
   StartedGame: number;
   WasInjured: boolean;
@@ -1276,6 +1291,13 @@ export class NFLPlayerSeasonStats {
     this.Snaps = source["Snaps"];
     this.Pancakes = source["Pancakes"];
     this.SacksAllowed = source["SacksAllowed"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.Hurries = source["Hurries"];
+    this.PassRushSnaps = source["PassRushSnaps"];
+    this.PassRushWins = source["PassRushWins"];
+    this.PressuresAllowed = source["PressuresAllowed"];
+    this.PassBlockSnaps = source["PassBlockSnaps"];
+    this.PassBlockWins = source["PassBlockWins"];
     this.PlayedGame = source["PlayedGame"];
     this.StartedGame = source["StartedGame"];
     this.WasInjured = source["WasInjured"];
@@ -1378,6 +1400,13 @@ export class NFLPlayerStats {
   Snaps: number;
   Pancakes: number;
   SacksAllowed: number;
+  DefensivePressures: number;
+  Hurries: number;
+  PassRushSnaps: number;
+  PassRushWins: number;
+  PressuresAllowed: number;
+  PassBlockSnaps: number;
+  PassBlockWins: number;
   PlayedGame: number;
   StartedGame: number;
   WasInjured: boolean;
@@ -1454,6 +1483,13 @@ export class NFLPlayerStats {
     this.Snaps = source["Snaps"];
     this.Pancakes = source["Pancakes"];
     this.SacksAllowed = source["SacksAllowed"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.Hurries = source["Hurries"];
+    this.PassRushSnaps = source["PassRushSnaps"];
+    this.PassRushWins = source["PassRushWins"];
+    this.PressuresAllowed = source["PressuresAllowed"];
+    this.PassBlockSnaps = source["PassBlockSnaps"];
+    this.PassBlockWins = source["PassBlockWins"];
     this.PlayedGame = source["PlayedGame"];
     this.StartedGame = source["StartedGame"];
     this.WasInjured = source["WasInjured"];
@@ -1842,6 +1878,8 @@ export class NFLTeamSeasonStats {
   TurnoverYards: number;
   DefensiveTDs: number;
   Safeties: number;
+  DefensivePressures: number;
+  DefensiveExpectedSacks: number;
   ExtraPointsMade: number;
   ExtraPointsAttempted: number;
   ExtraPointPercentage: number;
@@ -1936,6 +1974,8 @@ export class NFLTeamSeasonStats {
     this.TurnoverYards = source["TurnoverYards"];
     this.DefensiveTDs = source["DefensiveTDs"];
     this.Safeties = source["Safeties"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.DefensiveExpectedSacks = source["DefensiveExpectedSacks"];
     this.ExtraPointsMade = source["ExtraPointsMade"];
     this.ExtraPointsAttempted = source["ExtraPointsAttempted"];
     this.ExtraPointPercentage = source["ExtraPointPercentage"];
@@ -2052,6 +2092,8 @@ export class NFLTeamStats {
   TurnoverYards: number;
   DefensiveTDs: number;
   Safeties: number;
+  DefensivePressures: number;
+  DefensiveExpectedSacks: number;
   ExtraPointsMade: number;
   ExtraPointsAttempted: number;
   ExtraPointPercentage: number;
@@ -2143,6 +2185,8 @@ export class NFLTeamStats {
     this.TurnoverYards = source["TurnoverYards"];
     this.DefensiveTDs = source["DefensiveTDs"];
     this.Safeties = source["Safeties"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.DefensiveExpectedSacks = source["DefensiveExpectedSacks"];
     this.ExtraPointsMade = source["ExtraPointsMade"];
     this.ExtraPointsAttempted = source["ExtraPointsAttempted"];
     this.ExtraPointPercentage = source["ExtraPointPercentage"];
@@ -2271,6 +2315,7 @@ export class NFLDraftPick {
   }
 }
 export class NFLContract {
+  [key: string]: any;
   ID: number;
   CreatedAt: Time;
   UpdatedAt: Time;
@@ -2304,6 +2349,7 @@ export class NFLContract {
   TagType: number;
   IsTagged: boolean;
   IsCut: boolean;
+  AAV: number;
 
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
@@ -2340,6 +2386,7 @@ export class NFLContract {
     this.TagType = source["TagType"];
     this.IsTagged = source["IsTagged"];
     this.IsCut = source["IsCut"];
+    this.AAV = source["AAV"];
   }
 
   convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2573,7 +2620,7 @@ export class CollegeGame {
   AwayTeam: string;
   AwayTeamCoach: string;
   AwayTeamWin: boolean;
-  MVP: string;
+  MVP: number;
   HomeTeamScore: number;
   AwayTeamScore: number;
   TimeSlot: string;
@@ -2607,6 +2654,8 @@ export class CollegeGame {
   HomePreviousBye: boolean;
   AwayPreviousBye: boolean;
   ConferenceID: number;
+  IsRevealed: boolean;
+  StreamChannel: string;
 
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
@@ -2658,6 +2707,8 @@ export class CollegeGame {
     this.GameTitle = source["GameTitle"];
     this.NextGameID = source["NextGameID"];
     this.NextGameHOA = source["NextGameHOA"];
+    this.IsRevealed = source["IsRevealed"];
+    this.StreamChannel = source["StreamChannel"];
     this.HomePreviousBye = source["HomePreviousBye"];
     this.AwayPreviousBye = source["AwayPreviousBye"];
     this.ConferenceID = source["ConferenceID"];
@@ -2832,6 +2883,7 @@ export class Croot {
   ServiceAcademyPref: number;
   SmallTownPref: number;
   BigCityPref: number;
+  Shotgun: number;
 
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
@@ -2882,6 +2934,7 @@ export class Croot {
     this.ServiceAcademyPref = source["ServiceAcademyPref"];
     this.SmallTownPref = source["SmallTownPref"];
     this.BigCityPref = source["BigCityPref"];
+    this.Shotgun = source["Shotgun"];
   }
 
   convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2932,6 +2985,17 @@ export class CollegeStandings {
   AwayWins: number;
   Coach: string;
   TeamAbbr: string;
+  PreseasonRank: number;
+  ToucanRank: number;
+  RPI: number;
+  SOS: number;
+  SOR: number;
+  Tier1Wins: number;
+  Tier2Wins: number;
+  BadLosses: number;
+  ConferenceStrengthAdj: number;
+  TotalWinPercentage: number;
+  ConfWinPercentage: number;
 
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
@@ -2964,6 +3028,17 @@ export class CollegeStandings {
     this.AwayWins = source["AwayWins"];
     this.Coach = source["Coach"];
     this.TeamAbbr = source["TeamAbbr"];
+    this.PreseasonRank = source["PreseasonRank"];
+    this.ToucanRank = source["ToucanRank"];
+    this.RPI = source["RPI"];
+    this.SOS = source["SOS"];
+    this.SOR = source["SOR"];
+    this.Tier1Wins = source["Tier1Wins"];
+    this.Tier2Wins = source["Tier2Wins"];
+    this.BadLosses = source["BadLosses"];
+    this.ConferenceStrengthAdj = source["ConferenceStrengthAdj"];
+    this.TotalWinPercentage = source["TotalWinPercentage"];
+    this.ConfWinPercentage = source["ConfWinPercentage"];
   }
 
   convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -3172,6 +3247,13 @@ export class CollegePlayerSeasonStats {
   Snaps: number;
   Pancakes: number;
   SacksAllowed: number;
+  DefensivePressures: number;
+  Hurries: number;
+  PassRushSnaps: number;
+  PassRushWins: number;
+  PressuresAllowed: number;
+  PassBlockSnaps: number;
+  PassBlockWins: number;
   PlayedGame: number;
   StartedGame: number;
   WasInjured: boolean;
@@ -3252,6 +3334,13 @@ export class CollegePlayerSeasonStats {
     this.Snaps = source["Snaps"];
     this.Pancakes = source["Pancakes"];
     this.SacksAllowed = source["SacksAllowed"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.Hurries = source["Hurries"];
+    this.PassRushSnaps = source["PassRushSnaps"];
+    this.PassRushWins = source["PassRushWins"];
+    this.PressuresAllowed = source["PressuresAllowed"];
+    this.PassBlockSnaps = source["PassBlockSnaps"];
+    this.PassBlockWins = source["PassBlockWins"];
     this.PlayedGame = source["PlayedGame"];
     this.StartedGame = source["StartedGame"];
     this.WasInjured = source["WasInjured"];
@@ -3354,6 +3443,13 @@ export class CollegePlayerStats {
   Snaps: number;
   Pancakes: number;
   SacksAllowed: number;
+  DefensivePressures: number;
+  Hurries: number;
+  PassRushSnaps: number;
+  PassRushWins: number;
+  PressuresAllowed: number;
+  PassBlockSnaps: number;
+  PassBlockWins: number;
   PlayedGame: number;
   StartedGame: number;
   WasInjured: boolean;
@@ -3430,6 +3526,13 @@ export class CollegePlayerStats {
     this.Snaps = source["Snaps"];
     this.Pancakes = source["Pancakes"];
     this.SacksAllowed = source["SacksAllowed"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.Hurries = source["Hurries"];
+    this.PassRushSnaps = source["PassRushSnaps"];
+    this.PassRushWins = source["PassRushWins"];
+    this.PressuresAllowed = source["PressuresAllowed"];
+    this.PassBlockSnaps = source["PassBlockSnaps"];
+    this.PassBlockWins = source["PassBlockWins"];
     this.PlayedGame = source["PlayedGame"];
     this.StartedGame = source["StartedGame"];
     this.WasInjured = source["WasInjured"];
@@ -3462,6 +3565,7 @@ export class CollegePlayerStats {
   }
 }
 export class CollegePlayer {
+  [key: string]: any;
   ID: number;
   CreatedAt: Time;
   UpdatedAt: Time;
@@ -4330,6 +4434,8 @@ export class CollegeTeamSeasonStats {
   TurnoverYards: number;
   DefensiveTDs: number;
   Safeties: number;
+  DefensivePressures: number;
+  DefensiveExpectedSacks: number;
   ExtraPointsMade: number;
   ExtraPointsAttempted: number;
   ExtraPointPercentage: number;
@@ -4424,6 +4530,8 @@ export class CollegeTeamSeasonStats {
     this.TurnoverYards = source["TurnoverYards"];
     this.DefensiveTDs = source["DefensiveTDs"];
     this.Safeties = source["Safeties"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.DefensiveExpectedSacks = source["DefensiveExpectedSacks"];
     this.ExtraPointsMade = source["ExtraPointsMade"];
     this.ExtraPointsAttempted = source["ExtraPointsAttempted"];
     this.ExtraPointPercentage = source["ExtraPointPercentage"];
@@ -4539,6 +4647,8 @@ export class CollegeTeamStats {
   TurnoverYards: number;
   DefensiveTDs: number;
   Safeties: number;
+  DefensivePressures: number;
+  DefensiveExpectedSacks: number;
   ExtraPointsMade: number;
   ExtraPointsAttempted: number;
   ExtraPointPercentage: number;
@@ -4629,6 +4739,8 @@ export class CollegeTeamStats {
     this.TurnoverYards = source["TurnoverYards"];
     this.DefensiveTDs = source["DefensiveTDs"];
     this.Safeties = source["Safeties"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.DefensiveExpectedSacks = source["DefensiveExpectedSacks"];
     this.ExtraPointsMade = source["ExtraPointsMade"];
     this.ExtraPointsAttempted = source["ExtraPointsAttempted"];
     this.ExtraPointPercentage = source["ExtraPointPercentage"];
@@ -5464,6 +5576,7 @@ export class BootstrapData {
   CapsheetMap: { [key: number]: NFLCapsheet } | null;
   PracticeSquadPlayers: NFLPlayer[];
   FreeAgents: NFLPlayer[];
+  UDFAs: NFLPlayer[];
   WaiverPlayers: NFLPlayer[];
   RetiredPlayers: NFLRetiredPlayer[];
   HistoricCollegePlayers: HistoricCollegePlayer[];
@@ -5577,6 +5690,7 @@ export class BootstrapData {
       NFLPlayer,
     );
     this.FreeAgents = this.convertValues(source["FreeAgents"], NFLPlayer);
+    this.UDFAs = this.convertValues(source["UDFAs"], NFLPlayer);
     this.WaiverPlayers = this.convertValues(source["WaiverPlayers"], NFLPlayer);
     this.FreeAgentOffers = this.convertValues(
       source["FreeAgentOffers"],
@@ -8676,6 +8790,39 @@ export class PlayByPlayResponse {
   ResultYards: number;
   Result: string;
   StreamResult: string[];
+  Qb: number;
+  Back1: number;
+  Back2: number;
+  Back3: number;
+  Slot1: number;
+  Slot2: number;
+  Le: number;
+  Re: number;
+  Lt: number;
+  Lg: number;
+  C: number;
+  Rg: number;
+  Rt: number;
+  Rde: number;
+  Rdt: number;
+  Nt: number;
+  Ldt: number;
+  Lde: number;
+  Rolb: number;
+  Rilb: number;
+  Mlb: number;
+  Lilb: number;
+  Lolb: number;
+  Rcb: number;
+  Extradb1: number;
+  Extradb2: number;
+  Extradb3: number;
+  Fs: number;
+  Ss: number;
+  Lcb: number;
+  Blitzer1: number;
+  Blitzer2: number;
+  Blitzer3: number;
 
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
@@ -8708,6 +8855,39 @@ export class PlayByPlayResponse {
     this.ResultYards = source["ResultYards"];
     this.Result = source["Result"];
     this.StreamResult = source["StreamResult"];
+    this.Qb = source["Qb"];
+    this.Back1 = source["Back1"];
+    this.Back2 = source["Back2"];
+    this.Back3 = source["Back3"];
+    this.Slot1 = source["Slot1"];
+    this.Slot2 = source["Slot2"];
+    this.Le = source["Le"];
+    this.Re = source["Re"];
+    this.Lt = source["Lt"];
+    this.Lg = source["Lg"];
+    this.C = source["C"];
+    this.Rg = source["Rg"];
+    this.Rt = source["Rt"];
+    this.Rde = source["Rde"];
+    this.Rdt = source["Rdt"];
+    this.Nt = source["Nt"];
+    this.Ldt = source["Ldt"];
+    this.Lde = source["Lde"];
+    this.Rolb = source["Rolb"];
+    this.Rilb = source["Rilb"];
+    this.Mlb = source["Mlb"];
+    this.Lilb = source["Lilb"];
+    this.Lolb = source["Lolb"];
+    this.Rcb = source["Rcb"];
+    this.Extradb1 = source["Extradb1"];
+    this.Extradb2 = source["Extradb2"];
+    this.Extradb3 = source["Extradb3"];
+    this.Fs = source["Fs"];
+    this.Ss = source["Ss"];
+    this.Lcb = source["Lcb"] ?? source["Fcb"];
+    this.Blitzer1 = source["Blitzer1"];
+    this.Blitzer2 = source["Blitzer2"];
+    this.Blitzer3 = source["Blitzer3"];
   }
 }
 export class ScoreBoard {
@@ -8814,6 +8994,13 @@ export class GameResultsPlayer {
   Snaps: number;
   Pancakes: number;
   SacksAllowed: number;
+  DefensivePressures: number;
+  Hurries: number;
+  PassRushSnaps: number;
+  PassRushWins: number;
+  PressuresAllowed: number;
+  PassBlockSnaps: number;
+  PassBlockWins: number;
   PlayedGame: number;
   StartedGame: number;
   WasInjured: boolean;
@@ -8879,6 +9066,13 @@ export class GameResultsPlayer {
     this.Snaps = source["Snaps"];
     this.Pancakes = source["Pancakes"];
     this.SacksAllowed = source["SacksAllowed"];
+    this.DefensivePressures = source["DefensivePressures"];
+    this.Hurries = source["Hurries"];
+    this.PassRushSnaps = source["PassRushSnaps"];
+    this.PassRushWins = source["PassRushWins"];
+    this.PressuresAllowed = source["PressuresAllowed"];
+    this.PassBlockSnaps = source["PassBlockSnaps"];
+    this.PassBlockWins = source["PassBlockWins"];
     this.PlayedGame = source["PlayedGame"];
     this.StartedGame = source["StartedGame"];
     this.WasInjured = source["WasInjured"];
@@ -9253,7 +9447,7 @@ export class Timestamp {
   ProgressedProfessionalPlayers: boolean;
   TransferPortalPhase: number;
   TransferPortalRound: number;
-
+  Phase: number;
   constructor(source: any = {}) {
     if ("string" === typeof source) source = JSON.parse(source);
     this.ID = source["ID"];
@@ -9310,6 +9504,7 @@ export class Timestamp {
       source["ProgressedProfessionalPlayers"];
     this.TransferPortalPhase = source["TransferPortalPhase"];
     this.TransferPortalRound = source["TransferPortalRound"];
+    this.Phase = source["Phase"];
   }
 
   convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -9615,7 +9810,6 @@ export class NFLRetiredPlayer {
     }
     return a;
   }
-  
 }
 export class NFLGameRequest {
   ID: number;

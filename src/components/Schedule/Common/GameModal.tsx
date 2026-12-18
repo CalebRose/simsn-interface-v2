@@ -20,6 +20,8 @@ import {
 import { Modal } from "../../../_design/Modal";
 import { Text } from "../../../_design/Typography";
 import { Logo } from "../../../_design/Logo";
+import routes from "../../../_constants/routes";
+
 import FBAScheduleService from "../../../_services/scheduleService";
 import {
   PlayerStats,
@@ -42,6 +44,7 @@ import {
   FBGameModalPassing,
   FBGameModalRushing,
   FBGameModalReceiving,
+  FBGameModalOffensiveLine,
   FBGameModalDefensive,
   FBGameModalKicking,
   FBGameModalReturning,
@@ -66,6 +69,8 @@ import {
 } from "./GameModalHelper";
 import { Table, TableCell } from "../../../_design/Table";
 import { getLogo } from "../../../_utility/getLogo";
+import { ClickableUserLabel } from "../../Common/Labels";
+import { useNavigate } from "react-router-dom";
 
 export interface SchedulePageGameModalProps {
   isOpen: boolean;
@@ -90,6 +95,23 @@ export const SchedulePageGameModal: FC<SchedulePageGameModalProps> = ({
     return league === SimPHL || league === SimNFL || league === SimNBA;
   }, [league]);
 
+  const navigate = useNavigate();
+
+  const createMedia = useCallback(() => {
+    let forumId = `media-${league.toLowerCase()}`;
+    let leagueAbbr = "";
+    if (league === SimCHL) leagueAbbr = "chl";
+    if (league === SimPHL) leagueAbbr = "phl";
+    if (league === SimCFB) leagueAbbr = "cfb";
+    if (league === SimNFL) leagueAbbr = "nfl";
+    if (league === SimCBB) leagueAbbr = "cbb";
+    if (league === SimNBA) leagueAbbr = "nba";
+    navigate(
+      `${routes.FORUM_CREATE_THREAD}?forumId=${forumId}&referenceGameId=${game.ID}&league=${leagueAbbr}`,
+    );
+    onClose();
+  }, [game, league]);
+
   return (
     <>
       <Modal
@@ -101,6 +123,13 @@ export const SchedulePageGameModal: FC<SchedulePageGameModalProps> = ({
             ? "sm:min-w-[1650px]"
             : "sm:min-w-[1400px]"
         } overflow-auto`}
+        actions={
+          <>
+            <Button size="xs" onClick={createMedia}>
+              Create Media
+            </Button>
+          </>
+        }
       >
         {league === SimCHL && (
           <HockeyGameModal
@@ -306,8 +335,19 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
         .sort((a, b) => b.TotalTackles - a.TotalTackles);
 
       obj.OLineStats = dataSet
-        .filter((x) => x.Pancakes && x.Pancakes > 0)
-        .sort((a, b) => b.Pancakes - a.Pancakes);
+        .filter(
+          (x) =>
+            (x.PassBlockSnaps ?? 0) > 0 ||
+            (x.PassBlockWins ?? 0) > 0 ||
+            (x.PressuresAllowed ?? 0) > 0 ||
+            (x.SacksAllowed ?? 0) > 0 ||
+            (x.Pancakes ?? 0) > 0,
+        )
+        .sort(
+          (a, b) =>
+            (b.PassBlockSnaps ?? 0) - (a.PassBlockSnaps ?? 0) ||
+            (b.Pancakes ?? 0) - (a.Pancakes ?? 0),
+        );
 
       obj.SpecialTeamStats = dataSet
         .filter((x) => ["P", "K"].includes(x.Position))
@@ -397,7 +437,9 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                         {game.HomeTeamRank > 0 ? `#${game.HomeTeamRank}` : "NR"}
                       </Text>
                     )}
-                    <Text variant="alternate">{game.HomeTeamName}</Text>
+                    <Text variant="alternate">
+                      {game.HomeTeamName || game.HomeTeam}
+                    </Text>
                     <Text variant="h3-alt" classes="font-semibold">
                       {game.HomeTeamMascot}
                     </Text>
@@ -449,7 +491,9 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                     } gap-2 sm:gap-3`}
                   >
                     <div className="text-left col-span-2">
-                      <Text variant="body-small">{game.HomeTeamAbbr}</Text>
+                      <Text variant="body-small">
+                        {game.HomeTeamAbbr || game.HomeTeam}
+                      </Text>
                     </div>
                     <div className="text-center col-span-1">
                       <Text variant="body-small">{score.Q1Home}</Text>
@@ -478,7 +522,9 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                     } gap-2 sm:gap-3`}
                   >
                     <div className="text-left col-span-2">
-                      <Text variant="body-small">{game.AwayTeamAbbr}</Text>
+                      <Text variant="body-small">
+                        {game.AwayTeamAbbr || game.AwayTeam}
+                      </Text>
                     </div>
                     <div className="text-center col-span-1">
                       <Text variant="body-small">{score.Q1Away}</Text>
@@ -533,7 +579,9 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                         {game.AwayTeamRank > 0 ? `#${game.AwayTeamRank}` : "NR"}
                       </Text>
                     )}
-                    <Text variant="alternate">{game.AwayTeamName}</Text>
+                    <Text variant="alternate">
+                      {game.AwayTeamName || game.AwayTeam}
+                    </Text>
                     <Text variant="h3-alt" classes="font-semibold">
                       {game.AwayTeamMascot}
                     </Text>
@@ -595,7 +643,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={homeTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.HomeTeamName} Strategy
+                            {game.HomeTeamName || game.HomeTeam} Strategy
                           </Text>
                         </div>
                         <FBGameModalStrategy
@@ -619,7 +667,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={awayTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.AwayTeamName} Strategy
+                            {game.AwayTeamName || game.AwayTeam} Strategy
                           </Text>
                         </div>
                         <FBGameModalStrategy
@@ -644,7 +692,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={homeTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.HomeTeamName} Passing
+                            {game.HomeTeamName || game.HomeTeam} Passing
                           </Text>
                         </div>
                         <FBGameModalPassing
@@ -665,7 +713,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={awayTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.AwayTeamName} Passing
+                            {game.AwayTeamName || game.AwayTeam} Passing
                           </Text>
                         </div>
                         <FBGameModalPassing
@@ -688,7 +736,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={homeTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.HomeTeamName} Rushing
+                            {game.HomeTeamName || game.HomeTeam} Rushing
                           </Text>
                         </div>
                         <FBGameModalRushing
@@ -709,7 +757,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={awayTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.AwayTeamName} Rushing
+                            {game.AwayTeamName || game.AwayTeam} Rushing
                           </Text>
                         </div>
                         <FBGameModalRushing
@@ -732,7 +780,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={homeTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.HomeTeamName} Receiving
+                            {game.HomeTeamName || game.HomeTeam} Receiving
                           </Text>
                         </div>
                         <FBGameModalReceiving
@@ -753,7 +801,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={awayTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.AwayTeamName} Receiving
+                            {game.AwayTeamName || game.AwayTeam} Receiving
                           </Text>
                         </div>
                         <FBGameModalReceiving
@@ -776,7 +824,51 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={homeTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.HomeTeamName} Defensive
+                            {game.HomeTeamName || game.HomeTeam} Offensive Line
+                          </Text>
+                        </div>
+                        <FBGameModalOffensiveLine
+                          data={viewableHomePlayers}
+                          league={league}
+                          isPro={isPro}
+                          backgroundColor={backgroundColor}
+                          borderColor={borderColor}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-center justify-center w-full">
+                      <div className="flex flex-col p-2 sm:p-4 w-full">
+                        <div className="flex gap-2 items-center w-full pb-2">
+                          <Logo
+                            variant="tiny"
+                            classes="opacity-80"
+                            url={awayTeamLogo}
+                          />
+                          <Text variant="body-small" classes="font-semibold">
+                            {game.AwayTeamName || game.AwayTeam} Offensive Line
+                          </Text>
+                        </div>
+                        <FBGameModalOffensiveLine
+                          data={viewableAwayPlayers}
+                          league={league}
+                          isPro={isPro}
+                          backgroundColor={backgroundColor}
+                          borderColor={borderColor}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 items-start">
+                    <div className="flex flex-col items-center justify-center w-full">
+                      <div className="flex flex-col p-2 sm:p-4 w-full">
+                        <div className="flex gap-2 items-center w-full pb-2">
+                          <Logo
+                            variant="tiny"
+                            classes="opacity-80"
+                            url={homeTeamLogo}
+                          />
+                          <Text variant="body-small" classes="font-semibold">
+                            {game.HomeTeamName || game.HomeTeam} Defensive
                           </Text>
                         </div>
                         <FBGameModalDefensive
@@ -797,7 +889,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={awayTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.AwayTeamName} Defensive
+                            {game.AwayTeamName || game.AwayTeam} Defensive
                           </Text>
                         </div>
                         <FBGameModalDefensive
@@ -820,7 +912,8 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={homeTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.HomeTeamName} Kicking and Punting
+                            {game.HomeTeamName || game.HomeTeam} Kicking and
+                            Punting
                           </Text>
                         </div>
                         <FBGameModalKicking
@@ -841,7 +934,8 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={awayTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.AwayTeamName} Kicking and Punting
+                            {game.AwayTeamName || game.AwayTeam} Kicking and
+                            Punting
                           </Text>
                         </div>
                         <FBGameModalKicking
@@ -864,7 +958,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={homeTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.HomeTeamName} Returning
+                            {game.HomeTeamName || game.HomeTeam} Returning
                           </Text>
                         </div>
                         <FBGameModalReturning
@@ -885,7 +979,7 @@ export const FootballGameModal = ({ league, game, isPro }: GameModalProps) => {
                             url={awayTeamLogo}
                           />
                           <Text variant="body-small" classes="font-semibold">
-                            {game.AwayTeamName} Returning
+                            {game.AwayTeamName || game.AwayTeam} Returning
                           </Text>
                         </div>
                         <FBGameModalReturning
@@ -925,7 +1019,7 @@ export const HockeyGameModal = ({
   teamMap,
 }: GameModalProps) => {
   const scheduleService = new FBAScheduleService();
-  const { ExportPlayByPlay } = useSimHCKStore();
+  const { ExportPlayByPlay, arenaMap } = useSimHCKStore();
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [homePlayers, setHomePlayers] = useState<CHLPlayerGameStats[]>([]);
   const [awayPlayers, setAwayPlayers] = useState<CHLPlayerGameStats[]>([]);
@@ -1082,6 +1176,11 @@ export const HockeyGameModal = ({
     return obj;
   };
 
+  const arena = useMemo(() => {
+    if (!game || !arenaMap) return null;
+    return arenaMap[game.ArenaID] ?? null;
+  }, [game, arenaMap]);
+
   const threeStars = useMemo(() => {
     const list: any[] = [];
     const starIDs = [game.StarOne, game.StarTwo, game.StarThree];
@@ -1162,7 +1261,9 @@ export const HockeyGameModal = ({
                     <Text variant="small" classes="opacity-50">
                       {game.HomeTeamRank > 0 ? `#${game.HomeTeamRank}` : "NR"}
                     </Text>
-                    <Text variant="alternate">{game.HomeTeamName}</Text>
+                    <Text variant="alternate">
+                      {game.HomeTeamName || game.HomeTeam || ""}
+                    </Text>
                     <Text variant="h3-alt" classes="font-semibold">
                       {game.HomeTeamMascot}
                     </Text>
@@ -1232,7 +1333,9 @@ export const HockeyGameModal = ({
                     } gap-3`}
                   >
                     <div className="text-left col-span-2">
-                      <Text variant="body-small">{game.HomeTeamAbbr}</Text>
+                      <Text variant="body-small">
+                        {game.HomeTeamAbbr || game.HomeTeam || ""}
+                      </Text>
                     </div>
                     <div className="text-center col-span-1">
                       <Text variant="body-small">{score.P1Home}</Text>
@@ -1271,7 +1374,9 @@ export const HockeyGameModal = ({
                     } gap-3`}
                   >
                     <div className="text-left col-span-2">
-                      <Text variant="body-small">{game.AwayTeamAbbr}</Text>
+                      <Text variant="body-small">
+                        {game.AwayTeamAbbr || game.AwayTeam || ""}
+                      </Text>
                     </div>
                     <div className="text-center col-span-1">
                       <Text variant="body-small">{score.P1Away}</Text>
@@ -1334,7 +1439,9 @@ export const HockeyGameModal = ({
                     <Text variant="small" classes="opacity-50">
                       {game.AwayTeamRank > 0 ? `#${game.AwayTeamRank}` : "NR"}
                     </Text>
-                    <Text variant="alternate">{game.AwayTeamName}</Text>
+                    <Text variant="alternate">
+                      {game.AwayTeamName || game.AwayTeam || ""}
+                    </Text>
                     <Text variant="h3-alt" classes="font-semibold">
                       {game.AwayTeamMascot}
                     </Text>
@@ -1385,7 +1492,7 @@ export const HockeyGameModal = ({
                             }}
                           >
                             <Text variant="xs" classes="col-span-3 text-left">
-                              {game.Arena}
+                              {arena?.Name}
                             </Text>
                             <Text variant="xs" classes="col-span-2">
                               {game.AttendanceCount}
@@ -1480,6 +1587,90 @@ export const HockeyGameModal = ({
                               </div>
                             );
                           })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-start gap-1 sm:gap-4">
+                    <div className="flex flex-row items-center justify-start w-full">
+                      <div className="flex flex-col p-2 sm:p-4 w-full">
+                        <div className="flex gap-2 w-full pb-2">
+                          <Logo
+                            variant="tiny"
+                            classes="opacity-80"
+                            url={homeTeamLogo}
+                          />
+                          <Text variant="body-small" classes="font-semibold">
+                            {game.HomeTeamName} Personnel
+                          </Text>
+                        </div>
+                        <div
+                          className="grid rounded-lg border-t px-1"
+                          style={{ backgroundColor }}
+                        >
+                          <div className="grid grid-cols-12 gap-2 font-semibold py-1 border-b">
+                            <Text variant="xs" classes="col-span-3 text-left">
+                              Coach
+                            </Text>
+                          </div>
+                          <div
+                            className="grid grid-cols-12 gap-2 text-sm border-b py-1"
+                            style={{
+                              backgroundColor: borderColor,
+                            }}
+                          >
+                            <ClickableUserLabel
+                              label={
+                                game.HomeTeamCoach ? game.HomeTeamCoach : "N/A"
+                              }
+                              coach={
+                                game.HomeTeamCoach ? game.HomeTeamCoach : ""
+                              }
+                              textVariant="xs"
+                              additionalClasses="col-span-3 text-left"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-row items-center justify-start w-full">
+                      <div className="flex flex-col p-2 sm:p-4 w-full">
+                        <div className="flex gap-2 w-full pb-2">
+                          <Logo
+                            variant="tiny"
+                            classes="opacity-80"
+                            url={awayTeamLogo}
+                          />
+                          <Text variant="body-small" classes="font-semibold">
+                            {game.AwayTeamName} Personnel
+                          </Text>
+                        </div>
+                        <div
+                          className="grid rounded-lg border-t px-1"
+                          style={{ backgroundColor }}
+                        >
+                          <div className="grid grid-cols-12 gap-2 font-semibold py-1 border-b">
+                            <Text variant="xs" classes="col-span-3 text-left">
+                              Coach
+                            </Text>
+                          </div>
+                          <div
+                            className="grid grid-cols-12 gap-2 text-sm border-b py-1"
+                            style={{
+                              backgroundColor: borderColor,
+                            }}
+                          >
+                            <ClickableUserLabel
+                              label={
+                                game.AwayTeamCoach ? game.AwayTeamCoach : "N/A"
+                              }
+                              coach={
+                                game.AwayTeamCoach ? game.AwayTeamCoach : ""
+                              }
+                              textVariant="xs"
+                              additionalClasses="col-span-3 text-left"
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2199,7 +2390,13 @@ export const BasketBallGameModal = ({
         {values.map((stat: any, idx) => {
           return (
             <TableCell key={stat.label + idx}>
-              <Text variant="small">{stat.value}</Text>
+              <Text
+                variant="small"
+                classes={stat.color ? "font-semibold" : ""}
+                style={stat.color ? { color: stat.color } : undefined}
+              >
+                {stat.value}
+              </Text>
             </TableCell>
           );
         })}

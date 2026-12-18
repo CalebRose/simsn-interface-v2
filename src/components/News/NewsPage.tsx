@@ -26,6 +26,7 @@ export const NewsPage = () => {
     setSortByNewest,
     engagementData,
     updateEngagementData,
+    claxTeamMap,
   } = useNewsPage();
 
   return (
@@ -69,6 +70,7 @@ export const NewsPage = () => {
                   }
                 }
                 onEngagementUpdate={updateEngagementData}
+                claxTeamMap={claxTeamMap}
               />
             ))}
           </div>

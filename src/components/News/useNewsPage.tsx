@@ -12,10 +12,16 @@ import {
   SimCBB,
   SimCFB,
   SimCHL,
+  SimCLAX,
   SimNBA,
   SimNFL,
   SimPHL,
 } from "../../_constants/constants";
+import { NewsLog } from "../../models/footballModels";
+import { LaxTeam } from "../../_services/lacrosseService";
+import { useSimLAXStore } from "../../context/SimLAXContext";
+import { isVbLeague, useVbNewsFeed } from "../Volleyball/useVbNewsFeed";
+import { useSimVBStore } from "../../context/SimVBContext";
 import { usePagination } from "../../_hooks/usePagination";
 import { getFBAWeekID, getHCKWeekID } from "../../_helper/statsPageHelper";
 import { SingleValue } from "react-select";
@@ -35,7 +41,6 @@ import { firestore } from "../../firebase/firebase";
 
 export const useNewsPage = () => {
   const {
-    currentUser,
     isCFBUser,
     isCBBUser,
     isCHLUser,
@@ -62,14 +67,52 @@ export const useNewsPage = () => {
     proNews: phlNews,
     getBootstrapNewsData: getHCKBootstrapNewsData,
   } = useSimHCKStore();
-  const isLoadingData = !selectedTeam;
+  const { claxTeam, claxNews: claxNewsResponse, refreshClaxNews } = useSimLAXStore();
+  const claxTeamMap = useMemo<Record<number, LaxTeam>>(
+    () => Object.fromEntries((claxNewsResponse?.teams ?? []).map((team) => [team.id, team])),
+    [claxNewsResponse],
+  );
+  const claxSeason = claxNewsResponse?.currentSeason ?? 1;
+  const claxWeek = claxNewsResponse?.currentWeek ?? 1;
+  const claxNews = useMemo<NewsLog[]>(() => (claxNewsResponse?.news ?? []).map((item) => ({
+    ID: item.id,
+    CreatedAt: item.createdAt as any,
+    UpdatedAt: null as any,
+    DeletedAt: null as any,
+    WeekID: item.week,
+    Week: item.week,
+    SeasonID: item.season,
+    TeamID: item.teamId || 0,
+    MessageType: item.messageType,
+    Message: item.message,
+    League: SimCLAX,
+  }) as NewsLog), [claxNewsResponse]);
+  const { cvbTeam, pvbTeam } = useSimVBStore();
+  const vbTeam = selectedLeague === "SimCVB" ? cvbTeam : selectedLeague === "SimPVB" ? pvbTeam : null;
+  const newsSelectedTeam = vbTeam ? {
+    ID: vbTeam.TeamID,
+    TeamName: vbTeam.Name,
+    Mascot: vbTeam.Nickname,
+    ColorOne: vbTeam.ColorOne,
+    ColorTwo: vbTeam.ColorTwo,
+    ColorThree: vbTeam.ColorThree,
+  } : selectedLeague === SimCLAX && claxTeam ? {
+    ID: claxTeam.id,
+    TeamName: claxTeam.name,
+    Mascot: claxTeam.nickname,
+    ColorOne: claxTeam.colors.primary,
+    ColorTwo: claxTeam.colors.secondary,
+    ColorThree: claxTeam.colors.tertiary,
+  } : selectedTeam;
+  const isLoadingData = selectedLeague === SimCLAX ? !claxTeam : !selectedTeam;
+  const isVolleyball = isVbLeague(selectedLeague);
   const backgroundColor = "#1f2937";
   let darkerBackgroundColor = getThemeAwareDarkenColor(backgroundColor, -5);
   const textColorClass = getTextColorBasedOnBg(backgroundColor);
   const teamColors = useTeamColors(
-    selectedTeam?.ColorOne,
-    selectedTeam?.ColorTwo,
-    selectedTeam?.ColorThree,
+    newsSelectedTeam?.ColorOne,
+    newsSelectedTeam?.ColorTwo,
+    newsSelectedTeam?.ColorThree,
   );
   const [selectedWeek, setSelectedWeek] = useState<number>(() => {
     if (selectedLeague === SimCHL || selectedLeague === SimPHL) {
@@ -92,6 +135,8 @@ export const useNewsPage = () => {
     return -1;
   });
   const [selectedNewsType, setSelectedNewsType] = useState<string>("");
+  // Volleyball's seasons are years, and its news comes a season at a time.
+  const vbFeed = useVbNewsFeed(selectedLeague as League, selectedSeason);
   const [sortByNewest, setSortByNewest] = useState<boolean>(true);
 
   // Engagement data state
@@ -125,6 +170,7 @@ export const useNewsPage = () => {
     getFBABootstrapNewsData();
     getBBABootstrapNewsData();
     getHCKBootstrapNewsData();
+    void refreshClaxNews();
   }, []);
 
   const RefreshNews = useCallback(() => {
@@ -137,17 +183,27 @@ export const useNewsPage = () => {
     if (isCHLUser || isPHLUser) {
       getHCKBootstrapNewsData();
     }
-  }, [isCFBUser, isNFLUser, isCBBUser, isNBAUser, isCHLUser, isPHLUser]);
+    if (selectedLeague === SimCLAX) {
+      void refreshClaxNews();
+    }
+    if (isVolleyball) {
+      void vbFeed.refresh();
+    }
+  }, [isCFBUser, isNFLUser, isCBBUser, isNBAUser, isCHLUser, isPHLUser, selectedLeague, refreshClaxNews, isVolleyball, vbFeed.refresh]);
 
   const ts = useMemo(() => {
     if (selectedLeague === SimCHL || selectedLeague === SimPHL) {
       return hck_Timestamp;
+    } else if (selectedLeague === SimCLAX) {
+      return { SeasonID: claxSeason, WeekID: claxWeek } as any;
+    } else if (isVolleyball) {
+      return { SeasonID: vbFeed.season, Seasons: vbFeed.seasons } as any;
     } else if (selectedLeague === SimCFB || selectedLeague === SimNFL) {
       return cfb_Timestamp;
     } else if (selectedLeague === SimCBB || selectedLeague === SimNBA) {
       return cbb_Timestamp;
     }
-  }, [selectedLeague, hck_Timestamp, cfb_Timestamp, cbb_Timestamp]);
+  }, [selectedLeague, hck_Timestamp, cfb_Timestamp, cbb_Timestamp, claxSeason, claxWeek, isVolleyball, vbFeed.season, vbFeed.seasons]);
 
   const selectedLeagueNews = useMemo(() => {
     switch (selectedLeague) {
@@ -163,10 +219,12 @@ export const useNewsPage = () => {
         return chlNews;
       case SimPHL:
         return phlNews;
+      case SimCLAX:
+        return claxNews;
       default:
-        return [];
+        return isVolleyball ? vbFeed.news : [];
     }
-  }, [selectedLeague, cfbNews, nflNews, cbbNews, nbaNews, chlNews, phlNews]);
+  }, [selectedLeague, cfbNews, nflNews, cbbNews, nbaNews, chlNews, phlNews, claxNews, isVolleyball, vbFeed.news]);
 
   const filterNewsData = () => {
     return useMemo(() => {
@@ -535,6 +593,15 @@ export const useNewsPage = () => {
     } else if (leagueOption === SimCHL || leagueOption === SimPHL) {
       setSelectedSeason(hck_Timestamp?.SeasonID || 2);
       setSelectedWeek(-1);
+    } else if (leagueOption === SimCLAX) {
+      setSelectedSeason(claxSeason);
+      setSelectedWeek(-1);
+    } else if (isVbLeague(leagueOption)) {
+      // Both volleyball leagues share their years. A type picked for another
+      // league means nothing here.
+      setSelectedSeason(vbFeed.season ?? -1);
+      setSelectedWeek(-1);
+      setSelectedNewsType("");
     }
     setCurrentPage(0);
   };
@@ -549,7 +616,8 @@ export const useNewsPage = () => {
       newWeekID = getFBAWeekID(cbb_Timestamp?.CollegeWeekID || 1, num);
     }
     setSelectedSeason(num);
-    setSelectedWeek(newWeekID);
+    // Volleyball weeks are numbered within a season, so none carries over.
+    setSelectedWeek(isVolleyball ? -1 : newWeekID);
     setCurrentPage(0);
   };
 
@@ -595,7 +663,8 @@ export const useNewsPage = () => {
     selectedWeek,
     setSelectedLeague,
     selectedLeague,
-    selectedTeam,
+    selectedTeam: newsSelectedTeam,
+    claxTeamMap,
     pagedData,
     RefreshNews,
     sortByNewest,

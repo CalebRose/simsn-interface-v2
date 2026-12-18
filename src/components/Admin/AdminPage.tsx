@@ -6,25 +6,37 @@ import { useAuthStore } from "../../context/AuthContext";
 import routes from "../../_constants/routes";
 import { Border } from "../../_design/Borders";
 import { ToggleSwitch } from "../../_design/Inputs";
-import { Tab, TabGroup } from "../../_design/Tabs";
+import { Tab, TabGrid, TabGroup } from "../../_design/Tabs";
 import {
   AdminRole,
+  Bowls,
+  ConfChampionships,
+  Contracts,
+  GameState,
+  Postseason,
+  Reports,
   Requests,
   SimCBB,
   SimCFB,
   SimCHL,
+  SimCLAX,
   SimCollegeBaseball,
+  SimCVB,
   SimMLB,
   SimNBA,
   SimNFL,
   SimPHL,
+  SimPVB,
   Teams,
   Trades,
+  Transactions,
+  UDFAs,
 } from "../../_constants/constants";
 import { useLeagueStore } from "../../context/LeagueContext";
 import { useAdminPage } from "../../context/AdminPageContext";
 import { AdminTeamsTab } from "./AdminTeamsTab";
 import { AdminRequestsTab } from "./AdminRequestsTab";
+import { AdminStatesTab } from "./AdminStatesTab";
 import { Refresh } from "../../_design/Icons";
 import { CommissionerHub } from "./AdminComponents";
 import { AdminTradesTab } from "./AdminTradesTab";
@@ -33,8 +45,11 @@ import { SimulationControlPanel } from "./SimulationControlPanel";
 import { RecruitingAdminPanel } from "./RecruitingAdminPanel";
 import { useMemo } from "react";
 import { useSimBaseballStore } from "../../context/SimBaseballContext";
-// FIXED: Corrected sibling path and component name
-import { AdminUDFAControls } from './NFLUDFAAdminPanel';
+import { NFLUDFAAdminPanel } from "../Admin/NFLUDFAAdminPanel";
+import { CollegeLacrosseAdminPage } from "../Lacrosse/CollegeLacrosseAdminPage";
+import { useSimLAXStore } from "../../context/SimLAXContext";
+import { VolleyballAdminRequests } from "../Volleyball/VolleyballAdminRequests";
+import { isVolleyballConfigured } from "../../_services/volleyballService";
 
 const IFAAdminSection = () => {
   const { seasonContext } = useSimBaseballStore();
@@ -64,7 +79,7 @@ interface UnAuthPageProps {
 const UnAuthAdminPage: React.FC<UnAuthPageProps> = ({ navigate }) => {
   return (
     <PageContainer isLoading={false}>
-      <div className="flex flex-col justify-center relative h-[100%] mt-[10rem]">
+      <div className="flex flex-col justify-center relative h-full mt-40">
         <Text variant="h3">Warning! Please return to Dashboard</Text>
         <Text variant="body" classes="mb-4">
           You are not an admin.
@@ -80,18 +95,11 @@ const UnAuthAdminPage: React.FC<UnAuthPageProps> = ({ navigate }) => {
 export const AdminPage = () => {
   const authStore = useAuthStore();
   const { currentUser } = authStore;
-  const { RefreshRequests } = useAdminPage();
+  const { RefreshRequests, selectedTab, setSelectedTab } = useAdminPage();
   const navigate = useNavigate();
+  const { laxAdminStatus, laxAdminChecked } = useSimLAXStore();
 
-  // Role gating logic
-  if (
-    currentUser &&
-    currentUser.roleID &&
-    currentUser.roleID !== AdminRole &&
-    !currentUser.roleID.includes("Commissioner")
-  ) {
-    return <UnAuthAdminPage navigate={navigate} />;
-  }
+  const isLaxAdmin = Boolean(laxAdminStatus?.isAdmin);
 
   const isAdmin = useMemo(() => {
     if (!currentUser) return false;
@@ -110,12 +118,18 @@ export const AdminPage = () => {
 
   const isCBBCommissioner = useMemo(() => {
     if (!currentUser) return false;
-    return currentUser.roleID?.includes("CBB Commissioner");
+    return (
+      currentUser.roleID?.includes("CBB Commissioner") ||
+      currentUser.roleID?.includes("NBA Commissioner")
+    );
   }, [currentUser]);
 
   const isNBACommissioner = useMemo(() => {
     if (!currentUser) return false;
-    return currentUser.roleID?.includes("NBA Commissioner");
+    return (
+      currentUser.roleID?.includes("CBB Commissioner") ||
+      currentUser.roleID?.includes("NBA Commissioner")
+    );
   }, [currentUser]);
 
   const isCHLCommissioner = useMemo(() => {
@@ -128,9 +142,63 @@ export const AdminPage = () => {
     return currentUser.roleID?.includes("PHL Commissioner");
   }, [currentUser]);
 
+  const isCVBCommissioner = useMemo(() => {
+    if (!currentUser) return false;
+    return currentUser.roleID?.includes("CVB Commissioner");
+  }, [currentUser]);
+
+  const isPVBCommissioner = useMemo(() => {
+    if (!currentUser) return false;
+    return currentUser.roleID?.includes("PVB Commissioner");
+  }, [currentUser]);
+
   const leagueStore = useLeagueStore();
   const { ts, selectedLeague, setSelectedLeague } = leagueStore;
-  const { selectedTab, setSelectedTab } = useAdminPage();
+  // Like lacrosse, volleyball brings its own admin panel instead of the
+  // shared tabs, which assume the older sports' data.
+  const isVolleyballLeague =
+    selectedLeague === SimCVB || selectedLeague === SimPVB;
+
+  const columnCount = useMemo(() => {
+    switch (selectedLeague) {
+      case SimCFB:
+        return 7;
+      case SimNFL:
+        return 9;
+      case SimCBB:
+        return 6;
+      case SimNBA:
+        return 9;
+      case SimCHL:
+        return 6;
+      case SimCLAX:
+        return 10;
+      case SimPHL:
+        return 9;
+      case SimMLB:
+        return 9;
+      default:
+        return 7;
+    }
+  }, [selectedLeague]);
+
+  // Role gating logic
+  if (!laxAdminChecked) {
+    return (
+      <PageContainer direction="col" isLoading={true} title="Admin">
+        {null}
+      </PageContainer>
+    );
+  }
+  if (
+    currentUser &&
+    currentUser.roleID &&
+    currentUser.roleID !== AdminRole &&
+    !currentUser.roleID.includes("Commissioner") &&
+    !isLaxAdmin
+  ) {
+    return <UnAuthAdminPage navigate={navigate} />;
+  }
 
   return (
     <>
@@ -161,7 +229,7 @@ export const AdminPage = () => {
               )}
               {(isAdmin || isCBBCommissioner) && (
                 <PillButton
-                  isSelected={selectedLeague === SimNBA}
+                  isSelected={selectedLeague === SimCBB}
                   variant="basketball"
                   classes="w-[8rem]"
                   onClick={() => setSelectedLeague(SimCBB)}
@@ -171,7 +239,7 @@ export const AdminPage = () => {
               )}
               {(isAdmin || isNBACommissioner) && (
                 <PillButton
-                  isSelected={selectedLeague === SimCBB}
+                  isSelected={selectedLeague === SimNBA}
                   variant="basketball"
                   classes="w-[8rem]"
                   onClick={() => setSelectedLeague(SimNBA)}
@@ -199,13 +267,40 @@ export const AdminPage = () => {
                   {SimPHL}
                 </PillButton>
               )}
+              {isLaxAdmin && (
+                <PillButton
+                  isSelected={selectedLeague === SimCLAX}
+                  classes="w-[8rem]"
+                  onClick={() => setSelectedLeague(SimCLAX)}
+                >
+                  {SimCLAX}
+                </PillButton>
+              )}
+              {isVolleyballConfigured && (isAdmin || isCVBCommissioner) && (
+                <PillButton
+                  isSelected={selectedLeague === SimCVB}
+                  classes="w-[8rem]"
+                  onClick={() => setSelectedLeague(SimCVB)}
+                >
+                  {SimCVB}
+                </PillButton>
+              )}
+              {isVolleyballConfigured && (isAdmin || isPVBCommissioner) && (
+                <PillButton
+                  isSelected={selectedLeague === SimPVB}
+                  classes="w-[8rem]"
+                  onClick={() => setSelectedLeague(SimPVB)}
+                >
+                  {SimPVB}
+                </PillButton>
+              )}
               {isAdmin && (
                 <PillButton
                   isSelected={selectedLeague === SimCollegeBaseball}
                   classes="w-[8rem]"
                   onClick={() => setSelectedLeague(SimCollegeBaseball)}
                 >
-                  SimCB
+                  SimCBL
                 </PillButton>
               )}
               {isAdmin && (
@@ -220,7 +315,7 @@ export const AdminPage = () => {
             </ButtonGroup>
           </Border>
         </div>
-        {ts && (
+        {ts && selectedLeague !== SimCLAX && !isVolleyballLeague && (
           <Border classes="w-full p-4 mt-2">
             <Text variant="h6">{selectedLeague} Controls</Text>
             <div className="flex flex-row justify-between pb-2">
@@ -253,40 +348,99 @@ export const AdminPage = () => {
             </div>
           </Border>
         )}
-        <Border classes="w-full">
-          <div className="flex flex-row flex-wrap justify-between pt-1 pb-2 mb-2">
-            <TabGroup classes="flex flex-grow justify-between">
-              <Tab
-                label={Requests}
-                selected={selectedTab === Requests}
-                setSelected={setSelectedTab}
-              />
-              <Tab
-                label={Teams}
-                selected={selectedTab === Teams}
-                setSelected={setSelectedTab}
-              />
-              {(selectedLeague === SimPHL ||
-                selectedLeague === SimNFL ||
-                selectedLeague === SimNBA ||
-                selectedLeague === SimMLB ||
-                selectedLeague === SimCollegeBaseball) && (
-                <>
-                  <Tab
-                    label={Trades}
-                    selected={selectedTab === Trades}
-                    setSelected={setSelectedTab}
-                  />
-                </>
-              )}
-            </TabGroup>
-          </div>
-          <div className="flex sm:flex-col md:flex-row md:justify-evenly flex-wrap md:gap-2 w-full max-h-[calc(55vh-12rem)] overflow-y-auto">
-            {selectedTab === Requests && <AdminRequestsTab />}
-            {selectedTab === Teams && <AdminTeamsTab />}
-            {selectedTab === Trades && <AdminTradesTab />}
-          </div>
-        </Border>
+        {selectedLeague !== SimCLAX && !isVolleyballLeague && (
+          <Border classes="w-full">
+            <div className="flex flex-row flex-wrap w-full pt-1 pb-2 mb-2">
+              <TabGrid classes="w-full" columns={columnCount}>
+                <Tab
+                  label={Requests}
+                  selected={selectedTab === Requests}
+                  setSelected={setSelectedTab}
+                />
+                <Tab
+                  label={Teams}
+                  selected={selectedTab === Teams}
+                  setSelected={setSelectedTab}
+                />
+                <Tab
+                  label={GameState}
+                  selected={selectedTab === GameState}
+                  setSelected={setSelectedTab}
+                />
+                {selectedLeague !== SimNFL &&
+                  selectedLeague !== SimNBA &&
+                  selectedLeague !== SimPHL &&
+                  selectedLeague !== SimMLB && (
+                    <Tab
+                      label={ConfChampionships}
+                      selected={selectedTab === ConfChampionships}
+                      setSelected={setSelectedTab}
+                    />
+                  )}
+                {selectedLeague === SimCFB && (
+                  <>
+                    <Tab
+                      label={Bowls}
+                      selected={selectedTab === Bowls}
+                      setSelected={setSelectedTab}
+                    />
+                  </>
+                )}
+                <Tab
+                  label={Postseason}
+                  selected={selectedTab === Postseason}
+                  setSelected={setSelectedTab}
+                />
+                {(selectedLeague === SimPHL ||
+                  selectedLeague === SimNFL ||
+                  selectedLeague === SimNBA ||
+                  selectedLeague === SimMLB) && (
+                  <>
+                    <Tab
+                      label={Trades}
+                      selected={selectedTab === Trades}
+                      setSelected={setSelectedTab}
+                    />
+                    <Tab
+                      label={Contracts}
+                      selected={selectedTab === Contracts}
+                      setSelected={setSelectedTab}
+                    />
+                    <Tab
+                      label={Transactions}
+                      selected={selectedTab === Transactions}
+                      setSelected={setSelectedTab}
+                    />
+                    <Tab
+                      label={UDFAs}
+                      selected={selectedTab === UDFAs}
+                      setSelected={setSelectedTab}
+                    />
+                  </>
+                )}
+                <Tab
+                  label={Reports}
+                  selected={selectedTab === Reports}
+                  setSelected={setSelectedTab}
+                />
+              </TabGrid>
+            </div>
+            <div className="flex w-full max-h-[calc(65vh-10rem)] overflow-y-auto">
+              {selectedTab === Requests && <AdminRequestsTab />}
+              {selectedTab === Teams && <AdminTeamsTab />}
+              {selectedTab === GameState && <AdminStatesTab />}
+              {selectedTab === Trades && <AdminTradesTab />}
+            </div>
+          </Border>
+        )}
+
+        {selectedLeague === SimCLAX && <CollegeLacrosseAdminPage embedded />}
+        {selectedLeague === SimCVB && (isAdmin || isCVBCommissioner) && (
+          <VolleyballAdminRequests kind="college" />
+        )}
+        {selectedLeague === SimPVB && (isAdmin || isPVBCommissioner) && (
+          <VolleyballAdminRequests kind="pro" />
+        )}
 
         {/* SimNFL Section: Hub + UDFA Panel */}
         {selectedLeague === SimNFL && (
@@ -297,14 +451,13 @@ export const AdminPage = () => {
               </div>
               <CommissionerHub league={selectedLeague} />
             </Border>
-
-            {/* FIXED: Using the correctly imported component name */}
-            <AdminUDFAControls />
+            <NFLUDFAAdminPanel />
           </div>
         )}
 
         {selectedLeague === SimMLB && <IFAAdminSection />}
-        {(selectedLeague === SimMLB || selectedLeague === SimCollegeBaseball) && (
+        {(selectedLeague === SimMLB ||
+          selectedLeague === SimCollegeBaseball) && (
           <SimulationControlSection />
         )}
         {selectedLeague === SimCollegeBaseball && <RecruitingAdminSection />}

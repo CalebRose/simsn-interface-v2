@@ -8,7 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { QueryDocumentSnapshot } from "firebase/firestore";
+import {
+  QueryDocumentSnapshot,
+  collection,
+  getDocs,
+  getDoc,
+  doc,
+} from "firebase/firestore";
 import { ForumService } from "../_services/forumService";
 import {
   Forum,
@@ -18,21 +24,101 @@ import {
   PollVote,
   ForumNotification,
   GameReference,
+  Achievement,
   CreateThreadDTO,
   CreatePostDTO,
   UpdatePostDTO,
   CreateReportDTO,
   ForumRole,
+  AuthorBadgeInfo,
   ForumPermissions,
   ReactionType,
 } from "../models/forumModels";
 import { CurrentUser } from "../_hooks/useCurrentUser";
 import { getUserLogoUrl } from "../_utility/getLogo";
+import { logFirestoreRead } from "../_utility/firestoreLogger";
+
+// ─────────────────────────────────────────────
+// User activity cache types
+// ─────────────────────────────────────────────
+
+export interface UserActivity {
+  threads: Thread[];
+  posts: Post[];
+  fetchedAt: number;
+}
+
+const USER_ACTIVITY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const FORUMS_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes — forum list rarely changes
+const THREAD_PAGE_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes — active forums update often
+const THREAD_CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes — thread metadata
+
+interface CachedForums {
+  forums: Forum[];
+  fetchedAt: number;
+}
+
+interface CachedThreadPage {
+  threads: Thread[];
+  pinnedThreads: Thread[];
+  lastDoc: QueryDocumentSnapshot | null;
+  fetchedAt: number;
+}
+
+interface CachedThread {
+  thread: Thread;
+  fetchedAt: number;
+}
+
+interface CachedAchievements {
+  achievements: Achievement[];
+  fetchedAt: number;
+}
+
+const ACHIEVEMENTS_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes — achievements rarely change
+
+interface CachedPosts {
+  posts: Post[];
+  cachedAt: number;
+}
+
+const POSTS_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes — pre-populate on return visits
 import { parseForumBody } from "../components/Forum/forumUtils";
+import { firestore } from "../firebase/firebase";
 
 // ─────────────────────────────────────────────
 // Permission helpers
 // ─────────────────────────────────────────────
+
+/**
+ * Forums where subscribers (logged-in users without a team) may always create
+ * threads and reply, regardless of the Firestore `subscribersCanPost` flag.
+ */
+export const OPEN_FORUM_IDS: ReadonlySet<string> = new Set([
+  "welcome",
+  "welcome-intro-help",
+  "welcome-job-applications",
+  "media",
+  "daily-discussion",
+]);
+
+/**
+ * Returns true when a guest (any logged-in user without a team) may post in
+ * this forum. Checks the hardcoded open-forum list AND the Firestore
+ * `visibility: "guest"` flag so either mechanism works.
+ */
+export function canGuestPostInForum(forum: Forum): boolean {
+  return OPEN_FORUM_IDS.has(forum.id) || forum.visibility === "guest";
+}
+
+/**
+ * Returns true if a subscriber (admin-granted role) may post in the given
+ * forum. Subscribers inherit guest access and additionally gain access to
+ * forums explicitly flagged with `subscribersCanPost`.
+ */
+export function canSubscriberPostInForum(forum: Forum): boolean {
+  return canGuestPostInForum(forum) || forum.subscribersCanPost === true;
+}
 
 function deriveForumRole(currentUser: CurrentUser | null): ForumRole {
   if (!currentUser) return "guest";
@@ -45,6 +131,7 @@ function deriveForumRole(currentUser: CurrentUser | null): ForumRole {
     return "commissioner";
   const hasMemberTeam =
     (currentUser.teamId && currentUser.teamId > 0) ||
+    (currentUser.team_id && currentUser.team_id > 0) ||
     (currentUser.NFLTeamID && currentUser.NFLTeamID > 0) ||
     (currentUser.cbb_id && currentUser.cbb_id > 0) ||
     (currentUser.NBATeamID && currentUser.NBATeamID > 0) ||
@@ -52,21 +139,30 @@ function deriveForumRole(currentUser: CurrentUser | null): ForumRole {
     (currentUser.PHLTeamID && currentUser.PHLTeamID > 0) ||
     (currentUser.MLBOrgID && currentUser.MLBOrgID > 0) ||
     (currentUser.CollegeBaseballOrgID && currentUser.CollegeBaseballOrgID > 0);
-  return hasMemberTeam ? "member" : "guest";
+  if (hasMemberTeam) return "member";
+  // Admin can explicitly grant subscriber status via roleID
+  if (currentUser.roleID && currentUser.roleID.toLowerCase() === "subscriber")
+    return "subscriber";
+  // Logged-in users without a team default to guest
+  return "guest";
 }
 
 export function derivePermissions(role: ForumRole): ForumPermissions {
   const isAdmin = role === "admin";
   const isCommish = role === "commissioner" || isAdmin;
   const isMember = role === "member" || isCommish;
+  const isSubscriber = role === "subscriber" || isMember;
+  // Both unauthenticated and logged-in-no-team users carry the "guest" role;
+  // all higher roles inherit guest read access.
+  const isGuest = role === "guest" || isSubscriber;
 
   return {
-    canRead: true,
+    canRead: isGuest,
     canCreateThread: isMember,
     canReply: isMember,
     canEditOwnPost: isMember,
     canDeleteOwnPost: isCommish,
-    canVoteInPoll: isMember,
+    canVoteInPoll: isSubscriber,
     canLockThread: isCommish,
     canDeleteAnyPost: isCommish,
     canEditAnyPost: isCommish,
@@ -100,6 +196,20 @@ interface ForumContextProps {
   muteExpiresAt: Date | null;
   threadsCursor: QueryDocumentSnapshot | null;
   hasMoreThreads: boolean;
+  userMap: Record<string, CurrentUser>;
+  userListOptions: { label: string; value: string }[];
+  getOrFetchUserActivity: (
+    uid: string,
+    count?: number,
+  ) => Promise<UserActivity>;
+  getOrFetchAchievements: (
+    uid: string,
+    forceRefresh?: boolean,
+  ) => Promise<Achievement[]>;
+  /** Fetch a single user document on demand (cached for the session). */
+  getOrFetchUserById: (uid: string) => Promise<CurrentUser | null>;
+  /** Fetch all users — only call from pages that need the full list (e.g. Profile dropdown). */
+  loadAllUsers: () => Promise<void>;
 
   // Actions
   loadForums: () => Promise<void>;
@@ -164,6 +274,16 @@ const defaultForumContext: ForumContextProps = {
   muteExpiresAt: null,
   threadsCursor: null,
   hasMoreThreads: false,
+  userMap: {},
+  userListOptions: [],
+  getOrFetchUserActivity: async () => ({
+    threads: [],
+    posts: [],
+    fetchedAt: 0,
+  }),
+  getOrFetchAchievements: async () => [],
+  getOrFetchUserById: async () => null,
+  loadAllUsers: async () => {},
   loadForums: async () => {},
   loadThreadsForForum: async () => {},
   loadMoreThreads: async () => {},
@@ -212,6 +332,10 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
   const [currentUserState, setCurrentUserState] = useState<CurrentUser | null>(
     initialUser,
   );
+  // Start empty — users are added lazily via getOrFetchUserById or all at once
+  // via loadAllUsers. This avoids reading the entire users collection on every
+  // session open.
+  const [users, setUsers] = useState<(CurrentUser & { id: string })[]>([]);
   const [forums, setForums] = useState<Forum[]>([]);
   const [forumsLoading, setForumsLoading] = useState(false);
   const [threads, setThreads] = useState<Thread[]>([]);
@@ -231,6 +355,20 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
 
   const postsUnsubscribeRef = useRef<(() => void) | null>(null);
   const notificationsUnsubscribeRef = useRef<(() => void) | null>(null);
+  const userActivityCacheRef = useRef<Map<string, UserActivity>>(new Map());
+  // Ref-backed user cache: O(1) lookups without re-creating callbacks on every
+  // users state change. Populated by both getOrFetchUserById and loadAllUsers.
+  const usersRefMap = useRef<Map<string, CurrentUser & { id: string }>>(
+    new Map(),
+  );
+  const allUsersLoadedRef = useRef(false);
+  const forumsCacheRef = useRef<CachedForums | null>(null);
+  const threadPageCacheRef = useRef<Map<string, CachedThreadPage>>(new Map());
+  const threadCacheRef = useRef<Map<string, CachedThread>>(new Map());
+  const achievementsCacheRef = useRef<Map<string, CachedAchievements>>(
+    new Map(),
+  );
+  const postsCacheRef = useRef<Map<string, CachedPosts>>(new Map());
 
   useEffect(() => {
     setCurrentUserState(initialUser);
@@ -270,6 +408,14 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
     [currentUserState],
   );
 
+  const authorBadge = useMemo<AuthorBadgeInfo>(
+    () => ({
+      role: forumRole,
+      league: currentUserState?.DefaultLeague || undefined,
+    }),
+    [forumRole, currentUserState?.DefaultLeague],
+  );
+
   const { isMuted, muteExpiresAt } = useMemo(() => {
     const raw = currentUserState?.forumMutedUntil;
     if (!raw) return { isMuted: false, muteExpiresAt: null };
@@ -294,12 +440,89 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
     [notifications],
   );
 
+  const userMap = useMemo(() => {
+    const map: Record<string, CurrentUser> = {};
+    if (!users) return map;
+    users.forEach((user) => {
+      if (!user) return;
+      map[user.id] = user;
+    });
+    return map;
+  }, [users]);
+
+  const getOrFetchAchievements = useCallback(
+    async (uid: string, forceRefresh = false): Promise<Achievement[]> => {
+      const cached = achievementsCacheRef.current.get(uid);
+      if (
+        !forceRefresh &&
+        cached &&
+        Date.now() - cached.fetchedAt < ACHIEVEMENTS_CACHE_TTL_MS
+      ) {
+        return cached.achievements;
+      }
+      const achievements = await ForumService.GetAchievementsByUser(uid);
+      achievementsCacheRef.current.set(uid, {
+        achievements,
+        fetchedAt: Date.now(),
+      });
+      return achievements;
+    },
+    [],
+  );
+
+  const getSelectedForumAchievementBadges = useCallback(
+    async (user: CurrentUser) => {
+      const selectedIds = (user.forumAchievementIds ?? []).slice(0, 3);
+      if (selectedIds.length === 0) return [];
+
+      const earnedAchievements = await getOrFetchAchievements(user.id);
+      const earnedById = new Map(
+        earnedAchievements.map((achievement) => [achievement.id, achievement]),
+      );
+      return selectedIds.flatMap((id) => {
+        const achievement = earnedById.get(id);
+        return achievement
+          ? [
+              {
+                id: achievement.id,
+                title: achievement.title,
+                league: achievement.league,
+                description: achievement.description,
+              },
+            ]
+          : [];
+      });
+    },
+    [getOrFetchAchievements],
+  );
+
+  const userListOptions = useMemo(() => {
+    const options: { label: string; value: string }[] = [];
+    if (!users) return options;
+    const sortedUsers = [...users].sort((a, b) => {
+      const nameA = a.username?.toLowerCase() || "";
+      const nameB = b.username?.toLowerCase() || "";
+      return nameA.localeCompare(nameB);
+    });
+    sortedUsers.forEach((user) => {
+      if (!user) return;
+      options.push({ label: user.username, value: user.id });
+    });
+    return options;
+  }, [users]);
+
   // ─── Forums ───────────────────────────────────
 
   const loadForums = useCallback(async () => {
+    const cached = forumsCacheRef.current;
+    if (cached && Date.now() - cached.fetchedAt < FORUMS_CACHE_TTL_MS) {
+      setForums(cached.forums);
+      return;
+    }
     setForumsLoading(true);
     try {
       const result = await ForumService.GetAllForums();
+      forumsCacheRef.current = { forums: result, fetchedAt: Date.now() };
       setForums(result);
     } catch (err) {
       console.error("ForumContext.loadForums:", err);
@@ -312,11 +535,22 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
 
   const loadThreadsForForum = useCallback(
     async (forumId: string, reset = true) => {
-      setThreadsLoading(true);
       if (reset) {
+        const cached = threadPageCacheRef.current.get(forumId);
+        if (
+          cached &&
+          Date.now() - cached.fetchedAt < THREAD_PAGE_CACHE_TTL_MS
+        ) {
+          setPinnedThreads(cached.pinnedThreads);
+          setThreads(cached.threads);
+          setThreadsCursor(cached.lastDoc);
+          setHasMoreThreads(cached.threads.length === PAGE_SIZE);
+          return;
+        }
         setThreads([]);
         setThreadsCursor(null);
       }
+      setThreadsLoading(true);
       try {
         const [pinned, { threads: normalThreads, lastDoc }] = await Promise.all(
           [
@@ -324,6 +558,14 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
             ForumService.GetThreadsByForum(forumId, PAGE_SIZE),
           ],
         );
+        if (reset) {
+          threadPageCacheRef.current.set(forumId, {
+            threads: normalThreads,
+            pinnedThreads: pinned,
+            lastDoc,
+            fetchedAt: Date.now(),
+          });
+        }
         setPinnedThreads(pinned);
         setThreads(normalThreads);
         setThreadsCursor(lastDoc);
@@ -360,8 +602,16 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
   );
 
   const loadThread = useCallback(async (threadId: string) => {
+    const cached = threadCacheRef.current.get(threadId);
+    if (cached && Date.now() - cached.fetchedAt < THREAD_CACHE_TTL_MS) {
+      setActiveThread(cached.thread);
+      return;
+    }
     try {
       const thread = await ForumService.GetThreadById(threadId);
+      if (thread) {
+        threadCacheRef.current.set(threadId, { thread, fetchedAt: Date.now() });
+      }
       setActiveThread(thread);
     } catch (err) {
       console.error("ForumContext.loadThread:", err);
@@ -377,12 +627,27 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
         postsUnsubscribeRef.current();
         postsUnsubscribeRef.current = null;
       }
-      if (reset) setPosts([]);
-      setPostsLoading(true);
+
+      if (reset) {
+        // Pre-populate from cache so the thread page renders immediately on
+        // return visits instead of showing a loading spinner.
+        const cached = postsCacheRef.current.get(threadId);
+        if (cached && Date.now() - cached.cachedAt < POSTS_CACHE_TTL_MS) {
+          setPosts(cached.posts);
+          setPostsLoading(false);
+        } else {
+          setPosts([]);
+          setPostsLoading(true);
+        }
+      }
 
       postsUnsubscribeRef.current = ForumService.SubscribeToThreadPosts(
         threadId,
         (newPosts) => {
+          postsCacheRef.current.set(threadId, {
+            posts: newPosts,
+            cachedAt: Date.now(),
+          });
           setPosts(newPosts);
           setPostsLoading(false);
         },
@@ -413,12 +678,15 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       if (!currentUserState) return null;
       try {
         const logoUrl = getUserLogoUrl(currentUserState);
+        const forumAchievements =
+          await getSelectedForumAchievementBadges(currentUserState);
         const { threadId, postId } = await ForumService.CreateThread(
           dto,
           currentUserState.id,
           currentUserState.username,
           currentUserState.username,
           logoUrl || undefined,
+          { ...authorBadge, forumAchievements },
         );
         // Send mention notifications for the opening post (fire-and-forget)
         if (dto.mentions && dto.mentions.length > 0) {
@@ -431,13 +699,15 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
             dto.title,
           ).catch(console.error);
         }
+        // Invalidate forum thread page so the new thread appears on next visit
+        threadPageCacheRef.current.delete(dto.forumId);
         return threadId;
       } catch (err) {
         console.error("ForumContext.createThread:", err);
         return null;
       }
     },
-    [currentUserState],
+    [currentUserState, authorBadge, getSelectedForumAchievementBadges],
   );
 
   // ─── Create Post ─────────────────────────────
@@ -447,12 +717,15 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       if (!currentUserState) return null;
       try {
         const logoUrl = getUserLogoUrl(currentUserState);
+        const forumAchievements =
+          await getSelectedForumAchievementBadges(currentUserState);
         const postId = await ForumService.CreatePost(
           dto,
           currentUserState.id,
           currentUserState.username,
           currentUserState.username,
           logoUrl || undefined,
+          { ...authorBadge, forumAchievements },
         );
         // Send mention notifications (fire-and-forget)
         if (postId && dto.mentions && dto.mentions.length > 0 && activeThread) {
@@ -472,7 +745,12 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
         return null;
       }
     },
-    [currentUserState, activeThread],
+    [
+      currentUserState,
+      activeThread,
+      authorBadge,
+      getSelectedForumAchievementBadges,
+    ],
   );
 
   // ─── Update Post ─────────────────────────────
@@ -556,6 +834,7 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       setActiveThread((prev) =>
         prev && prev.id === threadId ? { ...prev, isLocked: true } : prev,
       );
+      threadCacheRef.current.delete(threadId);
     },
     [currentUserState],
   );
@@ -567,6 +846,7 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       setActiveThread((prev) =>
         prev && prev.id === threadId ? { ...prev, isLocked: false } : prev,
       );
+      threadCacheRef.current.delete(threadId);
     },
     [currentUserState],
   );
@@ -578,6 +858,7 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       setThreads((prev) =>
         prev.map((t) => (t.id === threadId ? { ...t, isPinned: true } : t)),
       );
+      threadPageCacheRef.current.clear();
     },
     [currentUserState],
   );
@@ -587,6 +868,7 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       if (!currentUserState) return;
       await ForumService.UnpinThread(threadId, buildPerformedBy());
       setPinnedThreads((prev) => prev.filter((t) => t.id !== threadId));
+      threadPageCacheRef.current.clear();
     },
     [currentUserState],
   );
@@ -597,6 +879,8 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       await ForumService.SoftDeleteThread(threadId, buildPerformedBy(), reason);
       setThreads((prev) => prev.filter((t) => t.id !== threadId));
       setPinnedThreads((prev) => prev.filter((t) => t.id !== threadId));
+      threadCacheRef.current.delete(threadId);
+      threadPageCacheRef.current.clear();
     },
     [currentUserState],
   );
@@ -613,7 +897,14 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
       );
       // Re-fetch updated thread so breadcrumbs / forumPath reflect the move
       const updated = await ForumService.GetThreadById(threadId);
+      if (updated) {
+        threadCacheRef.current.set(threadId, {
+          thread: updated,
+          fetchedAt: Date.now(),
+        });
+      }
       setActiveThread(updated);
+      threadPageCacheRef.current.clear();
     },
     [currentUserState, forums],
   );
@@ -705,16 +996,24 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
 
         await ForumService.AddReaction(postId, reaction, currentUserState.id);
 
-        if (isAdding && post && post.author.uid !== currentUserState.id) {
-          await ForumService.SendReactionNotification(
-            post.author.uid,
-            currentUserState.id,
-            currentUserState.username,
-            activeThread?.id ?? "",
-            postId,
-            activeThread?.title ?? "",
-            reaction,
-          );
+        if (post && post.author.uid !== currentUserState.id) {
+          if (isAdding) {
+            await ForumService.SendReactionNotification(
+              post.author.uid,
+              currentUserState.id,
+              currentUserState.username,
+              activeThread?.id ?? "",
+              postId,
+              activeThread?.title ?? "",
+              reaction,
+            );
+          } else {
+            await ForumService.DeleteReactionNotification(
+              currentUserState.id,
+              postId,
+              reaction,
+            );
+          }
         }
       } catch (err) {
         console.error("ForumContext.reactToPost:", err);
@@ -782,6 +1081,65 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
     }
   }, []);
 
+  // ─── User Activity Cache ─────────────────────────────────────────
+
+  const getOrFetchUserActivity = useCallback(
+    async (uid: string, count = 5): Promise<UserActivity> => {
+      const cached = userActivityCacheRef.current.get(uid);
+      if (
+        cached &&
+        Date.now() - cached.fetchedAt < USER_ACTIVITY_CACHE_TTL_MS
+      ) {
+        return cached;
+      }
+      const [threads, posts] = await Promise.all([
+        ForumService.GetThreadsByAuthor(uid, count),
+        ForumService.GetPostsByAuthor(uid, count),
+      ]);
+      const entry: UserActivity = { threads, posts, fetchedAt: Date.now() };
+      userActivityCacheRef.current.set(uid, entry);
+      return entry;
+    },
+    [],
+  );
+
+  // ─── Lazy user loading ───────────────────────────────────────────────────────
+  // Individual user fetch — used by UserProfileCard when a post author is hovered.
+  // Checks the ref-backed cache first; only hits Firestore on a cache miss.
+  const getOrFetchUserById = useCallback(
+    async (uid: string): Promise<CurrentUser | null> => {
+      const cached = usersRefMap.current.get(uid);
+      if (cached) return cached;
+
+      const userRef = doc(firestore, "users", uid);
+      const snap = await getDoc(userRef);
+      logFirestoreRead(`getOrFetchUserById [${uid}]`, snap.exists() ? 1 : 0);
+      if (!snap.exists()) return null;
+
+      const userData = { id: snap.id, ...snap.data() } as CurrentUser & {
+        id: string;
+      };
+      usersRefMap.current.set(uid, userData);
+      setUsers((prev) => [...prev.filter((u) => u.id !== uid), userData]);
+      return userData;
+    },
+    [],
+  );
+
+  // Full users fetch — call only from pages that need the complete list
+  // (e.g. Profile page "View another user" dropdown).
+  const loadAllUsers = useCallback(async () => {
+    if (allUsersLoadedRef.current) return;
+    const snap = await getDocs(collection(firestore, "users"));
+    logFirestoreRead("loadAllUsers", snap.docs.length);
+    const allUsers = snap.docs.map(
+      (d) => ({ id: d.id, ...d.data() }) as CurrentUser & { id: string },
+    );
+    allUsers.forEach((u) => usersRefMap.current.set(u.id, u));
+    allUsersLoadedRef.current = true;
+    setUsers(allUsers);
+  }, []);
+
   return (
     <ForumContext.Provider
       value={{
@@ -803,6 +1161,8 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
         muteExpiresAt,
         threadsCursor,
         hasMoreThreads,
+        userMap,
+        userListOptions,
         loadForums,
         loadThreadsForForum,
         loadMoreThreads,
@@ -829,6 +1189,10 @@ export const ForumProvider: React.FC<ForumProviderProps> = ({
         markNotificationRead,
         markAllNotificationsRead,
         clearNotifications,
+        getOrFetchUserActivity,
+        getOrFetchAchievements,
+        getOrFetchUserById,
+        loadAllUsers,
         setCurrentUser: setCurrentUserState,
       }}
     >

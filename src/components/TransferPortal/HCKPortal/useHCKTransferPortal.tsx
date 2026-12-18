@@ -24,6 +24,10 @@ import { SelectOption } from "../../../_hooks/useSelectStyles";
 import { useModal } from "../../../_hooks/useModal";
 import { CollegePlayer as FootballPlayer } from "../../../models/footballModels";
 import { TransferPlayerResponse as BasketballPlayer } from "../../../models/basketballModels";
+import {
+  defensiveSystemsInformationList,
+  offensiveSystemsInformationList,
+} from "../../Gameplan/HockeyLineups/useLineupUtils";
 
 export const useHCKTransferPortal = () => {
   const hkStore = useSimHCKStore();
@@ -44,6 +48,7 @@ export const useHCKTransferPortal = () => {
   const [country, setCountry] = useState<string>("");
   const [stars, setStars] = useState<number[]>([]);
   const [previousTeams, setPreviousTeamIDs] = useState<number[]>([]);
+  const [ages, setAges] = useState<number[]>([]);
   const [positions, setPositions] = useState<string[]>([]);
   const [archetype, setArchetype] = useState<string[]>([]);
   const [regions, setRegions] = useState<string[]>([]);
@@ -63,7 +68,7 @@ export const useHCKTransferPortal = () => {
   const teamTransferPortalProfiles = useMemo(() => {
     if (chlTeam && transferPortalProfiles) {
       return transferPortalProfiles.filter(
-        (profile) => profile.ProfileID === chlTeam.ID
+        (profile) => profile.ProfileID === chlTeam.ID,
       );
     }
     return [];
@@ -78,7 +83,7 @@ export const useHCKTransferPortal = () => {
     }
     return teamTransferPortalProfiles.reduce(
       (acc, profile) => acc + profile.CurrentWeeksPoints,
-      0
+      0,
     );
   }, [teamTransferPortalProfiles]);
 
@@ -129,6 +134,7 @@ export const useHCKTransferPortal = () => {
     regions,
     stars,
     previousTeams,
+    ages,
   });
 
   const pageSize = 100;
@@ -159,6 +165,12 @@ export const useHCKTransferPortal = () => {
     setCurrentPage(0);
   };
 
+  const SelectAgeOptions = (opts: any) => {
+    const options = [...opts.map((x: any) => Number(x.value))];
+    setAges(options);
+    setCurrentPage(0);
+  };
+
   const SelectStarOptions = (opts: any) => {
     const options = [...opts.map((x: any) => Number(x.value))];
     setStars(options);
@@ -181,7 +193,7 @@ export const useHCKTransferPortal = () => {
 
   const openModal = (
     action: ModalAction,
-    player: HockeyPlayer | FootballPlayer | BasketballPlayer
+    player: HockeyPlayer | FootballPlayer | BasketballPlayer,
   ) => {
     handleOpenModal();
     setModalAction(action);
@@ -189,7 +201,7 @@ export const useHCKTransferPortal = () => {
   };
 
   const openPromiseModal = (
-    player: HockeyPlayer | FootballPlayer | BasketballPlayer
+    player: HockeyPlayer | FootballPlayer | BasketballPlayer,
   ) => {
     promiseModal.handleOpenModal();
     setModalPlayer(player);
@@ -201,6 +213,20 @@ export const useHCKTransferPortal = () => {
       setTableViewType(Attributes);
     }
   };
+
+  const offensiveSystemsInformation = useMemo(() => {
+    return offensiveSystemsInformationList[
+      teamProfile!
+        .OffensiveSystem as keyof typeof offensiveSystemsInformationList
+    ];
+  }, [teamProfile]);
+
+  const defensiveSystemsInformation = useMemo(() => {
+    return defensiveSystemsInformationList[
+      teamProfile!
+        .DefensiveSystem as keyof typeof defensiveSystemsInformationList
+    ];
+  }, [teamProfile]);
 
   return {
     teamProfile,
@@ -236,5 +262,9 @@ export const useHCKTransferPortal = () => {
     openPromiseModal,
     currentSpentPoints,
     chlTeamOptions,
+    offensiveSystemsInformation,
+    defensiveSystemsInformation,
+    ages,
+    SelectAgeOptions,
   };
 };

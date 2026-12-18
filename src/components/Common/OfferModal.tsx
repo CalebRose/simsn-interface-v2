@@ -3,6 +3,7 @@ import {
   FreeAgentOffer,
   League,
   OfferAction,
+  PracticeSquad,
   SimNBA,
   SimNFL,
   SimPHL,
@@ -24,6 +25,7 @@ import {
   NFLCapsheet,
   Timestamp,
   FreeAgencyOfferDTO,
+  NFLContract,
 } from "../../models/footballModels";
 import {
   NBAContractOffer,
@@ -31,6 +33,7 @@ import {
   NBAWaiverOffer,
   Timestamp as BKTimestamp,
   NBACapsheet,
+  NBAContractOfferDTO,
 } from "../../models/basketballModels";
 import { Modal } from "../../_design/Modal";
 import { Text } from "../../_design/Typography";
@@ -43,6 +46,7 @@ import {
   GenerateNFLFAErrorList,
   GeneratePHLFAErrorList,
   GetNBAContractValue,
+  getNBASalaryData,
   GetNFLAAVValue,
   GetNFLContractValue,
   getNFLSalaryData,
@@ -59,12 +63,14 @@ interface OfferModalProps {
     | NFLWaiverOffer
     | NBAContractOffer
     | NBAWaiverOffer;
+  existingContract?: NFLContract;
   league: League;
   isOpen: boolean;
   ts: HCKTimestamp | FBTimestamp | BKTimestamp;
   capsheet: ProCapsheet | NFLCapsheet | NBACapsheet;
   onClose: () => void;
   confirmOffer: (dto: any) => Promise<void>;
+  playerType?: string;
 }
 
 export const OfferModal: FC<OfferModalProps> = ({
@@ -77,6 +83,8 @@ export const OfferModal: FC<OfferModalProps> = ({
   ts,
   capsheet,
   confirmOffer,
+  existingContract,
+  playerType,
 }) => {
   const [offer, setOffer] = useState<
     | PHLFreeAgencyOffer
@@ -87,6 +95,29 @@ export const OfferModal: FC<OfferModalProps> = ({
     | NBAWaiverOffer
   >(() => {
     if (league === SimNFL && action === FreeAgentOffer) {
+      if (
+        playerType === PracticeSquad &&
+        existingContract &&
+        existingContract.IsActive
+      ) {
+        return new NFLFreeAgencyOffer({
+          ...existingContract,
+          IsRejected: false,
+          TotalBonus:
+            existingContract.Y1Bonus +
+            existingContract.Y2Bonus +
+            existingContract.Y3Bonus +
+            existingContract.Y4Bonus +
+            existingContract.Y5Bonus,
+          TotalSalary:
+            existingContract.Y1BaseSalary +
+            existingContract.Y2BaseSalary +
+            existingContract.Y3BaseSalary +
+            existingContract.Y4BaseSalary +
+            existingContract.Y5BaseSalary,
+          Syncs: 0,
+        });
+      }
       return new NFLFreeAgencyOffer({ existingOffer });
     }
     if (league === SimNFL && action === WaiverOffer) {
@@ -120,8 +151,35 @@ export const OfferModal: FC<OfferModalProps> = ({
   });
 
   useEffect(() => {
-    setOffer(createOffer(league, action, existingOffer));
-  }, [existingOffer, league, action]);
+    if (
+      league === SimNFL &&
+      action === FreeAgentOffer &&
+      playerType === PracticeSquad &&
+      existingContract?.IsActive
+    ) {
+      setOffer(
+        new NFLFreeAgencyOffer({
+          ...existingContract,
+          IsRejected: false,
+          TotalBonus:
+            existingContract.Y1Bonus +
+            existingContract.Y2Bonus +
+            existingContract.Y3Bonus +
+            existingContract.Y4Bonus +
+            existingContract.Y5Bonus,
+          TotalSalary:
+            existingContract.Y1BaseSalary +
+            existingContract.Y2BaseSalary +
+            existingContract.Y3BaseSalary +
+            existingContract.Y4BaseSalary +
+            existingContract.Y5BaseSalary,
+          Syncs: 0,
+        }),
+      );
+    } else {
+      setOffer(createOffer(league, action, existingOffer));
+    }
+  }, [existingOffer, existingContract, league, action, playerType]);
 
   const isNFL = useMemo(() => {
     return league === SimNFL && offer instanceof NFLFreeAgencyOffer;
@@ -136,7 +194,7 @@ export const OfferModal: FC<OfferModalProps> = ({
   }, [league]);
 
   const playerLabel = useMemo(() => {
-    return `${player.Age} year, ${player.Position} ${player.FirstName} ${player.LastName}`;
+    return `${player.ID} ${player.Position} ${player.FirstName} ${player.LastName}, ${player.Age} years old`;
   }, [player]);
 
   const title = useMemo(() => {
@@ -150,53 +208,56 @@ export const OfferModal: FC<OfferModalProps> = ({
 
   const totalBonus = useMemo(() => {
     if (!offer || !isNFL) return 0;
+    const nflOffer = offer as NFLFreeAgencyOffer;
     let total = 0;
-    if (offer.Y1Bonus) {
-      total += offer.Y1Bonus;
+    if (nflOffer.Y1Bonus) {
+      total += nflOffer.Y1Bonus;
     }
-    if (offer.Y2Bonus) {
-      total += offer.Y2Bonus;
+    if (nflOffer.Y2Bonus) {
+      total += nflOffer.Y2Bonus;
     }
-    if (offer.Y3Bonus) {
-      total += offer.Y3Bonus;
+    if (nflOffer.Y3Bonus) {
+      total += nflOffer.Y3Bonus;
     }
-    if (offer.Y4Bonus) {
-      total += offer.Y4Bonus;
+    if (nflOffer.Y4Bonus) {
+      total += nflOffer.Y4Bonus;
     }
-    if (offer.Y5Bonus) {
-      total += offer.Y5Bonus;
+    if (nflOffer.Y5Bonus) {
+      total += nflOffer.Y5Bonus;
     }
     return total;
   }, [offer, isNFL]);
 
   const totalSalary = useMemo(() => {
     if (!offer) return 0;
+    let proOffer = offer as NFLFreeAgencyOffer;
     if (isNFL || isPHL) {
       let total = 0;
-      if (offer.Y1BaseSalary) {
-        total += offer.Y1BaseSalary;
+      if (proOffer.Y1BaseSalary) {
+        total += proOffer.Y1BaseSalary;
       }
-      if (offer.Y2BaseSalary) {
-        total += offer.Y2BaseSalary;
+      if (proOffer.Y2BaseSalary) {
+        total += proOffer.Y2BaseSalary;
       }
-      if (offer.Y3BaseSalary) {
-        total += offer.Y3BaseSalary;
+      if (proOffer.Y3BaseSalary) {
+        total += proOffer.Y3BaseSalary;
       }
-      if (offer.Y4BaseSalary) {
-        total += offer.Y4BaseSalary;
+      if (proOffer.Y4BaseSalary) {
+        total += proOffer.Y4BaseSalary;
       }
-      if (offer.Y5BaseSalary) {
-        total += offer.Y5BaseSalary;
+      if (proOffer.Y5BaseSalary) {
+        total += proOffer.Y5BaseSalary;
       }
       return total;
     }
     if (isNBA) {
+      let proOffer = offer as NBAContractOffer;
       return (
-        offer.Year1Total +
-        offer.Year2Total +
-        offer.Year3Total +
-        offer.Year4Total +
-        offer.Year5Total
+        (proOffer.Year1Total || 0) +
+        (proOffer.Year2Total || 0) +
+        (proOffer.Year3Total || 0) +
+        (proOffer.Year4Total || 0) +
+        (proOffer.Year5Total || 0)
       );
     }
     return 0;
@@ -204,11 +265,12 @@ export const OfferModal: FC<OfferModalProps> = ({
 
   const offerValues = useMemo(() => {
     if (league !== SimNFL) return {};
-    const y1value = offer.Y1Bonus * 1 + offer.Y1BaseSalary * 0.8;
-    const y2value = offer.Y2Bonus * 0.9 + offer.Y2BaseSalary * 0.4;
-    const y3value = offer.Y3Bonus * 0.8 + offer.Y3BaseSalary * 0.2;
-    const y4value = offer.Y4Bonus * 0.7 + offer.Y4BaseSalary * 0.1;
-    const y5value = offer.Y5Bonus * 0.6 + offer.Y5BaseSalary * 0.05;
+    let nflOffer = offer as NFLFreeAgencyOffer;
+    const y1value = nflOffer.Y1Bonus * 1 + nflOffer.Y1BaseSalary * 0.8;
+    const y2value = nflOffer.Y2Bonus * 0.9 + nflOffer.Y2BaseSalary * 0.4;
+    const y3value = nflOffer.Y3Bonus * 0.8 + nflOffer.Y3BaseSalary * 0.2;
+    const y4value = nflOffer.Y4Bonus * 0.7 + nflOffer.Y4BaseSalary * 0.1;
+    const y5value = nflOffer.Y5Bonus * 0.6 + nflOffer.Y5BaseSalary * 0.05;
 
     return {
       Y1Value: y1value,
@@ -221,6 +283,7 @@ export const OfferModal: FC<OfferModalProps> = ({
 
   const contractValue = useMemo(() => {
     if (isPHL) {
+      let phlOffer = offer as PHLFreeAgencyOffer;
       const {
         ContractLength,
         Y1BaseSalary,
@@ -228,7 +291,7 @@ export const OfferModal: FC<OfferModalProps> = ({
         Y3BaseSalary,
         Y4BaseSalary,
         Y5BaseSalary,
-      } = offer;
+      } = phlOffer;
       if (!ContractLength || ContractLength === 0) return 0;
       let y1 = Y1BaseSalary ? Y1BaseSalary : 0;
       let y2 = Y2BaseSalary ? Y2BaseSalary : 0;
@@ -250,7 +313,8 @@ export const OfferModal: FC<OfferModalProps> = ({
 
   const aavValue = useMemo(() => {
     if (isNFL) {
-      return GetNFLAAVValue(totalBonus + totalSalary, offer.ContractLength);
+      let nflOffer = offer as NFLFreeAgencyOffer;
+      return GetNFLAAVValue(totalBonus + totalSalary, nflOffer.ContractLength);
     }
     return 0;
   }, [isNFL, totalBonus, totalSalary, offer]);
@@ -287,6 +351,9 @@ export const OfferModal: FC<OfferModalProps> = ({
       );
     }
     if (league === SimNFL) {
+      if (playerType === PracticeSquad) {
+        return [];
+      }
       return GenerateNFLFAErrorList(
         offer as NFLFreeAgencyOffer,
         ts as Timestamp,
@@ -300,12 +367,13 @@ export const OfferModal: FC<OfferModalProps> = ({
         offer as NBAContractOffer,
         ts as BKTimestamp,
         capsheet as NBACapsheet,
-        0,
-        0,
+        Number(playerAAV),
+        aavValue,
+        player.MinimumValue,
       );
     }
     return list;
-  }, [offer, capsheet, ts, player]);
+  }, [offer, capsheet, ts, player, playerType]);
 
   const ChangeInput = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -357,7 +425,7 @@ export const OfferModal: FC<OfferModalProps> = ({
         PlayerID: player.ID,
         TeamID: capsheet.ID,
       });
-      if (dto.TeamID > 24) {
+      if (dto.TeamID > 32) {
         alert("Invalid Team ID. Reach out out to Toucan for support.");
         return;
       }
@@ -377,6 +445,21 @@ export const OfferModal: FC<OfferModalProps> = ({
         NFLPlayerID: player.ID,
         TeamID: capsheet.ID,
         AAV: aavValue,
+      });
+      await confirmOffer(dto);
+    }
+    if (league === SimNBA) {
+      const { totalSalaries, TotalYears } = getNBASalaryData(
+        offer as NBAContractOffer,
+      );
+      if (totalSalaries === 0 && TotalYears === 0) {
+        onClose();
+        return;
+      }
+      const dto = new NBAContractOfferDTO({
+        ...offer,
+        PlayerID: player.ID,
+        TeamID: capsheet.ID,
       });
       await confirmOffer(dto);
     }
@@ -425,7 +508,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 </Text>
               </>
             )}
-            {isNFL && (
+            {isNFL && playerType !== PracticeSquad && (
               <>
                 <Text variant="xs">
                   - AAV is calculated using the total of all inputs divided by
@@ -452,6 +535,24 @@ export const OfferModal: FC<OfferModalProps> = ({
                 <Text variant="xs">
                   - The minimum value for a player AND the player's AAV must be
                   met.
+                </Text>
+              </>
+            )}
+            {isNFL && playerType === PracticeSquad && (
+              <>
+                <Text variant="xs">
+                  - Practice Squad offers cannot be updated or adjusted. If you
+                  are offering an a player on another team's Practice Squad, you
+                  must click the confirm button as is.
+                </Text>
+                <Text variant="xs">
+                  - Players will wait for 3 days before choosing to sign with
+                  the team claiming them.
+                </Text>
+                <Text variant="xs">
+                  - Teams that have a player on their Practice Squad offered can
+                  choose to reclaim them by going to their Team page and
+                  bringing the player up from the Practice Squad.
                 </Text>
               </>
             )}
@@ -504,6 +605,15 @@ export const OfferModal: FC<OfferModalProps> = ({
                 disabled
               />
             )}
+            {isNBA && (
+              <Input
+                type="text"
+                label="Min. Value"
+                name="MinimumValue"
+                value={player.MinimumValue}
+                disabled
+              />
+            )}
           </div>
           <div className="flex">
             {isNFL && (
@@ -540,7 +650,7 @@ export const OfferModal: FC<OfferModalProps> = ({
             )}
           </div>
         </div>
-        {isNFL && (
+        {isNFL && offer instanceof NFLFreeAgencyOffer && (
           <div className="grid grid-cols-6 space-x-2 mb-4">
             <div className="flex">
               <Input
@@ -549,6 +659,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y1Bonus"
                 value={offer.Y1Bonus || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -558,6 +669,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y2Bonus"
                 value={offer.Y2Bonus || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -567,6 +679,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y3Bonus"
                 value={offer.Y3Bonus || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -576,6 +689,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y4Bonus"
                 value={offer.Y4Bonus || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -585,6 +699,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y5Bonus"
                 value={offer.Y5Bonus || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -598,7 +713,7 @@ export const OfferModal: FC<OfferModalProps> = ({
             </div>
           </div>
         )}
-        {isNBA && (
+        {isNBA && offer instanceof NBAContractOffer && (
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2 mb-2">
             <div className="flex flex-col">
               <Input
@@ -647,7 +762,7 @@ export const OfferModal: FC<OfferModalProps> = ({
             </div>
             <div className="flex">
               <Input
-                type="number"
+                type="text"
                 label="Total Salary"
                 name="TotalSalary"
                 value={totalSalary}
@@ -656,7 +771,8 @@ export const OfferModal: FC<OfferModalProps> = ({
             </div>
           </div>
         )}
-        {(isPHL || isNFL) && (
+        {((isPHL && offer instanceof PHLFreeAgencyOffer) ||
+          (isNFL && offer instanceof NFLFreeAgencyOffer)) && (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 space-y-2 md:space-y-2 lg:space-y-0 space-x-2 mb-4">
             <div className="flex">
               <Input
@@ -665,6 +781,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y1BaseSalary"
                 value={offer.Y1BaseSalary || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -674,6 +791,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y2BaseSalary"
                 value={offer.Y2BaseSalary || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -683,6 +801,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y3BaseSalary"
                 value={offer.Y3BaseSalary || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -692,6 +811,7 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y4BaseSalary"
                 value={offer.Y4BaseSalary || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
@@ -701,11 +821,12 @@ export const OfferModal: FC<OfferModalProps> = ({
                 name="Y5BaseSalary"
                 value={offer.Y5BaseSalary || 0}
                 onChange={ChangeInput}
+                disabled={playerType === PracticeSquad}
               />
             </div>
             <div className="flex">
               <Input
-                type="number"
+                type="text"
                 label="Total Salary"
                 name="TotalSalary"
                 value={totalSalary}
@@ -714,7 +835,7 @@ export const OfferModal: FC<OfferModalProps> = ({
             </div>
           </div>
         )}
-        {isNFL && (
+        {isNFL && offer instanceof NFLFreeAgencyOffer && (
           <div className="grid grid-cols-6 space-x-2 mb-4">
             <div className="flex">
               <Input

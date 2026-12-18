@@ -1,16 +1,24 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { baseball_ws } from "../../../_constants/urls";
 import { BaseballService } from "../../../_services/baseballService";
+import { ApiError } from "../../../_helper/fetchHelper";
 import {
   BaseballDraftState,
+  DraftStateWithAutomation,
   BaseballDraftPick,
   BaseballDraftWSMessage,
   DraftPhase,
   RoundMode,
 } from "../../../models/baseball/baseballDraftModels";
 
+/** How often the page checks the draft itself, in case a socket event is missed. */
+const LIVE_POLL_MS = 15000;
+const IDLE_POLL_MS = 60000;
+
 export interface UseBaseballDraftStateReturn {
-  draftState: BaseballDraftState | null;
+  draftState: DraftStateWithAutomation | null;
+  /** True when the league has not set this year's draft up yet. */
+  notSetUp: boolean;
   boardPicks: BaseballDraftPick[];
   currentPick: BaseballDraftPick | null;
   phase: DraftPhase;
@@ -30,21 +38,30 @@ export interface UseBaseballDraftStateReturn {
   error: string | null;
   refetchState: () => Promise<void>;
   refetchBoard: () => Promise<void>;
+  /** Bumped on draft_trade_proposed / _rejected / _completed, to refresh proposals. */
+  tradeVersion: number;
 }
 
 export const useBaseballDraftState = (
   leagueYearId: number | null,
 ): UseBaseballDraftStateReturn => {
-  const [draftState, setDraftState] = useState<BaseballDraftState | null>(null);
+  const [draftState, setDraftState] = useState<DraftStateWithAutomation | null>(null);
+  const [notSetUp, setNotSetUp] = useState(false);
   const [boardPicks, setBoardPicks] = useState<BaseballDraftPick[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [isAutoRoundsRunning, setIsAutoRoundsRunning] = useState(false);
+  const [tradeVersion, setTradeVersion] = useState(0);
 
   const wsRef = useRef<WebSocket | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Latest refetch/handler, so long-lived callbacks (countdown, socket) never
+  // call a stale closure from the first render.
+  const refetchStateRef = useRef<() => Promise<void>>(async () => {});
+  const refetchBoardRef = useRef<() => Promise<void>>(async () => {});
+  const handleWSMessageRef = useRef<(msg: BaseballDraftWSMessage) => void>(() => {});
 
   // Compute derived state
   const phase: DraftPhase = draftState?.phase ?? "SETUP";
@@ -81,7 +98,7 @@ export const useBaseballDraftState = (
         clearInterval(timerRef.current!);
         timerRef.current = null;
         // Server handles auto-pick on timer expiry; refetch state after short delay
-        setTimeout(() => refetchState(), 2000);
+        setTimeout(() => refetchStateRef.current(), 2000);
       }
     };
 
@@ -119,9 +136,14 @@ export const useBaseballDraftState = (
     try {
       const state = await BaseballService.GetDraftState(leagueYearId);
       setDraftState(state);
+      setNotSetUp(false);
       syncTimer(state);
       setError(null);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        setNotSetUp(true);
+        return;
+      }
       setError("Failed to load draft state");
       console.error("Draft state fetch error:", err);
     }
@@ -177,6 +199,19 @@ export const useBaseballDraftState = (
         case "draft_trade_completed": {
           // Pick ownership changed — refetch full board
           refetchBoard();
+          setTradeVersion((v) => v + 1);
+          break;
+        }
+
+        case "draft_autopilot_changed": {
+          // A club (or the admin) changed who is on autopilot.
+          refetchState();
+          break;
+        }
+
+        case "draft_trade_proposed":
+        case "draft_trade_rejected": {
+          setTradeVersion((v) => v + 1);
           break;
         }
 
@@ -197,6 +232,10 @@ export const useBaseballDraftState = (
     [refetchState, refetchBoard, stopCountdown],
   );
 
+  refetchStateRef.current = refetchState;
+  refetchBoardRef.current = refetchBoard;
+  handleWSMessageRef.current = handleWSMessage;
+
   // Initial load + WebSocket connection
   useEffect(() => {
     if (!leagueYearId) return;
@@ -210,11 +249,18 @@ export const useBaseballDraftState = (
         ]);
         setDraftState(state);
         setBoardPicks(board.picks);
+        setNotSetUp(false);
         syncTimer(state);
         setError(null);
       } catch (err) {
-        setError("Failed to load draft state");
-        console.error("Draft init error:", err);
+        if (err instanceof ApiError && err.status === 400) {
+          // No draft for this league year yet: not an error to show.
+          setNotSetUp(true);
+          setError(null);
+        } else {
+          setError("Failed to load draft state");
+          console.error("Draft init error:", err);
+        }
       } finally {
         setIsLoading(false);
       }
@@ -222,48 +268,83 @@ export const useBaseballDraftState = (
 
     init();
 
-    // Connect WebSocket
-    const ws = new WebSocket(baseball_ws);
-    wsRef.current = ws;
+    // WebSocket with reconnect. Events missed while disconnected are recovered
+    // by refetching state and board when the socket comes back.
+    let closedByEffect = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryDelay = 1000;
+    let hasConnectedBefore = false;
 
-    ws.onopen = () => {
-      setIsConnected(true);
-    };
+    const connect = () => {
+      const ws = new WebSocket(baseball_ws);
+      wsRef.current = ws;
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type && data.type.startsWith("draft_") || data.type === "auto_rounds_started" || data.type === "auto_rounds_completed") {
-          handleWSMessage(data as BaseballDraftWSMessage);
+      ws.onopen = () => {
+        setIsConnected(true);
+        retryDelay = 1000;
+        if (hasConnectedBefore) {
+          refetchStateRef.current();
+          refetchBoardRef.current();
+          setTradeVersion((v) => v + 1);
         }
-      } catch {
-        // Ignore non-JSON or non-draft messages
-      }
-    };
+        hasConnectedBefore = true;
+      };
 
-    ws.onerror = () => {
-      setIsConnected(false);
-    };
-
-    ws.onclose = () => {
-      setIsConnected(false);
-      // Reconnect after delay
-      setTimeout(() => {
-        if (wsRef.current === ws) {
-          // Will reconnect on next effect cycle or manual reconnect
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          const type = typeof data?.type === "string" ? data.type : "";
+          if (type.startsWith("draft_") || type === "auto_rounds_started" || type === "auto_rounds_completed") {
+            handleWSMessageRef.current(data as BaseballDraftWSMessage);
+          }
+        } catch {
+          // Ignore non-JSON messages
         }
-      }, 3000);
+      };
+
+      ws.onerror = () => {
+        setIsConnected(false);
+      };
+
+      ws.onclose = () => {
+        setIsConnected(false);
+        if (wsRef.current === ws) wsRef.current = null;
+        if (closedByEffect || retryTimer !== null) return;
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (!closedByEffect) connect();
+        }, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 30000);
+      };
     };
+
+    connect();
 
     return () => {
-      ws.close();
+      closedByEffect = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      wsRef.current?.close();
       wsRef.current = null;
       stopCountdown();
     };
   }, [leagueYearId]);
 
+  // The socket carries every pick, but a missed event would leave the page
+  // behind, so the draft is also read on a timer: often while picks are
+  // being made, rarely otherwise.
+  useEffect(() => {
+    if (!leagueYearId) return;
+    const every = phase === "IN_PROGRESS" ? LIVE_POLL_MS : IDLE_POLL_MS;
+    const timer = setInterval(() => {
+      refetchStateRef.current();
+      refetchBoardRef.current();
+    }, every);
+    return () => clearInterval(timer);
+  }, [leagueYearId, phase]);
+
   return {
     draftState,
+    notSetUp,
     boardPicks,
     currentPick,
     phase,
@@ -283,5 +364,6 @@ export const useBaseballDraftState = (
     error,
     refetchState,
     refetchBoard,
+    tradeVersion,
   };
 };

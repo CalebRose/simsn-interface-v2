@@ -25,6 +25,7 @@ export class Timestamp {
   RecruitingSynced: boolean;
   GMActionsCompleted: boolean;
   FreeAgencyRound: number;
+  Phase?: string;
 
   constructor(source: any = {}) {
       if ("string" === typeof source) source = JSON.parse(source);
@@ -37,7 +38,7 @@ export class Timestamp {
       this.WeekID = source["WeekID"];
       this.GamesARan = source["GamesARan"];
       this.GamesBRan = source["GamesBRan"];
-      this.GamesCRan = source["GameCRan"];
+      this.GamesCRan = source["GamesCRan"];
       this.GamesDRan = source["GamesDRan"];
       this.IsOffSeason = source["IsOffSeason"];
       this.IsRecruitingLocked = source["IsRecruitingLocked"];
@@ -48,6 +49,7 @@ export class Timestamp {
       this.RecruitingSynced = source["RecruitingSynced"];
       this.GMActionsCompleted = source["GMActionsCompleted"];
       this.FreeAgencyRound = source["FreeAgencyRound"];
+      this.Phase = source["Phase"];
     }  
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -268,6 +270,8 @@ export interface PlayerContract {
     is_finished:         boolean;
     on_ir:               boolean;
     bonus:               number;
+    /** Level the contract has him at (3 college to 9 MLB); sent by the scouting view. */
+    current_level?:      number;
     current_year_detail: ContractYearDetail;
 }
 
@@ -449,6 +453,10 @@ export interface ContractOverviewPlayer {
     years_to_arb:     number | null;
     years_to_fa:      number | null;
     is_expiring:      boolean;
+    /** An extension is signed and takes over when this contract ends. */
+    has_extension:    boolean;
+    /** Server-computed: org may offer an extension (MLB, final year, FA-eligible, not yet extended). */
+    extension_eligible: boolean;
 }
 
 // Org Financial Summary (direct API call)
@@ -459,6 +467,8 @@ export interface OrgFinancialSummaryResponse {
     season_revenue:                 number;
     season_expenses:                number;
     year_start_events:              Record<string, number>;
+    /** Year-level money with no game week: playoff gate and media, scouting purchases, cash in trades. Absent on older API versions. */
+    other_year_events?:             Record<string, number>;
     weeks:                          FinancialWeek[];
     interest_events:                Record<string, number>;
     ending_balance_before_interest: number;
@@ -653,6 +663,11 @@ export interface BaseballSeasonContext {
     current_season_id: number;
     current_week_index: number;
     league_year: number;
+    /** Last season with results. Differs from current_* during the offseason,
+     *  when the calendar has already moved to Y+1. Read via getResultsSeason(). */
+    display_league_year_id?: number;
+    display_league_year?: number;
+    display_season_id?: number;
 }
 
 // --- Schedule API ---
@@ -663,6 +678,8 @@ export interface ScheduleParams {
     team_id?: number;
     week_start?: number;
     week_end?: number;
+    /** One day of the week: a, b, c or d. Older servers ignore it. */
+    subweek?: string;
     page?: number;
     page_size?: number;
 }
@@ -685,6 +702,8 @@ export interface ScheduleGame {
     winning_team_id: number | null;
     completed_at: string | null;
     game_type?: BaseballGameType;
+    /** 1 for a conference game (college). Absent on older servers. */
+    is_conference?: number | boolean;
 }
 
 export interface WeekSummary {
@@ -699,6 +718,40 @@ export interface ScheduleResponse {
     page_size: number;
     filters: ScheduleParams;
     weeks_summary: Record<string, WeekSummary>;
+    /** The years with games at the level. Absent on older servers. */
+    seasons?: number[];
+}
+
+/** One team's games in one week of one kind (GET schedule/summary). */
+export interface ScheduleSummaryRow {
+    team_id: number;
+    week: number;
+    game_type: BaseballGameType;
+    /** Scheduled, played or not. */
+    games: number;
+    wins: number;
+    losses: number;
+    ties: number;
+    home_wins: number;
+    home_losses: number;
+    runs_for: number;
+    runs_against: number;
+}
+
+export interface ScheduleSummaryParams {
+    season_year: number;
+    league_level: number;
+    week_start?: number;
+    week_end?: number;
+    conference?: string;
+}
+
+export interface ScheduleSummaryResponse {
+    season_year: number;
+    league_level: number;
+    /** Every week of the season with a game at the level. */
+    weeks: number[];
+    rows: ScheduleSummaryRow[];
 }
 
 export interface ScheduleSeries {
@@ -710,4 +763,47 @@ export interface ScheduleSeries {
     away_team_abbrev: string;
     away_team_name: string;
     games: ScheduleGame[];
+}
+
+// ── League calendar (GET calendar) ───────────────────────────────
+
+export type BaseballCalendarStatus =
+    | "done"
+    | "running"
+    | "scheduled"
+    | "planned"
+    | "delayed";
+
+export interface BaseballCalendarEvent {
+    /** Changes if the commissioner moves the job: a React key, never stored. */
+    id: string;
+    title: string;
+    category: string;
+    /** ISO UTC: when the job runs (results post then for games). */
+    start: string;
+    /** A display length only. */
+    end: string | null;
+    status: BaseballCalendarStatus;
+    /** The label is projected (postseason weeks before the bracket); the time is not. */
+    tentative: boolean;
+    note: string | null;
+    public: boolean;
+    job_id: number;
+    job_type: string;
+    detail: { week?: number; [key: string]: unknown };
+}
+
+export interface BaseballCalendarResponse {
+    categories: Record<string, { label: string; public: boolean }>;
+    events: BaseballCalendarEvent[];
+    generated_at: string;
+    league_timezone: string;
+    window: { start: string; end: string };
+}
+
+export interface BaseballCalendarParams {
+    from: Date;
+    to: Date;
+    categories?: readonly string[];
+    includePast: boolean;
 }

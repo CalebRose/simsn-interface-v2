@@ -11,7 +11,7 @@ import {
 
 export const getDraftRoundOptions = () => {
   const options: { label: string; value: string }[] = [];
-  const totalNumberOfRounds = 7; // 7 rounds × 24 teams
+  const totalNumberOfRounds = 7; // 7 rounds × 28 teams
   for (let i = 1; i <= totalNumberOfRounds; i++) {
     options.push({ label: `Round ${i}`, value: i.toString() });
   }
@@ -19,9 +19,9 @@ export const getDraftRoundOptions = () => {
   return options;
 };
 
-export const getDraftPickOptions = (league: League) => {
+export const getDraftPickOptions = (league: League, numOfPicks: number = 0) => {
   const options: { label: string; value: string }[] = [];
-  const totalNumberOfPicks = league === SimPHL ? 24 : 32; // 1 round × 24 teams
+  const totalNumberOfPicks = numOfPicks || (league === SimPHL ? 28 : 32); // 1 round × 28 teams
   for (let i = 1; i <= totalNumberOfPicks; i++) {
     options.push({ label: `Pick ${i}`, value: i.toString() });
   }
@@ -152,6 +152,8 @@ export const getHockeyScoutableAttributes = (
         "Puck Handling",
         "Close Shot Accuracy",
         "Close Shot Power",
+        "Long Shot Accuracy",
+        "Long Shot Power",
         "Strength",
         "Agility",
         "Faceoffs Potential",
@@ -159,8 +161,14 @@ export const getHockeyScoutableAttributes = (
         "Puck Handling Potential",
         "Close Shot Accuracy Potential",
         "Close Shot Power Potential",
+        "Long Shot Accuracy Potential",
+        "Long Shot Power Potential",
         "Strength Potential",
         "Agility Potential",
+        "Body Checking",
+        "Stick Checking",
+        "Body Checking Potential",
+        "Stick Checking Potential",
       ];
     case "LW": // Left Wing
     case "RW": // Right Wing
@@ -173,12 +181,18 @@ export const getHockeyScoutableAttributes = (
         "One Timer",
         "Puck Handling",
         "Agility",
+        "Body Checking",
+        "Stick Checking",
+        "Faceoffs",
         "Long Shot Accuracy Potential",
         "Long Shot Power Potential",
         "Close Shot Accuracy Potential",
         "Close Shot Power Potential",
         "Puck Handling Potential",
         "Agility Potential",
+        "Body Checking Potential",
+        "Stick Checking Potential",
+        "Faceoffs Potential",
       ];
     case "LD": // Left Defenseman
     case "RD": // Right Defenseman
@@ -190,6 +204,8 @@ export const getHockeyScoutableAttributes = (
         "Passing",
         "Long Shot Accuracy",
         "Long Shot Power",
+        "Close Shot Accuracy",
+        "Close Shot Power",
         "Strength",
         "Body Checking Potential",
         "Stick Checking Potential",
@@ -197,6 +213,8 @@ export const getHockeyScoutableAttributes = (
         "Passing Potential",
         "Long Shot Accuracy Potential",
         "Long Shot Power Potential",
+        "Close Shot Accuracy Potential",
+        "Close Shot Power Potential",
         "Strength Potential",
       ];
     case "G": // Goalie
@@ -324,7 +342,7 @@ export const sortHockeyPlayersByDraftRank = (
 
 export const getHockeyTimeForPick = (
   pickNumber: number,
-  picksPerRound: number = 24,
+  picksPerRound: number = 28,
 ): number => {
   const round = Math.ceil(pickNumber / picksPerRound);
   if (round === 1) return 300;

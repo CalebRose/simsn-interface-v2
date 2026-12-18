@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot, Timestamp } from "firebase/firestore";
 import { firestore, useFirestore } from "../firebase/firebase";
 import { getAuth, onAuthStateChanged, User } from "firebase/auth";
 
@@ -7,7 +7,9 @@ import { getAuth, onAuthStateChanged, User } from "firebase/auth";
 export interface CurrentUser {
   id: string;
   username: string;
+  usernameLower?: string;
   teamId?: number;
+  team_id?: number;
   NFLTeamID?: number;
   NFLRole?: string;
   cbb_id?: number;
@@ -25,7 +27,9 @@ export interface CurrentUser {
   DefaultLeague: string | null;
   IsBanned?: boolean;
   Reports?: number;
+  createdAt: Timestamp;
   forumMutedUntil?: string | null;
+  forumMutedUntilAt?: Timestamp | null;
   SimCFBMediaPoints?: number;
   SimNFLMediaPoints?: number;
   SimCBBMediaPoints?: number;
@@ -34,6 +38,19 @@ export interface CurrentUser {
   SimPHLMediaPoints?: number;
   SimCBLMediaPoints?: number;
   SimMLBMediaPoints?: number;
+  SimCLAXMediaPoints?: number;
+  top5UserIds?: string[];
+  selectedTitle?: string | null;
+  forumAchievementIds?: string[];
+  forumPostCount?: number;
+  forumReactionCount?: number;
+  status?: string;
+  cfbCrootSubscriptionBenefit?: boolean;
+  cbbCrootSubscriptionBenefit?: boolean;
+  chlCrootSubscriptionBenefit?: boolean;
+  newCFBUserCustomCrootBenefit?: boolean;
+  newCBBUserCustomCrootBenefit?: boolean;
+  newCHLUserCustomCrootBenefit?: boolean;
 }
 type UseCurrentUserReturn = [
   CurrentUser | null,

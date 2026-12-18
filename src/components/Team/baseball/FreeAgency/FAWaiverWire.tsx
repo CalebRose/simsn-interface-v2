@@ -1,235 +1,298 @@
 import { FC, useCallback, useEffect, useState } from "react";
-import { Text } from "../../../../_design/Typography";
-import { Border } from "../../../../_design/Borders";
-import { BaseballService } from "../../../../_services/baseballService";
 import { useSnackbar } from "notistack";
+import { BaseballService } from "../../../../_services/baseballService";
 import {
-  WaiverEntry,
   FA_TYPE_LABELS,
+  WaiverEntry,
 } from "../../../../models/baseball/baseballFreeAgencyModels";
+import { FA_LEVEL_LABELS } from "../../../../_utility/baseballFreeAgency";
+import {
+  formatMoney,
+  formatMoneyCompact,
+} from "../../../../_utility/baseballMoney";
+import { SportButton, SportChip, SportPanel } from "../../../Common/SportKit";
+import {
+  SportEmpty,
+  SportLoad,
+  sportCell,
+  sportHeadClass,
+  sportNum,
+  sportRowClass,
+  sportStickyCell,
+  sportTableClass,
+} from "../../../Common/SportTable";
+import { BaseballPlayerLink } from "../BaseballPlayerCard";
+import { ratingColor } from "../baseballColorConfig";
 
 interface FAWaiverWireProps {
   orgId: number;
   leagueYearId: number;
-  onPlayerClick?: (playerId: number) => void;
+  /** The current game week, to say how soon a claim resolves. */
+  currentWeek: number;
+  /** Changes when the list should be fetched again (a new round or week). */
+  refreshKey: number;
 }
 
-const LEVEL_LABELS: Record<number, string> = {
-  4: "Unassigned",
-  5: "A",
-  6: "High-A",
-  7: "AA",
-  8: "AAA",
-  9: "MLB",
+const errorMessage = (cause: unknown, fallback: string): string =>
+  cause instanceof Error && cause.message ? cause.message : fallback;
+
+/** What the claiming club takes on: the salary of every season left, this one included. */
+const remainingObligation = (waiver: WaiverEntry): number | null => {
+  if (waiver.contract_salary == null) return null;
+  return waiver.contract_salary * ((waiver.contract_years_remaining ?? 0) + 1);
 };
 
+/**
+ * Players released by their clubs. A claim is not a bid: when the waiver
+ * resolves, the claiming club with the worst record gets the player and the
+ * rest of his contract.
+ */
 export const FAWaiverWire: FC<FAWaiverWireProps> = ({
   orgId,
   leagueYearId,
-  onPlayerClick,
+  currentWeek,
+  refreshKey,
 }) => {
   const { enqueueSnackbar } = useSnackbar();
   const [waivers, setWaivers] = useState<WaiverEntry[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [actionInFlight, setActionInFlight] = useState<number | null>(null);
-
-  const loadWaivers = useCallback(() => {
-    if (!orgId || !leagueYearId) return;
-    setIsLoading(true);
-    BaseballService.GetWaivers(leagueYearId, orgId)
-      .then((res) => setWaivers(res.waivers ?? []))
-      .catch(() =>
-        enqueueSnackbar("Failed to load waivers", { variant: "error" }),
-      )
-      .finally(() => setIsLoading(false));
-  }, [orgId, leagueYearId, enqueueSnackbar]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  // A claim takes on a contract, so the first press asks and the second claims.
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    loadWaivers();
-  }, [loadWaivers]);
+    if (!orgId || !leagueYearId) return;
+    let current = true;
+    setLoading(true);
+    setError(null);
+    BaseballService.GetWaivers(leagueYearId, orgId)
+      .then((response) => {
+        if (current) setWaivers(response.waivers ?? []);
+      })
+      .catch((cause: unknown) => {
+        console.error("Free agency: waivers failed to load", cause);
+        if (current) setError("Waivers could not be loaded. Try again in a moment.");
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [orgId, leagueYearId, refreshKey, reloadKey]);
 
-  const handleClaim = useCallback(
-    async (waiverClaimId: number, playerName: string) => {
-      setActionInFlight(waiverClaimId);
+  const claim = useCallback(
+    async (waiver: WaiverEntry) => {
+      setBusyId(waiver.waiver_claim_id);
       try {
-        const res = await BaseballService.PlaceWaiverClaim(
-          waiverClaimId,
+        const result = await BaseballService.PlaceWaiverClaim(
+          waiver.waiver_claim_id,
           orgId,
         );
-        if (res.already_claimed) {
-          enqueueSnackbar(`You already have a claim on ${playerName}`, {
-            variant: "info",
-            autoHideDuration: 3000,
-          });
-        } else {
-          enqueueSnackbar(`Waiver claim placed on ${playerName}`, {
-            variant: "success",
-            autoHideDuration: 3000,
-          });
-        }
-        loadWaivers();
-      } catch (err: any) {
-        enqueueSnackbar(err?.message || "Failed to place claim", {
+        enqueueSnackbar(
+          result.already_claimed
+            ? `You already have a claim on ${waiver.player_name}.`
+            : `Claim placed on ${waiver.player_name}.`,
+          { variant: result.already_claimed ? "info" : "success" },
+        );
+        setReloadKey((key) => key + 1);
+      } catch (cause) {
+        enqueueSnackbar(errorMessage(cause, "The claim could not be placed."), {
           variant: "error",
         });
       }
-      setActionInFlight(null);
+      setConfirmId(null);
+      setBusyId(null);
     },
-    [orgId, loadWaivers, enqueueSnackbar],
+    [orgId, enqueueSnackbar],
   );
 
-  const handleWithdraw = useCallback(
-    async (waiverClaimId: number, playerName: string) => {
-      setActionInFlight(waiverClaimId);
+  const withdraw = useCallback(
+    async (waiver: WaiverEntry) => {
+      setBusyId(waiver.waiver_claim_id);
       try {
-        await BaseballService.WithdrawWaiverClaim(waiverClaimId, orgId);
-        enqueueSnackbar(`Claim withdrawn on ${playerName}`, {
+        await BaseballService.WithdrawWaiverClaim(waiver.waiver_claim_id, orgId);
+        enqueueSnackbar(`Claim on ${waiver.player_name} withdrawn.`, {
           variant: "success",
-          autoHideDuration: 3000,
         });
-        loadWaivers();
-      } catch (err: any) {
-        enqueueSnackbar(err?.message || "Failed to withdraw claim", {
-          variant: "error",
-        });
+        setReloadKey((key) => key + 1);
+      } catch (cause) {
+        enqueueSnackbar(
+          errorMessage(cause, "The claim could not be withdrawn."),
+          { variant: "error" },
+        );
       }
-      setActionInFlight(null);
+      setBusyId(null);
     },
-    [orgId, loadWaivers, enqueueSnackbar],
+    [orgId, enqueueSnackbar],
   );
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Text variant="body" classes="text-gray-500 dark:text-gray-400">
-          Loading waivers...
-        </Text>
-      </div>
-    );
-  }
-
-  if (waivers.length === 0) {
-    return (
-      <Text variant="body-small" classes="text-gray-500 dark:text-gray-400">
-        No players currently on waivers.
-      </Text>
-    );
-  }
-
-  const th = "px-2 py-1 text-xs font-semibold text-left whitespace-nowrap";
 
   return (
-    <div className="baseball-table-wrapper overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b dark:border-gray-600">
-            <th className={th}>Name</th>
-            <th className={th}>Age</th>
-            <th className={th}>Type</th>
-            <th className={th}>OVR</th>
-            <th className={th}>Tier</th>
-            <th className={th}>Level</th>
-            <th className={th}>Svc Yrs</th>
-            <th className={th}>Contract</th>
-            <th className={th}>Salary</th>
-            <th className={th}>Released By</th>
-            <th className={th}>Expires</th>
-            <th className={th}>Claims</th>
-            <th className={th}>Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {waivers.map((w) => {
-            const isOwnRelease = w.releasing_org_id === orgId;
-            const busy = actionInFlight === w.waiver_claim_id;
-            return (
-              <tr
-                key={w.waiver_claim_id}
-                className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
-                onClick={() => onPlayerClick?.(w.player_id)}
-              >
-                <td className="px-2 py-1 font-medium">
-                  {onPlayerClick ? (
-                    <button
-                      className="text-blue-400 hover:text-blue-300 hover:underline bg-transparent border-none p-0 font-medium text-sm text-left cursor-pointer"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onPlayerClick(w.player_id);
-                      }}
-                    >
-                      {w.player_name}
-                    </button>
-                  ) : (
-                    w.player_name
-                  )}
-                </td>
-                <td className="px-2 py-1">{w.age}</td>
-                <td className="px-2 py-1">
-                  {w.ptype === "Pitcher" ? "P" : "Pos"}
-                </td>
-                <td className="px-2 py-1">{w.displayovr ?? "—"}</td>
-                <td className="px-2 py-1">
-                  <span
-                    className={`px-1.5 py-0.5 text-[10px] rounded-sm font-semibold ${
-                      w.fa_type === "mlb_fa"
-                        ? "bg-purple-600/20 text-purple-400"
-                        : w.fa_type === "arb"
-                          ? "bg-yellow-600/20 text-yellow-400"
-                          : w.fa_type === "pre_arb"
-                            ? "bg-blue-600/20 text-blue-400"
-                            : "bg-gray-600/20 text-gray-400"
-                    }`}
+    <SportPanel title={`Waivers · ${waivers.length}`}>
+      <p className="px-3 pb-2 text-left text-xs text-(--text-muted)">
+        A released player sits on waivers for one game week. When it ends, the
+        claiming club with the worst record gets him and takes on the rest of
+        his contract. Unclaimed players become free agents. Waivers resolve
+        when a game week advances, not on a free agency round.
+      </p>
+      <SportLoad loading={loading} error={error} rows={5}>
+        {waivers.length === 0 ? (
+          <SportEmpty>No players are on waivers.</SportEmpty>
+        ) : (
+          <div className="overflow-x-auto">
+            <table data-keep-table className={`${sportTableClass} min-w-[860px]`}>
+              <thead className={sportHeadClass}>
+                <tr>
+                  <th scope="col" className={sportCell}>
+                    Player
+                  </th>
+                  <th scope="col" className={sportCell}>
+                    Type
+                  </th>
+                  <th scope="col" className={`${sportCell} text-right`}>
+                    Age
+                  </th>
+                  <th scope="col" className={`${sportCell} text-right`}>
+                    OVR
+                  </th>
+                  <th scope="col" className={sportCell}>
+                    Released by
+                  </th>
+                  <th
+                    scope="col"
+                    className={`${sportCell} text-right`}
+                    title="This season's salary times the seasons left on his contract, this one included. A claim takes the whole contract, so later seasons may differ."
                   >
-                    {FA_TYPE_LABELS[w.fa_type] ?? w.fa_type}
-                  </span>
-                </td>
-                <td className="px-2 py-1">
-                  {LEVEL_LABELS[w.last_level] ?? `Lvl ${w.last_level}`}
-                </td>
-                <td className="px-2 py-1">{w.service_years}</td>
-                <td className="px-2 py-1">
-                  {w.contract_years != null
-                    ? `Yr ${w.contract_current_year} of ${w.contract_years}`
-                    : "—"}
-                </td>
-                <td className="px-2 py-1">
-                  {w.contract_salary != null
-                    ? `$${(w.contract_salary / 1_000_000).toFixed(1)}M`
-                    : "—"}
-                </td>
-                <td className="px-2 py-1">{w.releasing_org_abbrev}</td>
-                <td className="px-2 py-1">Wk {w.expires_week}</td>
-                <td className="px-2 py-1">{w.bid_count}</td>
-                <td className="px-2 py-1" onClick={(e) => e.stopPropagation()}>
-                  {isOwnRelease ? (
-                    <span className="text-xs text-gray-500">Your release</span>
-                  ) : w.my_bid ? (
-                    <button
-                      className="px-2 py-0.5 rounded-sm text-xs font-semibold bg-red-600/20 text-red-400 hover:bg-red-600/40 disabled:opacity-40"
-                      onClick={() =>
-                        handleWithdraw(w.waiver_claim_id, w.player_name)
-                      }
-                      disabled={busy}
-                    >
-                      {busy ? "..." : "Withdraw"}
-                    </button>
-                  ) : (
-                    <button
-                      className="px-2 py-0.5 rounded-sm text-xs font-semibold bg-green-600/20 text-green-400 hover:bg-green-600/40 disabled:opacity-40"
-                      onClick={() =>
-                        handleClaim(w.waiver_claim_id, w.player_name)
-                      }
-                      disabled={busy}
-                    >
-                      {busy ? "..." : "Claim"}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                    Contract you take on
+                  </th>
+                  <th scope="col" className={sportCell}>
+                    Resolves
+                  </th>
+                  <th scope="col" className={`${sportCell} text-right`}>
+                    Claims
+                  </th>
+                  <th scope="col" className={`${sportCell} text-right`}>
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {waivers.map((waiver) => {
+                  const ownRelease = waiver.releasing_org_id === orgId;
+                  const busy = busyId === waiver.waiver_claim_id;
+                  const obligation = remainingObligation(waiver);
+                  const seasons = (waiver.contract_years_remaining ?? 0) + 1;
+                  const ovr = Number(waiver.displayovr);
+                  const weeksLeft = waiver.expires_week - currentWeek;
+                  return (
+                    <tr key={waiver.waiver_claim_id} className={sportRowClass}>
+                      <td className={`${sportCell} ${sportStickyCell}`}>
+                        <BaseballPlayerLink
+                          playerId={waiver.player_id}
+                          name={waiver.player_name}
+                        />
+                      </td>
+                      <td className={sportCell}>
+                        {waiver.ptype === "Pitcher" ? "Pitcher" : "Position"}
+                        <span className="text-(--text-muted)">
+                          {" "}
+                          · {FA_LEVEL_LABELS[waiver.last_level] ?? `Level ${waiver.last_level}`}
+                        </span>
+                      </td>
+                      <td className={sportNum}>{waiver.age}</td>
+                      <td
+                        className={`${sportNum} ${Number.isFinite(ovr) && ovr > 0 ? ratingColor(ovr) : ""}`}
+                      >
+                        {Number.isFinite(ovr) && ovr > 0 ? ovr : "–"}
+                      </td>
+                      <td className={sportCell}>
+                        {waiver.releasing_org_abbrev}
+                        <span
+                          className="ml-1.5"
+                          title="How he signs if nobody claims him"
+                        >
+                          <SportChip>
+                            {FA_TYPE_LABELS[waiver.fa_type] ?? waiver.fa_type}
+                          </SportChip>
+                        </span>
+                      </td>
+                      <td
+                        className={sportNum}
+                        title={
+                          obligation === null
+                            ? undefined
+                            : `${formatMoney(waiver.contract_salary ?? 0)} a season`
+                        }
+                      >
+                        {obligation === null ? (
+                          "–"
+                        ) : (
+                          <>
+                            {formatMoneyCompact(obligation)}
+                            <span className="text-xs text-(--text-muted)">
+                              {" "}
+                              over {seasons} {seasons === 1 ? "season" : "seasons"}
+                            </span>
+                          </>
+                        )}
+                      </td>
+                      <td className={sportCell}>
+                        {weeksLeft <= 1
+                          ? "At the next week advance"
+                          : `After week ${waiver.expires_week - 1}`}
+                      </td>
+                      <td className={sportNum}>{waiver.bid_count}</td>
+                      <td className={`${sportCell} text-right`}>
+                        {ownRelease ? (
+                          <SportChip>Your release</SportChip>
+                        ) : waiver.my_bid ? (
+                          <SportButton
+                            size="xs"
+                            variant="danger"
+                            disabled={busy}
+                            onClick={() => withdraw(waiver)}
+                          >
+                            Withdraw claim
+                          </SportButton>
+                        ) : confirmId === waiver.waiver_claim_id ? (
+                          <span className="inline-flex gap-1">
+                            <SportButton
+                              size="xs"
+                              variant="success"
+                              disabled={busy}
+                              onClick={() => claim(waiver)}
+                            >
+                              Confirm claim
+                            </SportButton>
+                            <SportButton
+                              size="xs"
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => setConfirmId(null)}
+                            >
+                              Cancel
+                            </SportButton>
+                          </span>
+                        ) : (
+                          <SportButton
+                            size="xs"
+                            variant="primary"
+                            onClick={() => setConfirmId(waiver.waiver_claim_id)}
+                          >
+                            Claim
+                          </SportButton>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SportLoad>
+    </SportPanel>
   );
 };

@@ -3,12 +3,16 @@ export const SimNFL = "SimNFL";
 export const SimCBB = "SimCBB";
 export const SimNBA = "SimNBA";
 export const SimCHL = "SimCHL";
+export const SimCLAX = "SimCLAX";
 export const SimPHL = "SimPHL";
 export const SimFBA = "SimFBA";
 export const SimBBA = "SimBBA";
 export const SimHCK = "SimHCK";
 export const SimCollegeBaseball = "SimCollegeBaseball";
 export const SimMLB = "SimMLB";
+export const SimCBL = "SimCBL";
+export const SimCVB = "SimCVB";
+export const SimPVB = "SimPVB";
 export const AdminRole = "Admin";
 export type League =
   | typeof SimCFB
@@ -16,15 +20,25 @@ export type League =
   | typeof SimCBB
   | typeof SimNBA
   | typeof SimCHL
+  | typeof SimCLAX
   | typeof SimPHL
   | typeof SimCollegeBaseball
-  | typeof SimMLB;
+  | typeof SimMLB
+  | typeof SimCVB
+  | typeof SimPVB;
 
 export const CollegeRequests = "College Requests";
 export const ProRequests = "Pro Requests";
 export const CollegeTeams = "College Teams";
 export const ProTeams = "Pro Teams";
 export const Requests = "Requests";
+export const GameState = "Game State";
+export const ConfChampionships = "Conf Championships";
+export const Reports = "Reports";
+export const Transactions = "Transactions";
+export const UDFAs = "UDFAs";
+export const Bowls = "Bowls";
+export const Postseason = "Postseason";
 export const Teams = "Teams";
 export const Trades = "Trades";
 export const Games = "Games";
@@ -372,6 +386,8 @@ export const Profile = "Profile";
 export const Roster = "Roster";
 export const Schedule = "Schedule";
 export const Standings = "Standings";
+export const AdvSchedule = "Adv. Schedule";
+export const AdvStandings = "Adv. Standings";
 export const Divisions = "Divisions";
 export const Conferences = "Conferences";
 export const WeeklyGames = "WeeklyGames";
@@ -487,6 +503,7 @@ export const USARegionOptions = [
   { label: "All", value: "All" },
   { label: "Alabama", value: "AL" },
   { label: "Alaska", value: "AK" },
+  { label: "American Samoa", value: "AS" },
   { label: "Arizona", value: "AZ" },
   { label: "Arkansas", value: "AR" },
   { label: "California", value: "CA" },
@@ -495,6 +512,7 @@ export const USARegionOptions = [
   { label: "Delaware", value: "DE" },
   { label: "Florida", value: "FL" },
   { label: "Georgia", value: "GA" },
+  { label: "Guam", value: "GM" },
   { label: "Hawaii", value: "HI" },
   { label: "Idaho", value: "ID" },
   { label: "Illinois", value: "IL" },
@@ -840,6 +858,7 @@ export const YearOptions = [
   { label: "Sophomore", value: "2" },
   { label: "Junior", value: "3" },
   { label: "Senior", value: "4" },
+  { label: "Graduate", value: "5" },
 ];
 
 export const StarOptions = [
@@ -893,7 +912,7 @@ export const FootballArchetypeOptions = [
   { label: "Vertical Threat", value: "Vertical Threat" },
   { label: "Possession", value: "Possession" },
   { label: "Red Zone Threat", value: "Red Zone Threat" },
-  { label: "Route Runner", value: "Router Runner" },
+  { label: "Route Runner", value: "Route Runner" },
   { label: "Pass Blocking", value: "Pass Blocking" },
   { label: "Run Blocking", value: "Run Blocking" },
   { label: "Line Captain", value: "Line Captain" },
@@ -919,10 +938,8 @@ export const FootballArchetypeOptions = [
 ];
 
 export const BasketballPositionOptions = [
-  { label: "Point Guards", value: "PG" },
-  { label: "Shooting Guards", value: "SG" },
-  { label: "Small Forwards", value: "SF" },
-  { label: "Power Forwards", value: "PF" },
+  { label: "Guards", value: "G" },
+  { label: "Forwards", value: "F" },
   { label: "Centers", value: "C" },
 ];
 
@@ -943,6 +960,87 @@ export const BasketballArchetypeOptions = [
   { label: "Rim Protector", value: "Rim Protector" },
   { label: "Stretch Bigs", value: "Stretch Bigs" },
   { label: "Lob Threat", value: "Lob Threat" },
+];
+
+export const CollegeAgeOptions = [
+  { label: "17", value: "17" },
+  { label: "18", value: "18" },
+  { label: "19", value: "19" },
+  { label: "20", value: "20" },
+  { label: "21", value: "21" },
+  { label: "22", value: "22" },
+  { label: "23", value: "23" },
+  { label: "24", value: "24" },
+];
+
+export const DraftAgeOptions = [
+  { label: "18", value: "18" },
+  { label: "19", value: "19" },
+  { label: "20", value: "20" },
+  { label: "21", value: "21" },
+  { label: "22", value: "22" },
+  { label: "23", value: "23" },
+  { label: "24", value: "24" },
+  { label: "25", value: "25" },
+];
+
+export const NonFootballAgeOptions = [
+  { label: "18", value: "18" },
+  { label: "19", value: "19" },
+  { label: "20", value: "20" },
+  { label: "21", value: "21" },
+  { label: "22", value: "22" },
+  { label: "23", value: "23" },
+  { label: "24", value: "24" },
+  { label: "25", value: "25" },
+  { label: "26", value: "26" },
+  { label: "27", value: "27" },
+  { label: "28", value: "28" },
+  { label: "29", value: "29" },
+  { label: "30", value: "30" },
+  { label: "31", value: "31" },
+  { label: "32", value: "32" },
+  { label: "33", value: "33" },
+  { label: "34", value: "34" },
+  { label: "35", value: "35" },
+  { label: "36", value: "36" },
+  { label: "37", value: "37" },
+  { label: "38", value: "38" },
+  { label: "39", value: "39" },
+  { label: "40", value: "40" },
+  { label: "41", value: "41" },
+  { label: "42", value: "42" },
+  { label: "43", value: "43" },
+  { label: "44", value: "44" },
+  { label: "45", value: "45" },
+];
+
+export const FootballAgeOptions = [
+  { label: "21", value: "21" },
+  { label: "22", value: "22" },
+  { label: "23", value: "23" },
+  { label: "24", value: "24" },
+  { label: "25", value: "25" },
+  { label: "26", value: "26" },
+  { label: "27", value: "27" },
+  { label: "28", value: "28" },
+  { label: "29", value: "29" },
+  { label: "30", value: "30" },
+  { label: "31", value: "31" },
+  { label: "32", value: "32" },
+  { label: "33", value: "33" },
+  { label: "34", value: "34" },
+  { label: "35", value: "35" },
+  { label: "36", value: "36" },
+  { label: "37", value: "37" },
+  { label: "38", value: "38" },
+  { label: "39", value: "39" },
+  { label: "40", value: "40" },
+  { label: "41", value: "41" },
+  { label: "42", value: "42" },
+  { label: "43", value: "43" },
+  { label: "44", value: "44" },
+  { label: "45", value: "45" },
 ];
 
 export const Agility = "Agility";
@@ -1011,6 +1109,10 @@ export const CHLConferenceNames = [
   { label: "ConferenceID", value: "5", name: "Hockey East" },
   { label: "ConferenceID", value: "6", name: "NCHC" },
   { label: "ConferenceID", value: "7", name: "Independent" },
+  { label: "ConferenceID", value: "8", name: "OHL" },
+  { label: "ConferenceID", value: "8", name: "OHL" },
+  { label: "ConferenceID", value: "9", name: "QMJHL" },
+  { label: "ConferenceID", value: "10", name: "WHL" },
 ];
 
 export const PHLConferenceNames = [
@@ -1074,7 +1176,10 @@ export const LeagueTypeOptions = [
   { label: SimCBB, value: SimCBB },
   { label: SimNBA, value: SimNBA },
   { label: SimCHL, value: SimCHL },
+  { label: SimCLAX, value: SimCLAX },
   { label: SimPHL, value: SimPHL },
+  { label: SimCVB, value: SimCVB },
+  { label: SimPVB, value: SimPVB },
 ];
 
 export const NewsTypeOptions = [

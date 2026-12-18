@@ -44,6 +44,7 @@ export function formatEffectsSummary(
     pthrowpower: "VELO",
     pickoff: "PKO",
     stamina_pct: "STA",
+    energy: "ENERGY",
   };
   return Object.entries(effects)
     .filter(([, v]) => v < 1.0)

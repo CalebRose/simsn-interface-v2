@@ -22,7 +22,9 @@ import { useResponsive } from "../../../_hooks/useMobile";
 import { useModal } from "../../../_hooks/useModal";
 import { useTeamColors } from "../../../_hooks/useTeamColors";
 import { useSimFBAStore } from "../../../context/SimFBAContext";
+import { useAuthStore } from "../../../context/AuthContext";
 import { ActionModal } from "../../Common/ActionModal";
+import { CustomCrootModal } from "../Common/CustomCrootModal";
 import { RecruitingAISettingsModal } from "../Common/RecruitingAISettingsModal";
 import { CategoryDropdown } from "../Common/RecruitingCategoryDropdown";
 import { RecruitingClassTable } from "../Common/RecruitingClassTable";
@@ -34,7 +36,6 @@ import { TeamRankingsTable } from "../Common/TeamRankingsTable";
 import { useCFBRecruiting } from "./useCFBRecruiting";
 
 export const CFBRecruiting = () => {
-  const fbStore = useSimFBAStore();
   const {
     cfbTeam,
     cfbTeamMap,
@@ -47,10 +48,10 @@ export const CFBRecruiting = () => {
     SaveRecruitingBoard,
     SaveAIRecruitingSettings,
     ExportCFBRecruits,
-  } = fbStore;
+  } = useSimFBAStore();
   const {
     teamProfile,
-    sortedCrootProfiles,
+    filteredCrootProfiles,
     recruitMap,
     recruitingCategory,
     setRecruitingCategory,
@@ -81,6 +82,9 @@ export const CFBRecruiting = () => {
     recruitingLocked,
     filteredClass,
     SelectClass,
+    canCreateCustomCroot,
+    submitCustomCroot,
+    SelectCategory,
   } = useCFBRecruiting();
   const { isMobile } = useResponsive();
   const { backgroundColor } = useBackgroundColor();
@@ -90,6 +94,8 @@ export const CFBRecruiting = () => {
     cfbTeam?.ColorThree,
   );
   const helpModal = useModal();
+  const customCrootModal = useModal();
+  const { currentUser, setCurrentUser } = useAuthStore();
   const aiSettingsModal = useModal();
   const lockMessage = useLoadMessage(CFBRecruitLockedMessages, 5000);
   const recruitsExport = async () => {
@@ -98,6 +104,14 @@ export const CFBRecruiting = () => {
 
   return (
     <>
+      <CustomCrootModal
+        isOpen={customCrootModal.isModalOpen}
+        onClose={customCrootModal.handleCloseModal}
+        username={currentUser?.username ?? ""}
+        team={cfbTeam}
+        league={SimCFB}
+        onSubmit={submitCustomCroot}
+      />
       {modalPlayer && (
         <ActionModal
           isOpen={isModalOpen}
@@ -155,7 +169,7 @@ export const CFBRecruiting = () => {
                   variant={
                     recruitingCategory === Overview ? "success" : "secondary"
                   }
-                  onClick={() => setRecruitingCategory(Overview)}
+                  onClick={() => SelectCategory(Overview)}
                 >
                   Overview
                 </Button>
@@ -167,7 +181,7 @@ export const CFBRecruiting = () => {
                       ? "success"
                       : "secondary"
                   }
-                  onClick={() => setRecruitingCategory(RecruitingTeamBoard)}
+                  onClick={() => SelectCategory(RecruitingTeamBoard)}
                 >
                   Board
                 </Button>
@@ -179,7 +193,7 @@ export const CFBRecruiting = () => {
                       ? "success"
                       : "secondary"
                   }
-                  onClick={() => setRecruitingCategory(RecruitingRankings)}
+                  onClick={() => SelectCategory(RecruitingRankings)}
                 >
                   Rankings
                 </Button>
@@ -191,7 +205,7 @@ export const CFBRecruiting = () => {
                       ? "success"
                       : "secondary"
                   }
-                  onClick={() => setRecruitingCategory(RecruitingClassView)}
+                  onClick={() => SelectCategory(RecruitingClassView)}
                 >
                   Class
                 </Button>
@@ -256,6 +270,15 @@ export const CFBRecruiting = () => {
                   <Button
                     type="button"
                     variant="primary"
+                    onClick={customCrootModal.handleOpenModal}
+                    size="sm"
+                    disabled={!canCreateCustomCroot}
+                  >
+                    Create
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
                     onClick={helpModal.handleOpenModal}
                     size="sm"
                   >
@@ -280,13 +303,16 @@ export const CFBRecruiting = () => {
                   <Button
                     type="button"
                     variant={
-                      teamProfile && teamProfile!.SpentPoints <= 50
+                      teamProfile && teamProfile?.SpentPoints <= 100
                         ? "primary"
                         : "warning"
                     }
                     size="sm"
                     onClick={SaveRecruitingBoard}
-                    disabled={recruitingLocked}
+                    disabled={
+                      recruitingLocked ||
+                      (teamProfile !== null && teamProfile?.SpentPoints > 100)
+                    }
                   >
                     Save
                   </Button>
@@ -346,7 +372,7 @@ export const CFBRecruiting = () => {
               </Border>
               <Border
                 direction="col"
-                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[50vh] overflow-y-auto"
+                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[62vh] overflow-y-auto"
                 styles={{
                   borderColor: teamColors.One,
                   backgroundColor: backgroundColor,
@@ -392,8 +418,56 @@ export const CFBRecruiting = () => {
           {!recruitingLocked && recruitingCategory === RecruitingTeamBoard && (
             <>
               <Border
+                direction="row"
+                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 items-center justify-center"
+                styles={{
+                  borderColor: teamColors.One,
+                  backgroundColor: backgroundColor,
+                }}
+              >
+                <div className="flex flex-row flex-wrap gap-x-1 sm:gap-x-2 gap-y-2 px-2 w-full">
+                  <CategoryDropdown
+                    label="Positions"
+                    options={FootballPositionOptions}
+                    change={SelectPositionOptions}
+                    isMulti={true}
+                    isMobile={isMobile}
+                  />
+                  <CategoryDropdown
+                    label="Archetype"
+                    options={FootballArchetypeOptions}
+                    change={SelectArchetypeOptions}
+                    isMulti={true}
+                    isMobile={isMobile}
+                  />
+                  {regionOptions.length > 0 && (
+                    <CategoryDropdown
+                      label="Region"
+                      options={regionOptions}
+                      change={SelectRegionOptions}
+                      isMulti={true}
+                      isMobile={isMobile}
+                    />
+                  )}
+                  <CategoryDropdown
+                    label="Stars"
+                    options={StarOptions}
+                    change={SelectStarOptions}
+                    isMulti={true}
+                    isMobile={isMobile}
+                  />
+                  <CategoryDropdown
+                    label="Status"
+                    options={StatusOptions}
+                    change={SelectStatusOptions}
+                    isMulti={true}
+                    isMobile={isMobile}
+                  />
+                </div>
+              </Border>
+              <Border
                 direction="col"
-                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[50vh] overflow-y-auto"
+                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[62vh] overflow-y-auto"
                 styles={{
                   borderColor: teamColors.One,
                   backgroundColor: backgroundColor,
@@ -403,7 +477,7 @@ export const CFBRecruiting = () => {
                   colorOne={teamColors.One}
                   colorTwo={teamColors.Two}
                   colorThree={teamColors.Three}
-                  recruitProfiles={sortedCrootProfiles}
+                  recruitProfiles={filteredCrootProfiles}
                   recruitMap={recruitMap}
                   teamMap={cfbTeamMap}
                   team={cfbTeam}
@@ -447,7 +521,7 @@ export const CFBRecruiting = () => {
               </Border>
               <Border
                 direction="col"
-                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[50vh] overflow-y-auto"
+                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[62vh] overflow-y-auto"
                 styles={{
                   borderColor: teamColors.One,
                   backgroundColor: backgroundColor,
@@ -484,11 +558,25 @@ export const CFBRecruiting = () => {
                     isMobile={isMobile}
                     isMulti={false}
                   />
+                  <CategoryDropdown
+                    label="Positions"
+                    options={FootballPositionOptions}
+                    change={SelectPositionOptions}
+                    isMulti={true}
+                    isMobile={isMobile}
+                  />
+                  <CategoryDropdown
+                    label="Archetype"
+                    options={FootballArchetypeOptions}
+                    change={SelectArchetypeOptions}
+                    isMulti={true}
+                    isMobile={isMobile}
+                  />
                 </div>
               </Border>
               <Border
                 direction="col"
-                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[50vh] overflow-y-auto"
+                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 max-h-[62vh] overflow-y-auto"
                 styles={{
                   borderColor: teamColors.One,
                   backgroundColor: backgroundColor,
@@ -512,16 +600,18 @@ export const CFBRecruiting = () => {
             <>
               <Border
                 direction="col"
-                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 items-center justify-center h-[50vh]"
+                classes="w-full text-wrap max-[1024px]:px-2 max-[1024px]:pb-4 p-4 items-center justify-center h-[50vh]"
                 styles={{
                   borderColor: teamColors.One,
                   backgroundColor: backgroundColor,
                 }}
               >
-                <Text variant="h2" classes="mb-6">
-                  Recruiting Sync is Running!
-                </Text>
-                <Text variant="h5">{lockMessage}</Text>
+                <div className="w-200">
+                  <Text variant="h2" classes="mb-6">
+                    Recruiting Sync is Running!
+                  </Text>
+                  <Text variant="h5">{lockMessage}</Text>
+                </div>
               </Border>
             </>
           )}

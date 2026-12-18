@@ -8,9 +8,12 @@ import {
   SimNFL,
   SimPHL,
   SimMLB,
+  SimCVB,
+  SimPVB,
 } from "../_constants/constants";
 import {
   BaseballLogos,
+  baseUrl,
   CBLLogos,
   HCKLogos,
   ISLLogos,
@@ -70,8 +73,10 @@ export const getLogo = (
   if (league === SimCHL) return getCHLLogo(id, retro);
   if (league === SimPHL) return getPHLLogo(id, retro);
   if (league === SimMLB) return getMLBLogo(id, retro);
+  if (league === SimCVB) return getCVBLogo(id, retro);
+  if (league === SimPVB) return getPVBLogo(id, retro);
   if (league === SimCollegeBaseball) return getCollegeBaseballLogo(id, retro);
-  return "";
+  return `${baseUrl}/icons/simsn_icon.webp`;
 };
 
 export const getCFBLogo = (id: number, IsRetro: boolean) => {
@@ -2040,9 +2045,64 @@ export const getCHLLogo = (id: number, IsRetro: boolean) => {
       return HCKLogos.Sarnia;
     case 93:
       return HCKLogos.SaultSteMarie;
-
     case 94:
       return HCKLogos.Windsor;
+    case 95:
+      return HCKLogos.CalgaryHitmen;
+    case 96:
+      return HCKLogos.EdmontonOilKings;
+    case 97:
+      return HCKLogos.LethbridgeHurricanes;
+    case 98:
+      return HCKLogos.MedicineHat;
+    case 99:
+      return HCKLogos.RedDeer;
+    case 100:
+      return HCKLogos.BrandonWheatKings;
+    case 101:
+      return HCKLogos.MooseJaw;
+    case 102:
+      return HCKLogos.PrinceAlbert;
+    case 103:
+      return HCKLogos.ReginaPats;
+    case 104:
+      return HCKLogos.Saskatoon;
+    case 105:
+      return HCKLogos.SwiftCurrent;
+    case 106:
+      return HCKLogos.Chilliwack;
+    case 107:
+      return HCKLogos.Kamloops;
+    case 108:
+      return HCKLogos.Kelowna;
+    case 109:
+      return HCKLogos.Penticton;
+    case 110:
+      return HCKLogos.PrinceGeorge;
+    case 111:
+      return HCKLogos.VancouverGiants;
+    case 112:
+      return HCKLogos.Victoria;
+    case 113:
+      return HCKLogos.Everett;
+    case 114:
+      return HCKLogos.Portland;
+    case 115:
+      return HCKLogos.SeattleThunderbirds;
+    case 116:
+      return HCKLogos.Spokane;
+    case 117:
+      return HCKLogos.TriCityAmericans;
+    case 118:
+      return HCKLogos.Wenatchee;
+    case 119:
+      return HCKLogos.Maryville;
+    case 120:
+      return logos.South_Dakota_State;
+    case 121:
+      return logos.FGCU;
+    case 122:
+      return logos.Oklahoma_State;
 
     default:
       return logoObj.Unknown;
@@ -2080,7 +2140,7 @@ export const getPHLLogo = (id: number, IsRetro: boolean) => {
     case 14:
       return HCKLogos.COL;
     case 15:
-      return HCKLogos.MNS;
+      return HCKLogos.DAL;
     case 16:
       return HCKLogos.KCS;
     case 17:
@@ -2104,15 +2164,15 @@ export const getPHLLogo = (id: number, IsRetro: boolean) => {
     case 26:
       return HCKLogos.BUF;
     case 27:
-      return HCKLogos.TBL;
-    case 28:
-      return HCKLogos.CAR;
-    case 29:
       return HCKLogos.CBJ;
+    case 28:
+      return HCKLogos.EDM;
+    case 29:
+      return HCKLogos.CAR;
     case 30:
       return HCKLogos.ANA;
     case 31:
-      return HCKLogos.CBJ;
+      return HCKLogos.TBL;
     case 32:
       return HCKLogos.WAS;
 
@@ -3152,5 +3212,22 @@ export const getCollegeBaseballLogo = (id: number, IsRetro: boolean) => {
 
     default:
       return logoObj.Unknown;
+  }
+};
+
+export const getCVBLogo = (id: number, retro?: boolean) => {
+  const logoObj = retro ? retro_logos : logos;
+  switch (id) {
+    // Add CVB logo cases here
+    default:
+      return "";
+  }
+};
+
+export const getPVBLogo = (id: number, retro?: boolean) => {
+  switch (id) {
+    // Add PVB logo cases here
+    default:
+      return "";
   }
 };

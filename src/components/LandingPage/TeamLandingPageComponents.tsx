@@ -5,9 +5,10 @@ import React, { FC, useEffect, useMemo, useRef, useState } from "react";
 import {
   RevealBBAResults,
   RevealHCKResults,
-  RevealResults,
+  RevealFBResults,
 } from "../../_helper/teamHelper";
 import { StandingsTable } from "../Common/Tables";
+import { ChatDrawer } from "../PublicChat/ChatDrawer";
 import { SectionCards } from "../../_design/SectionCards";
 import { Button, ButtonGrid, ButtonGroup } from "../../_design/Buttons";
 import {
@@ -23,7 +24,11 @@ import { SimCFB, SimNFL } from "../../_constants/constants";
 import { useNavigate } from "react-router-dom";
 import routes from "../../_constants/routes";
 import { useDeepLink } from "../../context/DeepLinkContext";
-import { ClickableGameLabel, ClickableTeamLabel } from "../Common/Labels";
+import {
+  ClickableGameLabel,
+  ClickableTeamLabel,
+  ClickableUserLabel,
+} from "../Common/Labels";
 import { CheckCircle, Medic, TrashCan } from "../../_design/Icons";
 import { useModal } from "../../_hooks/useModal";
 import { SchedulePageGameModal } from "../Schedule/Common/GameModal";
@@ -39,6 +44,12 @@ import {
 import { useAuthStore } from "../../context/AuthContext";
 import { ForumService } from "../../_services/forumService";
 import { Thread } from "../../models/forumModels";
+import { Timestamp as BKTimestamp } from "../../models/basketballModels";
+import { Timestamp as FBTimestamp } from "../../models/footballModels";
+import { Timestamp as HCKTimestamp } from "../../models/hockeyModels";
+import { useSimBBAStore } from "../../context/SimBBAContext";
+import { useSimHCKStore } from "../../context/SimHockeyContext";
+import { useSnackbar } from "notistack";
 
 interface GamesBarProps {
   games: any[];
@@ -106,8 +117,8 @@ export const GamesBar = ({
 
   return (
     <div className="flex pb-1 mb-2">
-      <div className="flex w-[95vw] sm:w-[90vw] md:w-full max-w-400 justify-center">
-        <div className="relative flex items-center w-[92vw] md:w-[85vw] lg:w-[80vw] 3xl:w-full pb-1">
+      <div className="flex w-[95vw] sm:w-full justify-center">
+        <div className="relative flex items-center w-[95vw] sm:w-full pb-1">
           <button
             onClick={scrollLeft}
             className="absolute left-0 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-gray-800 text-white border border-gray-600 hover:bg-gray-700 transition-colors"
@@ -116,7 +127,7 @@ export const GamesBar = ({
           </button>
           <div
             ref={scrollContainerRef}
-            className="flex flex-row gap-2 overflow-x-auto w-full px-8 py-1"
+            className="flex flex-row gap-2 overflow-x-auto w-full px-1 sm:px-8 py-1"
           >
             {games.map((game, index) => {
               const isHomeGame = game.HomeTeamID === team.ID;
@@ -153,14 +164,14 @@ export const GamesBar = ({
 
               let revealResult = false;
               if (league === SimCHL || league === SimPHL) {
-                revealResult = RevealHCKResults(game, ts, false);
+                revealResult = RevealHCKResults(game, ts, false, league);
               } else if (league === SimCBB || league === SimNBA) {
                 revealResult = RevealBBAResults(game, ts, false);
               } else {
-                revealResult = RevealResults(game, ts, league, false);
+                revealResult = RevealFBResults(game, ts, league, false);
               }
 
-              const isComplete = revealResult || game.GameComplete;
+              const isComplete = revealResult;
               const userWon = isComplete
                 ? isHomeGame
                   ? game.HomeTeamWin
@@ -192,6 +203,10 @@ export const GamesBar = ({
               }
 
               const isNextGame = index === firstUpcomingIdx;
+              const gameDay =
+                league === SimCBB || league === SimNBA
+                  ? game.MatchOfWeek
+                  : game.GameDay;
 
               return (
                 <div
@@ -210,7 +225,7 @@ export const GamesBar = ({
                   {/* Week */}
                   <span className="text-[0.6rem] text-gray-500 dark:text-gray-400">
                     Wk {game.Week}
-                    {game.GameDay ? ` ${game.GameDay.toUpperCase()}` : ""}
+                    {gameDay ? String(gameDay).toUpperCase() : ""}
                   </span>
 
                   {/* Opponent logo */}
@@ -305,7 +320,7 @@ export const TeamStandings = ({
     <SectionCards
       team={team}
       header={`${team.Conference} Standings`}
-      classes={`${textColorClass}, h-full max-w-120`}
+      classes={`${textColorClass}, h-full`}
       backgroundColor={backgroundColor}
       headerColor={headerColor}
       borderColor={borderColor}
@@ -373,26 +388,47 @@ export const TeamMatchUp = ({
   teamMap,
 }: TeamMatchUpProps) => {
   const [selectedGame, setSelectedGame] = useState<any>(null);
-  const { cfbStandingsMap, proStandingsMap, allProStandings } =
+  const { collegeStandingsMapBySeason, proStandingsMapBySeason } =
     useSimFBAStore();
-  const proStandingsLookup = useMemo(() => {
-    if (proStandingsMap && Object.keys(proStandingsMap).length > 0) {
-      return proStandingsMap as Record<number, any>;
-    }
-    if (allProStandings && allProStandings.length > 0) {
-      return Object.fromEntries(allProStandings.map((s: any) => [s.TeamID, s]));
+
+  const seasonCFBStandings = useMemo(() => {
+    const seasonID = ts?.CollegeSeasonID || -1;
+    if (!seasonID || seasonID <= 0) return [];
+    return collegeStandingsMapBySeason?.[seasonID] ?? [];
+  }, [collegeStandingsMapBySeason, ts]);
+
+  const seasonNFLStandings = useMemo(() => {
+    const seasonID = ts?.NFLSeasonID || -1;
+    if (!seasonID || seasonID <= 0) return [];
+    return proStandingsMapBySeason?.[seasonID] ?? [];
+  }, [proStandingsMapBySeason, ts]);
+
+  const cfbStandingsLookup = useMemo(() => {
+    if (seasonCFBStandings && seasonCFBStandings.length > 0) {
+      return Object.fromEntries(
+        seasonCFBStandings.map((s: any) => [s.TeamID, s]),
+      );
     }
     return {} as Record<number, any>;
-  }, [proStandingsMap, allProStandings]);
+  }, [seasonCFBStandings]);
+
+  const proStandingsLookup = useMemo(() => {
+    if (seasonNFLStandings && seasonNFLStandings.length > 0) {
+      return Object.fromEntries(
+        seasonNFLStandings.map((s: any) => [s.TeamID, s]),
+      );
+    }
+    return {} as Record<number, any>;
+  }, [seasonNFLStandings]);
 
   let revealResult = false;
   if (matchUp.length > 0) {
     if (league === SimCFB || league === SimNFL) {
-      revealResult = RevealResults(matchUp[0], ts, league, false);
+      revealResult = RevealFBResults(matchUp[0], ts, league, false);
     } else if (league === SimCBB || league === SimNBA) {
       revealResult = RevealBBAResults(matchUp[0], ts, false);
     } else if (league === SimCHL || league === SimPHL) {
-      revealResult = RevealHCKResults(matchUp[0], ts, false);
+      revealResult = RevealHCKResults(matchUp[0], ts, false, league);
     }
   }
   let resultColor = "";
@@ -419,7 +455,7 @@ export const TeamMatchUp = ({
       const opponentID = isHomeGame ? userGame.AwayTeamID : userGame.HomeTeamID;
       const standings =
         league === SimCFB
-          ? cfbStandingsMap && (cfbStandingsMap as any)[opponentID]
+          ? cfbStandingsLookup[opponentID]
           : proStandingsLookup[opponentID];
       if (standings) {
         const wins = standings.TotalWins ?? 0;
@@ -431,7 +467,7 @@ export const TeamMatchUp = ({
 
       const myStandings =
         league === SimCFB
-          ? cfbStandingsMap && (cfbStandingsMap as any)[team.ID]
+          ? cfbStandingsLookup[team.ID]
           : proStandingsLookup[team.ID];
       if (myStandings) {
         const wins = myStandings.TotalWins ?? 0;
@@ -530,9 +566,12 @@ export const TeamMatchUp = ({
                     </Text>
                   )}
                 </div>
-                <Text variant="xs" classes="opacity-70">
-                  {`HC ${coaches[0]}`}
-                </Text>
+                <ClickableUserLabel
+                  textVariant="xs"
+                  label={`HC ${coaches[0]}`}
+                  additionalClasses="opacity-70"
+                  coach={coaches[0]}
+                />
               </div>
             </div>
             <div className="flex flex-col col-span-1 items-center">
@@ -560,9 +599,12 @@ export const TeamMatchUp = ({
                     </Text>
                   )}
                 </div>
-                <Text variant="xs" classes="opacity-70">
-                  {`HC ${coaches[1]}`}
-                </Text>
+                <ClickableUserLabel
+                  textVariant="xs"
+                  label={`HC ${coaches[1]}`}
+                  additionalClasses="opacity-70"
+                  coach={coaches[1]}
+                />
               </div>
             </div>
           </div>
@@ -589,7 +631,7 @@ export const TeamMatchUp = ({
                 : "Non-Conference Game"}
             </Text>
             {(league === SimCFB || league === SimNFL) && (
-              <div className="flex justify-center gap-2 pt-2">
+              <div className="flex justify-center gap-2 py-2">
                 <Button
                   variant="primary"
                   size="sm"
@@ -600,7 +642,7 @@ export const TeamMatchUp = ({
               </div>
             )}
             {(league === SimCHL || league === SimPHL) && (
-              <div className="flex justify-center gap-2 pt-2">
+              <div className="flex justify-center gap-2 py-2">
                 <Button
                   variant="primary"
                   size="sm"
@@ -611,7 +653,7 @@ export const TeamMatchUp = ({
               </div>
             )}
             {(league === SimCBB || league === SimNBA) && (
-              <div className="flex justify-center gap-2 pt-2">
+              <div className="flex justify-center gap-2 py-2">
                 <Button
                   variant="primary"
                   size="sm"
@@ -1160,8 +1202,25 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
   ts,
 }) => {
   const navigate = useNavigate();
+  const { enqueueSnackbar } = useSnackbar();
+  const [showNumber, setShowNumber] = useState(() => {
+    const num = Math.floor(Math.random() * 1000) + 1;
+    return num === 1;
+  });
   const { goToTeamPage } = useDeepLink();
   const draftListModal = useModal();
+  const leagueCols = useMemo(() => {
+    if (league === SimCHL || league === SimPHL) {
+      return "grid-cols-4 md:grid-cols-4";
+    }
+    return "grid-cols-4 md:grid-cols-6";
+  }, [league]);
+
+  const clickTheButton = () => {
+    enqueueSnackbar("I'm sorry, we're not ready yet.", { variant: "info" });
+    setShowNumber(false);
+  };
+
   return (
     <>
       <SectionCards
@@ -1174,7 +1233,9 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
         textColorClass={textColorClass}
         darkerBackgroundColor={darkerBackgroundColor}
       >
-        <ButtonGrid classes="flex justify-around p-1 md:py-3 mt-4 grid-cols-4 md:grid-cols-6">
+        <ButtonGrid
+          classes={`flex justify-around p-1 md:py-3 mt-4 ${leagueCols}`}
+        >
           {league === SimCFB && (
             <>
               <Button size="xs" onClick={() => goToTeamPage(league)}>
@@ -1194,6 +1255,11 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
               <Button size="xs" onClick={() => navigate(routes.CFB_STATS)}>
                 Stats
               </Button>
+              {ts && !ts.IsOffSeason && (
+                <Button size="xs" onClick={() => navigate(routes.LIVEFIELD)}>
+                  Live
+                </Button>
+              )}
               {ts && ts.IsOffSeason && (
                 <Button size="xs" onClick={() => navigate(routes.CFB_TRANSFER)}>
                   Portal
@@ -1221,6 +1287,11 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
               <Button size="xs" onClick={() => navigate(routes.NFL_STATS)}>
                 Stats
               </Button>
+              {ts && !ts.IsOffSeason && (
+                <Button size="xs" onClick={() => navigate(routes.LIVEFIELD)}>
+                  Live
+                </Button>
+              )}
               <Button size="xs" onClick={() => navigate(routes.NEWS)}>
                 News
               </Button>
@@ -1239,7 +1310,7 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
               <Button size="xs" onClick={() => goToTeamPage(league)}>
                 Roster
               </Button>
-              {ts && !ts.IsOffSeason && (
+              {ts && (!ts.IsOffSeason || ts.Phase > 5) && (
                 <Button
                   size="xs"
                   onClick={() => navigate(routes.CBB_RECRUITING)}
@@ -1247,6 +1318,9 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
                   Recruit
                 </Button>
               )}
+              <Button size="xs" onClick={() => navigate(routes.CBB_GAMEPLAN)}>
+                Gameplan
+              </Button>
               <Button size="xs" onClick={() => navigate(routes.CBB_SCHEDULE)}>
                 Schedule
               </Button>
@@ -1258,8 +1332,8 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
                   Portal
                 </Button>
               )}
-              <Button size="xs" onClick={() => navigate(routes.NEWS)}>
-                News
+              <Button size="xs" onClick={() => navigate(routes.HELP)}>
+                Help
               </Button>
             </>
           )}
@@ -1276,6 +1350,9 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
                   Free Agency
                 </Button>
               )}
+              <Button size="xs" onClick={() => navigate(routes.NBA_GAMEPLAN)}>
+                Gameplan
+              </Button>
               <Button size="xs" onClick={() => navigate(routes.NBA_SCHEDULE)}>
                 Schedule
               </Button>
@@ -1290,8 +1367,8 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
                   Draft
                 </Button>
               )}
-              <Button size="xs" onClick={() => navigate(routes.NEWS)}>
-                News
+              <Button size="xs" onClick={() => navigate(routes.HELP)}>
+                Help
               </Button>
             </>
           )}
@@ -1317,13 +1394,18 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
               <Button size="xs" onClick={() => navigate(routes.CHL_STATS)}>
                 Stats
               </Button>
+              {ts && !ts.IsOffSeason && (
+                <Button size="xs" onClick={() => navigate(routes.LIVERINK)}>
+                  Live Rink
+                </Button>
+              )}
               {ts && ts.IsOffSeason && (
                 <Button size="xs" onClick={() => navigate(routes.CHL_TRANSFER)}>
                   Portal
                 </Button>
               )}
-              <Button size="xs" onClick={() => navigate(routes.NEWS)}>
-                News
+              <Button size="xs" onClick={() => navigate(routes.HELP)}>
+                Help
               </Button>
             </>
           )}
@@ -1349,6 +1431,11 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
               <Button size="xs" onClick={() => navigate(routes.PHL_STATS)}>
                 Stats
               </Button>
+              {ts && !ts.IsOffSeason && (
+                <Button size="xs" onClick={() => navigate(routes.LIVERINK)}>
+                  Live Rink
+                </Button>
+              )}
               {ts && ts.IsDraftTime && (
                 <Button
                   size="xs"
@@ -1357,14 +1444,1015 @@ export const TeamQuickLinks: FC<TeamQuickLinksProps> = ({
                   Draft
                 </Button>
               )}
-
-              <Button size="xs" onClick={() => navigate(routes.NEWS)}>
-                News
+              <Button size="xs" onClick={() => navigate(routes.HELP)}>
+                Help
               </Button>
             </>
           )}
+          {showNumber && (
+            <Button size="xs" onClick={clickTheButton}>
+              Ready?
+            </Button>
+          )}
         </ButtonGrid>
       </SectionCards>
+    </>
+  );
+};
+
+interface SeasonPhaseSectionProps {
+  ts?: any;
+  team: any;
+  league: League;
+  backgroundColor: string;
+  headerColor: string;
+  borderColor: string;
+  textColorClass: string;
+  darkerBackgroundColor: string;
+}
+
+export const SeasonPhaseSection: FC<SeasonPhaseSectionProps> = ({
+  ts,
+  league,
+  team,
+  backgroundColor,
+  headerColor,
+  borderColor,
+  textColorClass,
+  darkerBackgroundColor,
+}) => {
+  return (
+    <SectionCards
+      team={team}
+      header="Season Info"
+      classes={`${textColorClass} h-full`}
+      backgroundColor={backgroundColor}
+      headerColor={headerColor}
+      borderColor={borderColor}
+      textColorClass={textColorClass}
+      darkerBackgroundColor={darkerBackgroundColor}
+    >
+      {league === SimCFB ? (
+        <SimCFBPhaseSection phase={ts?.Phase ?? 0} ts={ts as FBTimestamp} />
+      ) : null}
+      {league === SimNFL ? (
+        <SimNFLPhaseSection phase={ts?.Phase ?? 0} ts={ts as FBTimestamp} />
+      ) : null}
+      {league === SimCBB ? (
+        <SimCBBPhaseSection phase={ts?.Phase ?? 0} ts={ts as BKTimestamp} />
+      ) : null}
+      {league === SimNBA ? (
+        <SimNBAPhaseSection phase={ts?.Phase ?? 0} ts={ts as BKTimestamp} />
+      ) : null}
+      {league === SimCHL ? (
+        <SimCHLPhaseSection phase={ts?.Phase ?? 0} ts={ts as HCKTimestamp} />
+      ) : null}
+      {league === SimPHL ? (
+        <SimPHLPhaseSection phase={ts?.Phase ?? 0} ts={ts as HCKTimestamp} />
+      ) : null}
+    </SectionCards>
+  );
+};
+
+const SimCFBPhaseSection = ({
+  phase,
+  ts,
+}: {
+  phase: number;
+  ts?: FBTimestamp;
+}) => {
+  const { collegeTeamsGames } = useSimFBAStore();
+  if (!ts) return <></>;
+
+  const hasUpcomingMatchup = useMemo(() => {
+    const index = collegeTeamsGames.findIndex(
+      (game) =>
+        game.WeekID === ts?.CollegeWeekID &&
+        game.IsSpringGame === ts.CFBSpringGames,
+    );
+    return index !== -1;
+  }, [ts, collegeTeamsGames]);
+
+  const weeksUntilRedshirtsClose = useMemo(() => {
+    const regularSeasonGames = collegeTeamsGames.filter(
+      (game) => !game.IsSpringGame,
+    );
+    const index = regularSeasonGames.findIndex(
+      (game) => game.WeekID === ts?.CollegeWeekID,
+    );
+    return 4 - index;
+  }, [ts, collegeTeamsGames]);
+
+  const seasonPhase = useMemo(() => {
+    if (phase < 7) return "Offseason";
+    if (phase < 10) return "Preseason";
+    if (phase < 25) return "Regular Season";
+    if (phase === 25) return "Conference Championships";
+    if (phase < 30) return "Bowl Season";
+    if (phase === 30) return "National Championship Week";
+    return "Season Over";
+  }, [phase]);
+
+  const preseasonSchedulingOpen = useMemo(() => {
+    return phase < 7;
+  }, [phase]);
+
+  const schedulingPhase = useMemo(() => {
+    if (phase < 4) return "Open";
+    if (phase < 6)
+      return `${7 - phase} weeks until Preseason Scheduling Closes`;
+    return "Closed";
+  }, [phase]);
+
+  const recruitingMessage = useMemo(() => {
+    return phase >= 7 && phase < 31;
+  }, [phase]);
+
+  const seasonOver = useMemo(() => phase === 31, [phase]);
+
+  const isActiveSeason = useMemo(() => phase >= 10 && phase < 30, [phase]);
+  const transferPortalPhase = useMemo(() => {
+    if (ts?.TransferPortalPhase === 0) {
+      return "Not Open";
+    }
+    if (ts?.TransferPortalPhase === 1) {
+      return "Process Promises & Intentions";
+    }
+    if (ts?.TransferPortalPhase === 2) {
+      return "Transfers Retention";
+    }
+    if (ts?.TransferPortalPhase === 3 && ts?.TransferPortalRound < 11) {
+      return "Portal Active";
+    }
+  }, [ts]);
+  const transferPortalRound = useMemo(() => ts?.TransferPortalRound || 0, [ts]);
+
+  const phase31 = useMemo(() => phase === 31, [phase]);
+
+  return (
+    <>
+      <div className="grid grid-cols-4 px-1">
+        <div className="text-start col-span-4">
+          <Text variant="small" classes="font-semibold">
+            Week {ts?.CollegeWeek || 0} of the {ts?.Season} Season
+          </Text>
+        </div>
+        <div className="text-start col-span-3">
+          <Text variant="small">Which phase of the season are we in?</Text>
+        </div>
+        <div className="text-end col-span-1">
+          <Text variant="small">{seasonPhase}</Text>
+        </div>
+        {preseasonSchedulingOpen && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">OOC Scheduling</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{schedulingPhase}</Text>
+            </div>
+          </>
+        )}
+        {recruitingMessage && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Is Recruiting This Week?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">
+                {ts?.CollegeWeek > 0 && ts?.CollegeWeek < 21 ? "Yes" : "No"}
+              </Text>
+            </div>
+          </>
+        )}
+        {isActiveSeason && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Do you play this week?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{hasUpcomingMatchup ? "Yes" : "No"}</Text>
+            </div>
+          </>
+        )}
+        {weeksUntilRedshirtsClose > 0 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Games Until Redshirts Close</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{weeksUntilRedshirtsClose}</Text>
+            </div>
+          </>
+        )}
+        {phase31 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">When Do College Progressions Run?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">Monday Night / Tuesday Morning</Text>
+            </div>
+          </>
+        )}
+        {seasonOver && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Season Migration?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">When SimNFL season ends.</Text>
+            </div>
+            <div className="text-start col-span-3">
+              <Text variant="small">Transfer Portal Status</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{transferPortalPhase}</Text>
+            </div>
+          </>
+        )}
+        {transferPortalPhase === "Portal Active" && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Transfer Portal Round</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{transferPortalRound}</Text>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+};
+
+const SimNFLPhaseSection = ({
+  phase,
+  ts,
+}: {
+  phase: number;
+  ts?: FBTimestamp;
+}) => {
+  const { proTeamsGames } = useSimFBAStore();
+  if (!ts) return <></>;
+
+  const hasUpcomingMatchup = useMemo(() => {
+    const index = proTeamsGames.findIndex(
+      (game) =>
+        game.WeekID === ts?.NFLWeekID &&
+        game.IsPreseasonGame === ts.NFLPreseason,
+    );
+    return index !== -1;
+  }, [ts, proTeamsGames]);
+
+  const weeksUntilTradeDeadline = useMemo(() => {
+    const regularSeasonGames = proTeamsGames.filter(
+      (game) => !game.IsPreseasonGame,
+    );
+    const index = regularSeasonGames.findIndex(
+      (game) => game.WeekID === ts?.NFLWeekID,
+    );
+    return 8 - index;
+  }, [ts, proTeamsGames]);
+
+  const seasonPhase = useMemo(() => {
+    if (phase < 7) return "Offseason";
+    if (phase < 10) return "Preseason";
+    if (phase === 10) return "Please wait a week.";
+    if (phase < 29) return "Regular Season";
+    if (phase < 33) return "SimNFL Playoffs";
+    if (phase === 33) return "Superb Owl Observation Week";
+    return "Season Over";
+  }, [phase]);
+
+  const oocSchedulingOpen = useMemo(() => {
+    return phase < 7;
+  }, [phase]);
+
+  const oocSchedulingPhase = useMemo(() => {
+    if (phase < 4) return "Open";
+    if (phase < 6) return `${7 - phase} weeks until OOC Scheduling Closes`;
+    return "Closed";
+  }, [phase]);
+
+  const seasonOver = useMemo(() => phase === 34, [phase]);
+
+  const isActiveSeason = useMemo(() => phase >= 10 && phase < 30, [phase]);
+  const simNFLDraftPhase = useMemo(() => {
+    if (phase === 3) return "This Weekend";
+    if (phase === 4) return "UDFAs Run This Wednesday";
+    if (phase === 8) return "Training Camps run this Wednesday";
+    if (phase < 3) {
+      return `Approx. ${3 - phase} weeks until the SimNFL Draft Weekend.`;
+    }
+    if (phase > 30) {
+      return `Approx. ${37 - phase} weeks until the SimNFL Draft Weekend.`;
+    }
+    return "";
+  }, [phase]);
+
+  const extensionPhase = useMemo(() => {
+    if (phase < 25 && phase > 19)
+      return `${25 - phase} weeks until Extension Phase Opens`;
+    if (phase > 24)
+      return `Teams may now offer extensions to eligible players on their roster`;
+    return "Closed";
+  }, [phase]);
+
+  return (
+    <>
+      <div className="grid grid-cols-6 px-1">
+        <div className="text-start col-span-6">
+          <Text variant="small" classes="font-semibold">
+            Week {ts?.NFLWeek || 0} of the {ts?.Season} Season
+          </Text>
+        </div>
+        <div className="text-start col-span-4">
+          <Text variant="small">Which phase of the season are we in?</Text>
+        </div>
+        <div className="text-end col-span-2">
+          <Text variant="small">{seasonPhase}</Text>
+        </div>
+        {(phase < 4 || phase > 31) && (
+          <>
+            <div className="text-start col-span-2">
+              <Text variant="small">SimNFL Draft Phase</Text>
+            </div>
+            <div className="text-end col-span-4">
+              <Text variant="small">{simNFLDraftPhase}</Text>
+            </div>
+          </>
+        )}
+        {oocSchedulingOpen && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Preseason Scheduling</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">{oocSchedulingPhase}</Text>
+            </div>
+          </>
+        )}
+        {weeksUntilTradeDeadline < 6 && weeksUntilTradeDeadline >= 0 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Trade Deadline</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">
+                Trade Deadline is until {weeksUntilTradeDeadline} weeks.
+              </Text>
+            </div>
+          </>
+        )}
+        {phase > 19 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Extension Phase</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">{extensionPhase}</Text>
+            </div>
+          </>
+        )}
+        {isActiveSeason && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Do you play this week?</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">{hasUpcomingMatchup ? "Yes" : "No"}</Text>
+            </div>
+          </>
+        )}
+        {seasonOver && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Season Migration and Progressions?</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">Monday Night / Tuesday Morning.</Text>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+};
+
+const SimCBBPhaseSection = ({
+  phase,
+  ts,
+}: {
+  phase: number;
+  ts?: BKTimestamp;
+}) => {
+  const { collegeTeamsGames } = useSimBBAStore();
+  if (!ts) return <></>;
+
+  const hasUpcomingMatchup = useMemo(() => {
+    const index = collegeTeamsGames.findIndex(
+      (game) => game.WeekID === ts?.CollegeWeekID,
+    );
+    return index !== -1;
+  }, [ts, collegeTeamsGames]);
+
+  const weeksUntilRedshirtsClose = useMemo(() => {
+    const index = collegeTeamsGames.findIndex(
+      (game) => game.WeekID === ts?.CollegeWeekID,
+    );
+    return 3 - index;
+  }, [ts, collegeTeamsGames]);
+
+  const seasonPhase = useMemo(() => {
+    if (phase < 9) return "Offseason";
+    if (phase < 11) return "Preseason";
+    if (phase < 26) return "Regular Season";
+    if (phase === 28) return "Conference Tournaments";
+    if (phase < 31) return "Postseason";
+    if (phase === 31) return "National Championship Week";
+    return "Season Over";
+  }, [phase]);
+
+  const preseasonSchedulingOpen = useMemo(() => {
+    return phase < 7;
+  }, [phase]);
+
+  const schedulingPhase = useMemo(() => {
+    if (phase < 4) return "Open";
+    if (phase < 7)
+      return `${6 - phase} weeks until Preseason Scheduling Closes`;
+    return "Closed";
+  }, [phase]);
+
+  const recruitingMessage = useMemo(() => {
+    return phase >= 11 && phase < 26;
+  }, [phase]);
+
+  const seasonOver = useMemo(() => phase >= 31, [phase]);
+
+  const isActiveSeason = useMemo(() => phase >= 11 && phase < 32, [phase]);
+
+  const transferPortalPhase = useMemo(() => {
+    if (ts?.TransferPortalPhase === 0) {
+      return "Not Open";
+    }
+    if (ts?.TransferPortalPhase === 1) {
+      return "Process Promises & Intentions";
+    }
+    if (ts?.TransferPortalPhase === 2) {
+      return "Transfers Retention";
+    }
+    if (ts?.TransferPortalPhase === 3 && ts?.TransferPortalRound < 11) {
+      return "Portal Active";
+    }
+    return "";
+  }, [ts]);
+  const transferPortalRound = useMemo(() => ts?.TransferPortalRound || 0, [ts]);
+
+  const phase31 = useMemo(() => phase === 31, [phase]);
+
+  return (
+    <>
+      <div className="grid grid-cols-4 px-1">
+        <div className="text-start col-span-4">
+          <Text variant="small" classes="font-semibold">
+            Week {ts?.CollegeWeek || 0} of the {ts?.Season} Season
+          </Text>
+        </div>
+        <div className="text-start col-span-3">
+          <Text variant="small">Which phase of the season are we in?</Text>
+        </div>
+        <div className="text-end col-span-1">
+          <Text variant="small">{seasonPhase}</Text>
+        </div>
+        {preseasonSchedulingOpen && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">OOC Scheduling</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{schedulingPhase}</Text>
+            </div>
+          </>
+        )}
+        {recruitingMessage && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Is Recruiting This Week?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">
+                {ts?.CollegeWeek > 0 && ts?.CollegeWeek < 16 ? "Yes" : "No"}
+              </Text>
+            </div>
+          </>
+        )}
+        {isActiveSeason && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Do you play this week?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{hasUpcomingMatchup ? "Yes" : "No"}</Text>
+            </div>
+          </>
+        )}
+        {weeksUntilRedshirtsClose > 0 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Games Until Redshirts Close</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{weeksUntilRedshirtsClose}</Text>
+            </div>
+          </>
+        )}
+        {phase31 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">When Do College Progressions Run?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">Monday Night / Tuesday Morning</Text>
+            </div>
+          </>
+        )}
+        {seasonOver && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Season Migration?</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">When SimNBA season ends.</Text>
+            </div>
+            <div className="text-start col-span-3">
+              <Text variant="small">Transfer Portal Status</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{transferPortalPhase}</Text>
+            </div>
+          </>
+        )}
+        {transferPortalPhase === "Portal Active" && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Transfer Portal Round</Text>
+            </div>
+            <div className="text-end col-span-1">
+              <Text variant="small">{transferPortalRound}</Text>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+};
+
+const SimNBAPhaseSection = ({
+  phase,
+  ts,
+}: {
+  phase: number;
+  ts?: BKTimestamp;
+}) => {
+  const { proTeamsGames } = useSimBBAStore();
+  if (!ts) return <></>;
+
+  const hasUpcomingMatchup = useMemo(() => {
+    const index = proTeamsGames.findIndex(
+      (game) => game.WeekID === ts?.NBAWeekID,
+    );
+    return index !== -1;
+  }, [ts, proTeamsGames]);
+
+  const weeksUntilTradeDeadline = useMemo(() => {
+    const index = proTeamsGames.findIndex(
+      (game) => game.WeekID === ts?.NBAWeekID,
+    );
+    return 8 - index;
+  }, [ts, proTeamsGames]);
+
+  const seasonPhase = useMemo(() => {
+    if (phase < 9) return "Offseason";
+    if (phase < 11) return "Preseason";
+    if (phase < 28) return "Regular Season";
+    if (phase < 36) return "Postseason";
+    if (phase < 38) return "The SimNBA Finals";
+    return "Season Over";
+  }, [phase]);
+
+  const oocSchedulingOpen = useMemo(() => {
+    return phase < 7;
+  }, [phase]);
+
+  const oocSchedulingPhase = useMemo(() => {
+    if (phase < 4) return "Open";
+    if (phase < 6) return `${11 - phase} weeks until OOC Scheduling Closes`;
+    return "Closed";
+  }, [phase]);
+
+  const seasonOver = useMemo(() => phase === 34, [phase]);
+
+  const isActiveSeason = useMemo(() => phase >= 10 && phase < 30, [phase]);
+  const simNBADraftPhase = useMemo(() => {
+    if (phase === 3) return "This Weekend";
+    if (phase === 4) return "UDFAs Run This Wednesday";
+    if (phase === 8) return "Training Camps run this Wednesday";
+    if (phase < 3) {
+      return `Approx. ${3 - phase} weeks until the SimNBA Draft Weekend.`;
+    }
+    if (phase > 32) {
+      return `Approx. ${41 - phase} weeks until the SimNBA Draft Weekend.`;
+    }
+    return "";
+  }, [phase]);
+
+  return (
+    <>
+      <div className="grid grid-cols-6 px-1">
+        <div className="text-start col-span-6">
+          <Text variant="small" classes="font-semibold">
+            Week {ts?.NBAWeek || 0} of the {ts?.Season} Season
+          </Text>
+        </div>
+        <div className="text-start col-span-4">
+          <Text variant="small">Which phase of the season are we in?</Text>
+        </div>
+        <div className="text-end col-span-2">
+          <Text variant="small">{seasonPhase}</Text>
+        </div>
+        {(phase < 4 || phase > 31) && (
+          <>
+            <div className="text-start col-span-2">
+              <Text variant="small">SimNBA Draft Phase</Text>
+            </div>
+            <div className="text-end col-span-4">
+              <Text variant="small">{simNBADraftPhase}</Text>
+            </div>
+          </>
+        )}
+        {oocSchedulingOpen && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Preseason Scheduling</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">{oocSchedulingPhase}</Text>
+            </div>
+          </>
+        )}
+        {weeksUntilTradeDeadline < 6 &&
+          weeksUntilTradeDeadline > -1 &&
+          phase > 14 && (
+            <>
+              <div className="text-start col-span-3">
+                <Text variant="small">Trade Deadline</Text>
+              </div>
+              <div className="text-end col-span-3">
+                <Text variant="small">
+                  Trade Deadline is until {weeksUntilTradeDeadline} weeks.
+                </Text>
+              </div>
+            </>
+          )}
+        {isActiveSeason && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Do you play this week?</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">{hasUpcomingMatchup ? "Yes" : "No"}</Text>
+            </div>
+          </>
+        )}
+        {seasonOver && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Season Migration and Progressions?</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">Monday Night / Tuesday Morning.</Text>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+};
+
+const SimCHLPhaseSection = ({
+  phase,
+  ts,
+}: {
+  phase: number;
+  ts?: HCKTimestamp;
+}) => {
+  const { collegeTeamsGames } = useSimHCKStore();
+  if (!ts) return <></>;
+
+  const hasUpcomingMatchup = useMemo(() => {
+    const index = collegeTeamsGames.findIndex(
+      (game) =>
+        game.WeekID === ts?.WeekID && game.IsPreseason === ts.IsPreseason,
+    );
+    return index !== -1;
+  }, [ts, collegeTeamsGames]);
+
+  const weeksUntilRedshirtsClose = useMemo(() => {
+    const index = collegeTeamsGames.findIndex(
+      (game) =>
+        game.WeekID === ts?.WeekID && game.IsPreseason === ts.IsPreseason,
+    );
+    return 3 - index;
+  }, [ts, collegeTeamsGames]);
+
+  const seasonPhase = useMemo(() => {
+    if (phase < 12) return "Offseason";
+    if (phase < 15) return "Preseason";
+    if (phase < 32) return "Regular Season";
+    if (phase === 33) return "Conference Tournaments";
+    if (phase < 35) return "Postseason";
+    if (phase === 35) return "National Championship Week";
+    return "Season Over";
+  }, [phase]);
+
+  const preseasonSchedulingOpen = useMemo(() => {
+    return phase < 7;
+  }, [phase]);
+
+  const schedulingPhase = useMemo(() => {
+    if (phase < 4) return "Open";
+    if (phase < 7)
+      return `${6 - phase} weeks until Preseason Scheduling Closes`;
+    return "Closed";
+  }, [phase]);
+
+  const recruitingMessage = useMemo(() => {
+    return phase >= 11 && phase < 26;
+  }, [phase]);
+
+  const seasonOver = useMemo(() => phase >= 36, [phase]);
+
+  const isActiveSeason = useMemo(() => phase >= 11 && phase < 36, [phase]);
+
+  const transferPortalPhase = useMemo(() => {
+    if (ts?.TransferPortalPhase === 0) {
+      return "Not Open";
+    }
+    if (ts?.TransferPortalPhase === 1) {
+      return "Process Promises & Intentions";
+    }
+    if (ts?.TransferPortalPhase === 2) {
+      return "Transfers Retention";
+    }
+    if (ts?.TransferPortalPhase === 3 && ts?.TransferPortalRound < 11) {
+      return "Portal Active";
+    }
+    return "";
+  }, [ts]);
+  const transferPortalRound = useMemo(() => ts?.TransferPortalRound || 0, [ts]);
+
+  const phase36 = useMemo(() => phase === 36, [phase]);
+
+  return (
+    <>
+      <div className="grid grid-cols-4 px-1">
+        <div className="text-start col-span-4">
+          <Text variant="small" classes="font-semibold">
+            Week {ts?.Week || 0} of the {ts?.Season} Season
+          </Text>
+        </div>
+        <div className="text-start col-span-3">
+          <Text variant="small">Which phase of the season are we in?</Text>
+        </div>
+        <div className="text-end">
+          <Text variant="small">{seasonPhase}</Text>
+        </div>
+        {preseasonSchedulingOpen && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">OOC Scheduling</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">{schedulingPhase}</Text>
+            </div>
+          </>
+        )}
+        {recruitingMessage && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Is Recruiting This Week?</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">
+                {ts?.Week > 0 && ts?.Week < 18 ? "Yes" : "No"}
+              </Text>
+            </div>
+            {ts?.Week > 0 && ts?.Week < 18 && (
+              <>
+                <div className="text-start col-span-2">
+                  <Text variant="small">When does Recruiting run?</Text>
+                </div>
+                <div className="text-end col-span-2">
+                  <Text variant="small">Wednesdays at Noon EST</Text>
+                </div>
+              </>
+            )}
+          </>
+        )}
+        {isActiveSeason && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Do you play this week?</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">{hasUpcomingMatchup ? "Yes" : "No"}</Text>
+            </div>
+          </>
+        )}
+        {weeksUntilRedshirtsClose > 0 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Games Until Redshirts Close</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">{weeksUntilRedshirtsClose}</Text>
+            </div>
+          </>
+        )}
+        {phase36 && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">When Do College Progressions Run?</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">When SimPHL Season is Over</Text>
+            </div>
+          </>
+        )}
+        {seasonOver && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Season Migration?</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">When SimPHL season ends.</Text>
+            </div>
+            <div className="text-start col-span-3">
+              <Text variant="small">Transfer Portal Status</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">{transferPortalPhase}</Text>
+            </div>
+          </>
+        )}
+        {transferPortalPhase === "Portal Active" && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Transfer Portal Round</Text>
+            </div>
+            <div className="text-end">
+              <Text variant="small">{transferPortalRound}</Text>
+            </div>
+            <div className="text-start col-span-2">
+              <Text variant="small">When does the Portal run?</Text>
+            </div>
+            <div className="text-end col-span-2">
+              <Text variant="small">Wednesdays at Noon EST</Text>
+            </div>
+          </>
+        )}
+      </div>
+    </>
+  );
+};
+
+const SimPHLPhaseSection = ({
+  phase,
+  ts,
+}: {
+  phase: number;
+  ts?: HCKTimestamp;
+}) => {
+  const { proTeamsGames } = useSimHCKStore();
+  if (!ts) return <></>;
+
+  const hasUpcomingMatchup = useMemo(() => {
+    const index = proTeamsGames.findIndex(
+      (game) =>
+        game.WeekID === ts?.WeekID &&
+        game.IsPreseason === ts.IsPreseason &&
+        !game.GameComplete,
+    );
+    return index !== -1;
+  }, [ts, proTeamsGames]);
+
+  const weeksUntilTradeDeadline = useMemo(() => {
+    const index = proTeamsGames.findIndex((game) => game.WeekID === ts?.WeekID);
+    return 8 - index;
+  }, [ts, proTeamsGames]);
+
+  const seasonPhase = useMemo(() => {
+    if (phase < 9) return "Offseason";
+    if (phase < 11) return "Preseason";
+    if (phase < 28) return "Regular Season";
+    if (phase < 36) return "Postseason";
+    if (phase < 38) return "The Stanley Cup Finals";
+    return "Season Over";
+  }, [phase]);
+
+  const oocSchedulingOpen = useMemo(() => {
+    return phase < 7;
+  }, [phase]);
+
+  const oocSchedulingPhase = useMemo(() => {
+    if (phase < 4) return "Open";
+    if (phase < 6) return `${11 - phase} weeks until OOC Scheduling Closes`;
+    return "Closed";
+  }, [phase]);
+
+  const seasonOver = useMemo(() => phase === 39, [phase]);
+
+  const isActiveSeason = useMemo(() => phase >= 10 && phase < 30, [phase]);
+  const simPHLDraftPhase = useMemo(() => {
+    if (phase === 7) return "This Weekend";
+    if (phase === 8) return "UDFAs Run This Wednesday";
+    if (phase < 7) {
+      return `Approx. ${7 - phase} weeks until the SimPHL Draft Weekend.`;
+    }
+    return "";
+  }, [phase]);
+
+  return (
+    <>
+      <div className="grid grid-cols-6 px-1">
+        <div className="text-start col-span-6">
+          <Text variant="small" classes="font-semibold">
+            Week {ts?.Week || 0} of the {ts?.Season} Season
+          </Text>
+        </div>
+        <div className="text-start col-span-4">
+          <Text variant="small">Which phase of the season are we in?</Text>
+        </div>
+        <div className="text-end col-span-2">
+          <Text variant="small">{seasonPhase}</Text>
+        </div>
+        {(phase < 4 || phase > 31) && (
+          <div className="text-start col-span-2">
+            <Text variant="small">SimPHL Draft Phase</Text>
+          </div>
+        )}
+        {(phase < 4 || phase > 31) && (
+          <div className="text-end col-span-4">
+            <Text variant="small">{simPHLDraftPhase}</Text>
+          </div>
+        )}
+        {oocSchedulingOpen && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Preseason Scheduling</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">{oocSchedulingPhase}</Text>
+            </div>
+          </>
+        )}
+        {weeksUntilTradeDeadline < 6 &&
+          weeksUntilTradeDeadline > -1 &&
+          phase > 18 && (
+            <>
+              <div className="text-start col-span-4">
+                <Text variant="small">Trade Deadline</Text>
+              </div>
+              <div className="text-end col-span-2">
+                <Text variant="small">
+                  Trade Deadline is until {weeksUntilTradeDeadline} weeks.
+                </Text>
+              </div>
+            </>
+          )}
+        {isActiveSeason && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Do you play this week?</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">{hasUpcomingMatchup ? "Yes" : "No"}</Text>
+            </div>
+          </>
+        )}
+        {seasonOver && (
+          <>
+            <div className="text-start col-span-3">
+              <Text variant="small">Season Migration and Progressions?</Text>
+            </div>
+            <div className="text-end col-span-3">
+              <Text variant="small">Monday Night / Tuesday Morning.</Text>
+            </div>
+          </>
+        )}
+      </div>
     </>
   );
 };
@@ -1500,6 +2588,7 @@ export const DraftListModal: React.FC<DraftListModalProps> = ({
                   style={{ backgroundColor: "white" }}
                 >
                   <PlayerPicture
+                    player={draftee}
                     playerID={draftee.ID}
                     league={SimNFL}
                     team={collegeTeam}
@@ -1754,6 +2843,42 @@ export const ForumPortal = ({
           No active threads for this league. Check back later!
         </Text>
       )}
+    </SectionCards>
+  );
+};
+
+interface ChatPortalProps {
+  team: any;
+  backgroundColor: string;
+  headerColor: string;
+  borderColor: string;
+  textColorClass: string;
+  darkerBackgroundColor: string;
+  league: League;
+}
+export const ChatPortal = ({
+  team,
+  backgroundColor,
+  headerColor,
+  borderColor,
+  textColorClass,
+  darkerBackgroundColor,
+  league,
+}: ChatPortalProps) => {
+  return (
+    <SectionCards
+      team={team}
+      header="Chat"
+      classes={`${textColorClass} h-full`}
+      backgroundColor={backgroundColor}
+      headerColor={headerColor}
+      borderColor={borderColor}
+      textColorClass={textColorClass}
+      darkerBackgroundColor={darkerBackgroundColor}
+    >
+      <div className="h-full max-h-130 pt-1">
+        <ChatDrawer isOpen variant="embedded" />
+      </div>
     </SectionCards>
   );
 };

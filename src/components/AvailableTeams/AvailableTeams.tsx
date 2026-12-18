@@ -11,11 +11,14 @@ import {
   SimCBB,
   SimCFB,
   SimCHL,
+  SimCLAX,
   SimNBA,
   SimNFL,
   SimPHL,
   SimMLB,
   SimCollegeBaseball,
+  SimCVB,
+  SimPVB,
 } from "../../_constants/constants";
 import { SelectedTeamCard } from "./SelectedTeamCards";
 import { Text } from "../../_design/Typography";
@@ -26,7 +29,26 @@ import { useSimHCKStore } from "../../context/SimHockeyContext";
 import { useSimBaseballStore } from "../../context/SimBaseballContext";
 import { useLeagueStore } from "../../context/LeagueContext";
 import { getPrimaryBaseballTeam } from "../../_utility/baseballHelpers";
+import { ForumService } from "../../_services/forumService";
 import type { BaseballOrganization } from "../../models/baseball/baseballModels";
+import {
+  getLaxLogoUrl,
+  LacrosseService,
+} from "../../_services/lacrosseService";
+import { useSimLAXStore } from "../../context/SimLAXContext";
+import {
+  isVolleyballConfigured,
+  VolleyballClaimService,
+  vbProStaffRoles,
+} from "../../_services/volleyballService";
+import { useSimVBStore } from "../../context/SimVBContext";
+import { useVbRequestKind, useVbTeams } from "../Volleyball/useVbData";
+import {
+  loadVbAvailableTeam,
+  vbAvailableTeam,
+  vbKindOf,
+} from "../Volleyball/VbAvailableTeam";
+import { vbAnswersToSend } from "../Volleyball/VbApplication";
 
 const buildBaseballOptions = (
   orgs: BaseballOrganization[],
@@ -82,6 +104,56 @@ export const AvailableTeams = () => {
     phlConferenceOptions,
   } = useSimHCKStore();
   const { organizations: mlbOrganizations } = useSimBaseballStore();
+  const {
+    claxTeams: laxTeams,
+    claxTeamsError: claxLoadError,
+    refreshClaxTeams,
+  } = useSimLAXStore();
+  const claxTeams = useMemo(
+    () =>
+      laxTeams.map((team) => ({
+        ID: team.id,
+        TeamName: team.name,
+        Mascot: team.nickname,
+        Abbreviation: team.abbreviation,
+        City: team.city,
+        State: team.state,
+        Arena: team.venue,
+        Coach: team.coach || "None",
+        LogoURL: getLaxLogoUrl(team.logoFileName),
+        ConferenceID: team.conference?.id ?? 0,
+        Conference: team.conference?.name ?? "Independent",
+        ColorOne: team.colors.primary || "#374151",
+        ColorTwo: team.colors.secondary || "#9CA3AF",
+        ColorThree: team.colors.tertiary || "#FFFFFF",
+        IsUserCoached: team.isUserControlled,
+        OverallGrade: "—",
+        OffenseGrade: "—",
+        DefenseGrade: "—",
+      })),
+    [laxTeams],
+  );
+  // Volleyball: both leagues' teams, and whether a request is waiting. A
+  // user has one coach, so one pending request covers both leagues.
+  const { vbLeagues, vbRequests, refreshVbMe } = useSimVBStore();
+  const cvbTeamList = useVbTeams("college");
+  const pvbTeamList = useVbTeams("pro");
+  const vbKind = vbKindOf(selectedLeague);
+  const vbTeams = useMemo(
+    () =>
+      vbKind
+        ? ((vbKind === "college" ? cvbTeamList : pvbTeamList) ?? [])
+            .map((team) => vbAvailableTeam(team, vbKind, vbLeagues[vbKind]))
+            .sort((a, b) => a.TeamName.localeCompare(b.TeamName))
+        : [],
+    [vbKind, cvbTeamList, pvbTeamList, vbLeagues],
+  );
+  // One waiting request per level: college and pro are separate.
+  const vbRequestKind = useVbRequestKind();
+  const sentRequestVB = vbRequests.some(
+    (request) =>
+      request.Status === "pending" && vbRequestKind(request) === vbKind,
+  );
   const [teamOptions, setTeamOptions] = useState(cfbTeamOptions);
   const [conferenceOptions, setConferenceOptions] =
     useState(cfbConferenceOptions);
@@ -95,6 +167,7 @@ export const AvailableTeams = () => {
   const [sentRequestCBB, setSentRequestCBB] = useState(false);
   const [sentRequestNBA, setSentRequestNBA] = useState(false);
   const [sentRequestCHL, setSentRequestCHL] = useState(false);
+  const [sentRequestCLAX, setSentRequestCLAX] = useState(false);
   const [sentRequestPHL, setSentRequestPHL] = useState(false);
   const [sentRequestMLB, setSentRequestMLB] = useState(false);
   const [sentRequestCollegeBaseball, setSentRequestCollegeBaseball] =
@@ -102,6 +175,12 @@ export const AvailableTeams = () => {
   const { enqueueSnackbar } = useSnackbar();
   const IsRetro = currentUser?.IsRetro;
 
+  useEffect(() => {
+    void refreshClaxTeams();
+    LacrosseService.getMyClaim()
+      .then((claim) => setSentRequestCLAX(claim?.status === "pending"))
+      .catch(() => setSentRequestCLAX(false));
+  }, [refreshClaxTeams]);
   useEffect(() => {
     setTimeout(() => {
       setIsLoading(() => false);
@@ -114,6 +193,93 @@ export const AvailableTeams = () => {
     }
   }, [selectedTeam, selectedLeague]);
 
+  useEffect(() => {
+    switch (selectedLeague) {
+      case SimCFB:
+        setTeamOptions(cfbTeamOptions);
+        setConferenceOptions(cfbConferenceOptions);
+        break;
+      case SimCBB:
+        setTeamOptions(cbbTeamOptions);
+        setConferenceOptions(cbbConferenceOptions);
+        break;
+      case SimNFL:
+        setTeamOptions(nflTeamOptions);
+        setConferenceOptions(nflConferenceOptions);
+        break;
+      case SimNBA:
+        setTeamOptions(nbaTeamOptions);
+        setConferenceOptions(nbaConferenceOptions);
+        break;
+      case SimCLAX: {
+        setTeamOptions(
+          claxTeams.map((team) => ({
+            label: team.TeamName,
+            value: String(team.ID),
+          })),
+        );
+        const conferences = new Map<number, string>();
+        claxTeams.forEach((team) =>
+          conferences.set(team.ConferenceID, team.Conference),
+        );
+        setConferenceOptions(
+          Array.from(conferences, ([value, label]) => ({
+            label,
+            value: String(value),
+          })).sort((a, b) => a.label.localeCompare(b.label)),
+        );
+        break;
+      }
+      case SimCVB:
+      case SimPVB: {
+        setTeamOptions(
+          vbTeams.map((team) => ({
+            label: team.TeamName,
+            value: String(team.ID),
+          })),
+        );
+        const conferences = new Map<number, string>();
+        vbTeams.forEach(
+          (team) =>
+            team.ConferenceID &&
+            conferences.set(team.ConferenceID, team.Conference),
+        );
+        setConferenceOptions(
+          Array.from(conferences, ([value, label]) => ({
+            label,
+            value: String(value),
+          })).sort((a, b) => a.label.localeCompare(b.label)),
+        );
+        break;
+      }
+      case SimCHL:
+        setTeamOptions(chlTeamOptions);
+        setConferenceOptions(chlConferenceOptions);
+        break;
+      case SimPHL:
+        setTeamOptions(phlTeamOptions);
+        setConferenceOptions(phlConferenceOptions);
+        break;
+      case SimMLB: {
+        const mlb = buildBaseballOptions(mlbOrganizations || [], "mlb");
+        setTeamOptions(mlb.teamOpts);
+        setConferenceOptions(mlb.confOpts);
+        break;
+      }
+      case SimCollegeBaseball: {
+        const cbl = buildBaseballOptions(mlbOrganizations || [], "college");
+        setTeamOptions(cbl.teamOpts);
+        setConferenceOptions(cbl.confOpts);
+        break;
+      }
+    }
+
+    setSelectedTeams([]);
+    setConferences([]);
+    setSelectedTeam(null);
+    setSelectedTeamData(null);
+  }, [selectedLeague, claxTeams, vbTeams]);
+
   const filteredTeams = useMemo(() => {
     let teams: any[] = [];
     if (selectedLeague === SimCFB) teams = [...cfbTeams];
@@ -121,6 +287,8 @@ export const AvailableTeams = () => {
     else if (selectedLeague === SimCBB) teams = [...cbbTeams];
     else if (selectedLeague === SimNBA) teams = [...nbaTeams];
     else if (selectedLeague === SimCHL) teams = [...chlTeams];
+    else if (selectedLeague === SimCLAX) teams = [...claxTeams];
+    else if (vbKind) teams = [...vbTeams];
     else if (selectedLeague === SimPHL) teams = [...phlTeams];
     else if (selectedLeague === SimMLB)
       teams = [...(mlbOrganizations || [])].filter((o) => o.league === "mlb");
@@ -160,8 +328,11 @@ export const AvailableTeams = () => {
     nflTeams,
     nbaTeams,
     chlTeams,
+    claxTeams,
     phlTeams,
     mlbOrganizations,
+    vbKind,
+    vbTeams,
   ]);
 
   useEffect(() => {
@@ -169,6 +340,15 @@ export const AvailableTeams = () => {
   }, [filteredTeams]);
 
   const GetViewTeamData = async () => {
+    if (selectedLeague === SimCLAX) {
+      const preview = await LacrosseService.getPreview(selectedTeam.ID);
+      setSelectedTeamData(preview);
+      return;
+    }
+    if (vbKind) {
+      setSelectedTeamData(await loadVbAvailableTeam(selectedTeam.ID, vbKind));
+      return;
+    }
     // Baseball orgs don't have a view endpoint yet — use the org data directly
     if (selectedLeague === SimMLB || selectedLeague === SimCollegeBaseball) {
       setSelectedTeamData(selectedTeam);
@@ -181,21 +361,32 @@ export const AvailableTeams = () => {
     setSelectedTeamData(() => res);
   };
 
-  const sendRequest = async (league: string, team: any, role?: string) => {
+  const sendRequest = async (dto: any) => {
+    const {
+      league,
+      team,
+      role,
+      discordUsername,
+      howMuchTimeAnswer,
+      howDidYouHearAboutSimSN,
+      communityReference,
+      aboutYourself,
+    } = dto;
     if (
       (league === SimCFB && sentRequestCFB) ||
       (league === SimNFL && sentRequestNFL) ||
       (league === SimCBB && sentRequestCBB) ||
       (league === SimNBA && sentRequestNBA) ||
       (league === SimCHL && sentRequestCHL) ||
+      (league === SimCLAX && sentRequestCLAX) ||
+      (vbKindOf(league) !== null && sentRequestVB) ||
       (league === SimPHL && sentRequestPHL) ||
       (league === SimMLB && sentRequestMLB) ||
       (league === SimCollegeBaseball && sentRequestCollegeBaseball)
     ) {
-      alert(
-        `It appears you've already requested a team within the ${league}. Please wait for an admin to approve the request.`,
+      throw new Error(
+        `You've already requested a team within ${league}. Please wait for an admin to approve the request.`,
       );
-      return;
     }
 
     let requestDTO: RequestDTO = {
@@ -203,11 +394,17 @@ export const AvailableTeams = () => {
       TeamID: team.ID,
       Role: role,
       IsApproved: false,
+      DiscordUsername: discordUsername,
+      HowMuchTimeAnswer: howMuchTimeAnswer,
+      HowDidYouHearAboutSimSN: howDidYouHearAboutSimSN,
+      CommunityReference: communityReference,
+      AboutYourself: aboutYourself,
+      IsActive: true,
     };
 
     switch (league) {
       case SimCFB:
-        await RequestService.CreateCFBTeamRequest(team, currentUser!.username);
+        await RequestService.CreateCFBTeamRequest(requestDTO);
         setSentRequestCFB(true);
         break;
       case SimNFL:
@@ -220,12 +417,17 @@ export const AvailableTeams = () => {
           IsManager: role === "gm",
           IsCoach: role === "hc",
           IsAssistant: role === "a",
+          DiscordUsername: discordUsername,
+          HowMuchTimeAnswer: howMuchTimeAnswer,
+          HowDidYouHearAboutSimSN: howDidYouHearAboutSimSN,
+          CommunityReference: communityReference,
+          AboutYourself: aboutYourself,
         };
         await RequestService.CreateNFLTeamRequest(nflRequestDTO as any);
         setSentRequestNFL(true);
         break;
       case SimCBB:
-        await RequestService.CreateCBBTeamRequest(team, currentUser!.username);
+        await RequestService.CreateCBBTeamRequest(requestDTO);
         setSentRequestCBB(true);
         break;
       case SimNBA:
@@ -238,12 +440,76 @@ export const AvailableTeams = () => {
           IsManager: role === "gm",
           IsCoach: role === "hc",
           IsAssistant: role === "a",
+          DiscordUsername: discordUsername,
+          HowMuchTimeAnswer: howMuchTimeAnswer,
+          HowDidYouHearAboutSimSN: howDidYouHearAboutSimSN,
+          CommunityReference: communityReference,
+          AboutYourself: aboutYourself,
         };
         await RequestService.CreateNBATeamRequest(nbaRequestDTO as any);
         setSentRequestNBA(true);
         break;
+      case SimCLAX:
+        await LacrosseService.requestTeam(team.ID, currentUser!.username);
+        setSentRequestCLAX(true);
+        await ForumService.CreateSimCollegeLacrosseJobApplicationThreadFromTeamRequest(
+          {
+            Username: currentUser!.username,
+            TeamID: team.ID,
+            DiscordUsername: discordUsername,
+            HowMuchTimeAnswer: howMuchTimeAnswer,
+            HowDidYouHearAboutSimSN: howDidYouHearAboutSimSN,
+            CommunityReference: communityReference,
+            AboutYourself: aboutYourself,
+          },
+          team.Abbreviation || team.TeamName,
+          currentUser!.id,
+          currentUser!.username,
+        );
+        break;
+      case SimCVB:
+      case SimPVB: {
+        const kind = vbKindOf(league)!;
+        // A user with a coach asks here; one without applies on the
+        // volleyball application page, which also builds their coach.
+        await VolleyballClaimService.create(
+          kind,
+          currentUser!.username,
+          team.ID,
+          {
+            // The job picked in the request window; pro clubs only.
+            Role:
+              kind === "pro" && vbProStaffRoles.includes(role)
+                ? role
+                : undefined,
+            Answers: vbAnswersToSend({
+              discordUsername,
+              howMuchTimeAnswer,
+              howDidYouHearAboutSimSN,
+              communityReference,
+              aboutYourself,
+            }),
+          },
+        );
+        await refreshVbMe();
+        await ForumService.CreateSimVolleyballJobApplicationThreadFromTeamRequest(
+          kind,
+          currentUser!.username,
+          team.TeamName,
+          currentUser!.id,
+          currentUser!.username,
+          {
+            howMuchTimeAnswer,
+            howDidYouHearAboutSimSN,
+            communityReference,
+            aboutYourself,
+            discordUsername,
+          },
+        );
+        break;
+      }
       case SimCHL:
-        await RequestService.CreateCHLTeamRequest(team, currentUser!.username);
+        await RequestService.CreateCHLTeamRequest(requestDTO);
         setSentRequestCHL(true);
         break;
       case SimPHL:
@@ -255,6 +521,11 @@ export const AvailableTeams = () => {
           IsAssistant: role === "a",
           IsMarketing: role === "m",
           IsActive: true,
+          DiscordUsername: discordUsername,
+          HowMuchTimeAnswer: howMuchTimeAnswer,
+          HowDidYouHearAboutSimSN: howDidYouHearAboutSimSN,
+          CommunityReference: communityReference,
+          AboutYourself: aboutYourself,
         };
         await RequestService.CreatePHLTeamRequest(requestDTO as any);
         setSentRequestPHL(true);
@@ -272,6 +543,19 @@ export const AvailableTeams = () => {
         };
         await RequestService.CreateMLBTeamRequest(mlbRequestDTO);
         setSentRequestMLB(true);
+        await ForumService.CreateMLBJobApplicationThreadFromTeamRequest(
+          {
+            ...mlbRequestDTO,
+            DiscordUsername: discordUsername,
+            HowMuchTimeAnswer: howMuchTimeAnswer,
+            HowDidYouHearAboutSimSN: howDidYouHearAboutSimSN,
+            CommunityReference: communityReference,
+            AboutYourself: aboutYourself,
+          },
+          team as BaseballOrganization,
+          currentUser!.id,
+          currentUser!.username,
+        );
         break;
       case SimCollegeBaseball:
         await RequestService.CreateCollegeBaseballTeamRequest(
@@ -279,6 +563,12 @@ export const AvailableTeams = () => {
           currentUser!.username,
         );
         setSentRequestCollegeBaseball(true);
+        await ForumService.CreateSimCollegeBaseballJobApplicationThreadFromTeamRequest(
+          { Username: currentUser!.username, OrgID: team.id },
+          team as BaseballOrganization,
+          currentUser!.id,
+          currentUser!.username,
+        );
         break;
     }
     enqueueSnackbar(`${league} Request Sent!`, {
@@ -290,50 +580,6 @@ export const AvailableTeams = () => {
   const selectSport = (sport: League) => {
     setIsLoading(true);
     setSelectedLeague(sport);
-
-    switch (sport) {
-      case SimCFB:
-        setTeamOptions(cfbTeamOptions);
-        setConferenceOptions(cfbConferenceOptions);
-        break;
-      case SimCBB:
-        setTeamOptions(cbbTeamOptions);
-        setConferenceOptions(cbbConferenceOptions);
-        break;
-      case SimNFL:
-        setTeamOptions(nflTeamOptions);
-        setConferenceOptions(nflConferenceOptions);
-        break;
-      case SimNBA:
-        setTeamOptions(nbaTeamOptions);
-        setConferenceOptions(nbaConferenceOptions);
-        break;
-      case SimCHL:
-        setTeamOptions(chlTeamOptions);
-        setConferenceOptions(chlConferenceOptions);
-        break;
-      case SimPHL:
-        setTeamOptions(phlTeamOptions);
-        setConferenceOptions(phlConferenceOptions);
-        break;
-      case SimMLB: {
-        const mlb = buildBaseballOptions(mlbOrganizations || [], "mlb");
-        setTeamOptions(mlb.teamOpts);
-        setConferenceOptions(mlb.confOpts);
-        break;
-      }
-      case SimCollegeBaseball: {
-        const cbl = buildBaseballOptions(mlbOrganizations || [], "college");
-        setTeamOptions(cbl.teamOpts);
-        setConferenceOptions(cbl.confOpts);
-        break;
-      }
-    }
-
-    setSelectedTeams([]);
-    setConferences([]);
-    setSelectedTeam(null);
-    setSelectedTeamData(null);
   };
 
   const ChangeConference = (options: any) => {
@@ -382,69 +628,106 @@ export const AvailableTeams = () => {
               </div>
             </div>
             <div className="flex flex-col">
-              <ButtonGrid classes="grid-cols-8 justify-center">
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimCFB}
-                  onClick={() => selectSport(SimCFB)}
-                >
-                  <Text variant="small">SimCFB</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimNFL}
-                  onClick={() => selectSport(SimNFL)}
-                >
-                  <Text variant="small">SimNFL</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimCBB}
-                  onClick={() => selectSport(SimCBB)}
-                >
-                  <Text variant="small">SimCBB</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimNBA}
-                  onClick={() => selectSport(SimNBA)}
-                >
-                  <Text variant="small">SimNBA</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimCHL}
-                  onClick={() => selectSport(SimCHL)}
-                >
-                  <Text variant="small">SimCHL</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimPHL}
-                  onClick={() => selectSport(SimPHL)}
-                >
-                  <Text variant="small">SimPHL</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimCollegeBaseball}
-                  onClick={() => selectSport(SimCollegeBaseball)}
-                >
-                  <Text variant="small">SimCBL</Text>
-                </PillButton>
-                <PillButton
-                  variant="primaryOutline"
-                  isSelected={selectedLeague === SimMLB}
-                  onClick={() => selectSport(SimMLB)}
-                >
-                  <Text variant="small">SimMLB</Text>
-                </PillButton>
-              </ButtonGrid>
+              <div className="flex flex-col gap-2">
+                <ButtonGrid classes="grid-cols-3 sm:grid-cols-6 justify-center">
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimCFB}
+                    onClick={() => selectSport(SimCFB)}
+                  >
+                    <Text variant="small">SimCFB</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimNFL}
+                    onClick={() => selectSport(SimNFL)}
+                  >
+                    <Text variant="small">SimNFL</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimCBB}
+                    onClick={() => selectSport(SimCBB)}
+                  >
+                    <Text variant="small">SimCBB</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimNBA}
+                    onClick={() => selectSport(SimNBA)}
+                  >
+                    <Text variant="small">SimNBA</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimCHL}
+                    onClick={() => selectSport(SimCHL)}
+                  >
+                    <Text variant="small">SimCHL</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimPHL}
+                    onClick={() => selectSport(SimPHL)}
+                  >
+                    <Text variant="small">SimPHL</Text>
+                  </PillButton>
+                </ButtonGrid>
+                <ButtonGrid classes="grid-cols-3 sm:grid-cols-6 justify-center">
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimCollegeBaseball}
+                    onClick={() => selectSport(SimCollegeBaseball)}
+                  >
+                    <Text variant="small">SimCBL</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimMLB}
+                    onClick={() => selectSport(SimMLB)}
+                  >
+                    <Text variant="small">SimMLB</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    isSelected={selectedLeague === SimCLAX}
+                    onClick={() => selectSport(SimCLAX)}
+                  >
+                    <Text variant="small">SimCLAX</Text>
+                  </PillButton>
+                  <PillButton
+                    variant="primaryOutline"
+                    disabled
+                    title="SimPLAX is coming soon"
+                    classes="cursor-not-allowed opacity-50"
+                  >
+                    <Text variant="small">SimPLAX</Text>
+                  </PillButton>
+                  {isVolleyballConfigured && (
+                    <>
+                      <PillButton
+                        variant="primaryOutline"
+                        isSelected={selectedLeague === SimCVB}
+                        onClick={() => selectSport(SimCVB)}
+                      >
+                        <Text variant="small">SimCVB</Text>
+                      </PillButton>
+                      <PillButton
+                        variant="primaryOutline"
+                        isSelected={selectedLeague === SimPVB}
+                        onClick={() => selectSport(SimPVB)}
+                      >
+                        <Text variant="small">SimPVB</Text>
+                      </PillButton>
+                    </>
+                  )}
+                </ButtonGrid>
+              </div>
             </div>
           </div>
         </div>
         <div className="min-[320px]:flex min-[320px]:flex-col-reverse min-[1025px]:grid min-[1025px]:grid-cols-2 gap-x-8">
-          <div className="grid min-[800px]:grid-cols-4 px-2 min-[300px]:grid-cols-3 overflow-y-auto gap-1 md:gap-0 justify-center min-[320px]:max-h-68 min-[420px]:max-h-100 min-[820px]:max-h-80 max-[1024px]:w-full min-[1025px]:max-h-[70vh] min-[1025px]:w-[50vw]">
+          <div className="grid min-[800px]:grid-cols-4 px-2 min-[300px]:grid-cols-3 overflow-y-auto gap-1 md:gap-0 justify-center min-[320px]:max-h-[50vh] min-[420px]:max-h-[55vh] min-[820px]:max-h-80 max-[1024px]:w-full min-[1025px]:max-h-[75vh] min-[1025px]:w-[50vw]">
             {selectedLeague === SimCFB &&
               filteredTeams.map((x) => (
                 <TeamCard
@@ -504,6 +787,43 @@ export const AvailableTeams = () => {
                   disable={undefined}
                 />
               ))}
+            {selectedLeague === SimCLAX && claxLoadError && (
+              <div className="col-span-full m-3 rounded-lg border border-red-400 p-4 text-red-400">
+                {claxLoadError}
+              </div>
+            )}
+            {selectedLeague === SimCLAX &&
+              filteredTeams.map((x) => (
+                <TeamCard
+                  key={x.ID}
+                  teamID={x.ID}
+                  t={x}
+                  retro={false}
+                  team={x.TeamName}
+                  conference={x.Conference}
+                  league={selectedLeague}
+                  disable={sentRequestCLAX || x.IsUserCoached}
+                  setSelectedTeam={setSelectedTeam}
+                />
+              ))}
+            {vbKind &&
+              filteredTeams.map((x) => (
+                <TeamCard
+                  key={x.ID}
+                  teamID={x.ID}
+                  t={x}
+                  retro={false}
+                  team={x.TeamName}
+                  conference={x.Conference}
+                  league={selectedLeague as League}
+                  // A pro club with a user as head coach may still have
+                  // assistant jobs open; its request window shows which.
+                  disable={
+                    sentRequestVB || (x.IsUserCoached && vbKind !== "pro")
+                  }
+                  setSelectedTeam={setSelectedTeam}
+                />
+              ))}
             {selectedLeague === SimCHL &&
               filteredTeams.map((x) => (
                 <TeamCard
@@ -516,7 +836,8 @@ export const AvailableTeams = () => {
                   league={selectedLeague}
                   disable={
                     sentRequestCHL ||
-                    (x.Coach && x.Coach !== "AI" && x.Coach.length > 0)
+                    (x.Coach && x.Coach !== "AI" && x.Coach.length > 0) ||
+                    x.LeagueID > 1
                   }
                   setSelectedTeam={setSelectedTeam}
                 />
@@ -591,6 +912,13 @@ export const AvailableTeams = () => {
               data={selectedTeamData}
               league={selectedLeague}
               retro={IsRetro}
+              sentRequest={
+                selectedLeague === SimCLAX
+                  ? sentRequestCLAX
+                  : vbKind
+                    ? sentRequestVB
+                    : undefined
+              }
               sendRequest={sendRequest}
             />
           </div>

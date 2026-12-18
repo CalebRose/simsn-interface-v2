@@ -5,6 +5,7 @@ import { BaseballService } from "../../../../_services/baseballService";
 import { ContractOverviewPlayer } from "../../../../models/baseball/baseballModels";
 import { formatMoney, PHASE_CONFIG, LEVEL_NAMES } from "./financialConstants";
 import "../baseballMobile.css";
+import { BaseballPlayerLink } from "../BaseballPlayerCard";
 
 interface ServiceTimeTabProps {
   orgId: number;
@@ -391,9 +392,7 @@ const PlayerRow = ({ player }: { player: ContractOverviewPlayer }) => {
       {/* Name */}
       <td className="px-3 py-1.5">
         <div className="flex items-center gap-1.5">
-          <span className="font-medium whitespace-nowrap">
-            {player.player_name}
-          </span>
+<BaseballPlayerLink playerId={player.player_id} name={player.player_name} face={false} classes="whitespace-nowrap" />
           {player.on_ir && (
             <span className="px-1 py-0.5 text-[10px] rounded-sm bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-medium">
               IR

@@ -12,6 +12,8 @@ export interface TradeProposalBody {
     players_to_a: number[];   // player IDs going to proposing org
     salary_retention?: Record<number, SalaryRetention>;
     cash_a_to_b?: number;     // signed: positive = A sends cash to B
+    /** A note from the proposing club to the other, at most 500 characters. */
+    message?: string | null;
 }
 
 export interface ProposeTradeRequest {
@@ -34,11 +36,74 @@ export interface ProposeTradeResponse {
 export type TradeProposalStatus =
     | "proposed"
     | "counterparty_accepted"
+    | "counterparty_rejected"
     | "admin_approved"
     | "admin_rejected"
     | "executed"
     | "rejected"
-    | "cancelled";
+    | "cancelled"
+    | "expired";
+
+/** A player in a trade as he stands now. No ratings: those depend on who is looking. */
+export interface TradePlayerSummary {
+    player_id: number;
+    name: string;
+    ptype: "Pitcher" | "Position" | null;
+    age: number | null;
+    listed_position: string | null;
+    /** 4 to 9; 9 is MLB. Null once he has no live contract. */
+    level: number | null;
+    /** The club holding him now, which after a trade is not the one that sent him. */
+    holder_org_id: number | null;
+    holder_abbrev: string | null;
+    /** This season's salary on his live contract. */
+    salary: number | null;
+    /** Seasons left on it, this one included. */
+    years_remaining: number | null;
+    /** The holding club's share of that salary, 0 to 1; under 1 when clubs that traded him before still pay part. */
+    holder_share?: number | null;
+    /** What the holding club pays of it this season. */
+    holder_salary?: number | null;
+}
+
+// ═══════════════════════════════════════════════
+// Who pays what of a contract
+// ═══════════════════════════════════════════════
+
+export interface ContractShare {
+    org_id: number;
+    org_abbrev: string | null;
+    is_holder: boolean;
+    /** 0 to 1. */
+    share: number;
+    amount: number;
+}
+
+export interface ContractShareSeason {
+    /** The contract year, 1 for its first. */
+    year: number;
+    detail_id: number;
+    salary: number;
+    /** True for a year already played. */
+    past: boolean;
+    shares: ContractShare[];
+    total_share: number;
+    holders: number;
+    /** False when the shares do not add to the whole salary. */
+    balanced: boolean;
+}
+
+export interface ContractShareReport {
+    player_id: number;
+    balanced: boolean;
+    contracts: {
+        contract_id: number;
+        years: number;
+        current_year: number;
+        is_extension: boolean;
+        seasons: ContractShareSeason[];
+    }[];
+}
 
 export interface TradeProposal {
     id: number;
@@ -48,8 +113,21 @@ export interface TradeProposal {
     status: TradeProposalStatus;
     proposal: TradeProposalBody;
     note?: string;
-    created_at: string;
-    updated_at: string;
+    created_at?: string;
+    updated_at?: string;
+    proposed_at?: string | null;
+    counterparty_acted_at?: string | null;
+    admin_acted_at?: string | null;
+    executed_at?: string | null;
+    counterparty_note?: string | null;
+    admin_note?: string | null;
+    // Sent by a current API; absent from an older one.
+    proposing_org_abbrev?: string | null;
+    receiving_org_abbrev?: string | null;
+    /** Keyed by player id. */
+    players?: Record<string, TradePlayerSummary>;
+    /** While the trade can still go through: anything that would now stop it. */
+    problems?: string[];
 }
 
 export interface PaginatedTradeProposals {

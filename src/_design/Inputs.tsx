@@ -5,6 +5,8 @@ interface ToggleSwitchProps {
   checked: boolean;
   // Callback to toggle the switch state.
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  "aria-label"?: string;
   // Optional extra classes for the overall container.
   className?: string;
   // Optional extra classes for the switch track.
@@ -16,6 +18,8 @@ interface ToggleSwitchProps {
 export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
   checked,
   onChange,
+  disabled = false,
+  "aria-label": ariaLabel,
   className = "",
   trackClassName = "",
   knobClassName = "",
@@ -23,25 +27,24 @@ export const ToggleSwitch: React.FC<ToggleSwitchProps> = ({
   return (
     <div
       className={`relative inline-block w-12 h-6 ${className}`}
-      onClick={() => onChange(!checked)}
     >
-      {/* Hidden checkbox for accessibility */}
       <input
         type="checkbox"
+        role="switch"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="opacity-0 w-0 h-0"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        className="peer absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
       />
-      {/* Track */}
       <span
-        className={`absolute cursor-pointer top-0 left-0 right-0 bottom-0 bg-gray-300 rounded-full transition-colors duration-300 ${
+        className={`pointer-events-none absolute top-0 left-0 right-0 bottom-0 rounded-full transition-colors duration-300 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-500 peer-disabled:opacity-50 ${
           checked ? "bg-blue-500" : "bg-gray-300"
         } ${trackClassName}`}
       ></span>
-      {/* Knob */}
       <span
-        className={`absolute left-1 top-1 w-4 h-4 rounded-full transition-transform duration-300 transform ${
-          checked ? "translate-x-6 bg-blue-500" : "translate-x-0 bg-white"
+        className={`pointer-events-none absolute left-1 top-1 w-4 h-4 rounded-full bg-white transition-transform duration-300 transform peer-disabled:opacity-50 ${
+          checked ? "translate-x-6" : "translate-x-0"
         } ${knobClassName}`}
       ></span>
     </div>
@@ -54,6 +57,7 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   textColor?: string;
   classes?: string;
   gameplan?: boolean;
+  showLabel?: boolean;
 }
 
 export const Input: React.FC<InputProps> = ({
@@ -61,24 +65,22 @@ export const Input: React.FC<InputProps> = ({
   error,
   classes,
   gameplan,
+  showLabel = true,
   ...props
 }) => {
   return (
-    <div className="w-full flex items-center gap-x-2">
-      {label && (
-        <label className="w-[20vw] sm:w-[15vw] md:w-[10vw] lg:w-[8vw] xl:w-[5vw] text-sm font-medium text-end text-white mb-1 whitespace-nowrap">
+    <div
+      className={`grid ${showLabel ? "grid-cols-2" : "grid-cols-1"} items-center gap-x-2`}
+    >
+      {label && showLabel && (
+        <label className="text-sm font-medium text-end text-white mb-1 whitespace-nowrap">
           {label}
         </label>
       )}
       <input
         {...props}
         className={`
-          grow ${
-            gameplan
-              ? "max-w-[80px]"
-              : "min-w-[20vw] sm:min-w-[15vw] md:min-w-[10vw] lg:min-w-[8vw] xl:min-w-[5vw]"
-          }
-          px-4 py-2 border rounded-lg focus:outline-hidden 
+          grow min-w-20 px-4 py-2 border rounded-lg focus:outline-hidden 
           focus:ring-2 focus:ring-blue-500 focus:border-blue-500 
           text-base
           placeholder-gray-400 bg-black text-white border-gray-500

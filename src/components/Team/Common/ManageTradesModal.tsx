@@ -20,11 +20,15 @@ import {
   NFLTradeProposalDTO,
 } from "../../../models/footballModels";
 import {
+  DraftPick,
   NBACapsheet,
+  NBAPlayer,
   NBATeam,
+  NBATradeOption,
   NBATradeProposal,
+  NBATradeProposalDTO,
 } from "../../../models/basketballModels";
-import { League, SimNFL, SimPHL } from "../../../_constants/constants";
+import { League, SimNBA, SimNFL, SimPHL } from "../../../_constants/constants";
 import { Text } from "../../../_design/Typography";
 import { TradeBlockRow } from "../TeamPageTypes";
 import { Button } from "../../../_design/Buttons";
@@ -49,6 +53,7 @@ import { getLogo } from "../../../_utility/getLogo";
 import { useLeagueStore } from "../../../context/LeagueContext";
 import GameplanInput from "../../Gameplan/FootballGameplan/Gameplan/GameplanInput";
 import { useSimFBAStore } from "../../../context/SimFBAContext";
+import { useSimBBAStore } from "../../../context/SimBBAContext";
 
 interface ManageTradeModalProps {
   isOpen: boolean;
@@ -70,8 +75,12 @@ interface ManageTradeModalProps {
   ts: HCKTimestamp;
   individualDraftPickMap:
     | Record<number, HCKDraftPick>
-    | Record<number, NFLDraftPick>;
-  proPlayerMap: Record<number, ProfessionalPlayer> | Record<number, NFLPlayer>;
+    | Record<number, NFLDraftPick>
+    | Record<number, DraftPick>;
+  proPlayerMap:
+    | Record<number, ProfessionalPlayer>
+    | Record<number, NFLPlayer>
+    | Record<number, NBAPlayer>;
   cancelTrade: (dto: any) => Promise<void>;
   acceptTrade: (dto: any) => Promise<void>;
   rejectTrade: (dto: any) => Promise<void>;
@@ -97,12 +106,17 @@ export const ManageTradeModal: FC<ManageTradeModalProps> = ({
 }) => {
   const { phlTeamMap } = useSimHCKStore();
   const { proTeamMap } = useSimFBAStore();
+  const { nbaTeamMap } = useSimBBAStore();
   const sectionBg = darkenColor("#1f2937", -5);
   let title = "";
   let teamName = "";
   if (league === SimPHL) {
     let phlTeam = team as ProfessionalTeam;
     teamName = phlTeam.TeamName;
+    title = `Manage ${teamName} Trades`;
+  } else if (league === SimNBA) {
+    let nbaTeam = team as NBATeam;
+    teamName = nbaTeam.Team;
     title = `Manage ${teamName} Trades`;
   }
 
@@ -112,6 +126,9 @@ export const ManageTradeModal: FC<ManageTradeModalProps> = ({
         sentTradeProposals as HCKTradeProposal[],
         team.ID,
       );
+    }
+    if (league === SimNBA) {
+      return sentTradeProposals as NBATradeProposal[];
     }
     return mapFBATradeProposals(
       sentTradeProposals as NFLTradeProposal[],
@@ -126,6 +143,9 @@ export const ManageTradeModal: FC<ManageTradeModalProps> = ({
         receivedTradeProposals as HCKTradeProposal[],
         team.ID,
       );
+    }
+    if (league === SimNBA) {
+      return receivedTradeProposals as NBATradeProposal[];
     }
     return mapFBATradeProposals(
       receivedTradeProposals as NFLTradeProposal[],
@@ -186,7 +206,10 @@ export const ManageTradeModal: FC<ManageTradeModalProps> = ({
                 otherTeam = phlTeamMap[trade.RecepientTeamID];
               } else if (league === SimNFL) {
                 otherTeam = proTeamMap![trade.RecepientTeamID];
+              } else if (league === SimNBA) {
+                otherTeam = nbaTeamMap?.[trade.RecepientTeamID];
               }
+              if (!otherTeam) return null;
               return (
                 <TradeSection
                   key={trade.ID}
@@ -222,7 +245,11 @@ export const ManageTradeModal: FC<ManageTradeModalProps> = ({
               } else if (league === SimNFL) {
                 const nflTeamID = (trade as NFLTradeProposal).NFLTeamID;
                 otherTeam = proTeamMap![nflTeamID];
+              } else if (league === SimNBA) {
+                const nbaTeamID = (trade as NBATradeProposal).NBATeamID;
+                otherTeam = nbaTeamMap?.[nbaTeamID];
               }
+              if (!otherTeam) return null;
               return (
                 <TradeSection
                   key={trade.ID}
@@ -245,13 +272,17 @@ export const ManageTradeModal: FC<ManageTradeModalProps> = ({
 };
 
 interface TradeSectionProps {
-  trade: HCKTradeProposal | NFLTradeProposal;
-  otherTeam: ProfessionalTeam | NFLTeam;
+  trade: HCKTradeProposal | NFLTradeProposal | NBATradeProposal;
+  otherTeam: ProfessionalTeam | NFLTeam | NBATeam;
   league: League;
   individualDraftPickMap:
     | Record<number, HCKDraftPick>
-    | Record<number, NFLDraftPick>;
-  proPlayerMap: Record<number, ProfessionalPlayer> | Record<number, NFLPlayer>;
+    | Record<number, NFLDraftPick>
+    | Record<number, DraftPick>;
+  proPlayerMap:
+    | Record<number, ProfessionalPlayer>
+    | Record<number, NFLPlayer>
+    | Record<number, NBAPlayer>;
   cancel: (dto: any) => Promise<void>;
   accept: (dto: any) => Promise<void>;
   reject: (dto: any) => Promise<void>;
@@ -272,6 +303,7 @@ const TradeSection: FC<TradeSectionProps> = ({
   const { nflTeam } = useSimFBAStore();
   const { phlTeam } = useSimHCKStore();
   const otherLogo = getLogo(league, otherTeam.ID, false);
+  const { nbaTeam } = useSimBBAStore();
   const teamLabel = useMemo(() => {
     if (league === SimPHL) {
       let phlTeam = otherTeam as ProfessionalTeam;
@@ -287,6 +319,8 @@ const TradeSection: FC<TradeSectionProps> = ({
       return (trade as HCKTradeProposal).TeamTradeOptions;
     } else if (league === SimNFL) {
       return (trade as NFLTradeProposal).NFLTeamTradeOptions;
+    } else if (league === SimNBA) {
+      return (trade as NBATradeProposal).NBATeamTradeOptions;
     }
     return [];
   }, [league, trade]);
@@ -307,7 +341,7 @@ const TradeSection: FC<TradeSectionProps> = ({
       return `${phlTeam!.Abbreviation} Sending`;
     }
     return "Sending";
-  }, [league, nflTeam, isSentTrade, otherTeam]);
+  }, [league, nflTeam, isSentTrade, otherTeam, nbaTeam, phlTeam]);
 
   const receivingLabel = useMemo(() => {
     if (!isSentTrade) {
@@ -352,6 +386,13 @@ const TradeSection: FC<TradeSectionProps> = ({
               }
               playerID = item.NFLPlayerID;
               draftPickID = item.NFLDraftPickID;
+            } else if (league === SimNBA) {
+              item = item as NBATradeOption;
+              if (item.NBATeamID === trade.RecepientTeamID) {
+                return;
+              }
+              playerID = item.NBAPlayerID;
+              draftPickID = item.NBADraftPickID;
             }
             return (
               <ManageOption
@@ -381,6 +422,13 @@ const TradeSection: FC<TradeSectionProps> = ({
               }
               playerID = item.NFLPlayerID;
               draftPickID = item.NFLDraftPickID;
+            } else if (league === SimNBA) {
+              item = item as NBATradeOption;
+              if (item.NBATeamID !== trade.RecepientTeamID) {
+                return;
+              }
+              playerID = item.NBAPlayerID;
+              draftPickID = item.NBADraftPickID;
             }
             return (
               <ManageOption
@@ -413,9 +461,9 @@ const TradeSection: FC<TradeSectionProps> = ({
 };
 
 interface ManageOptionProps {
-  item: HCKTradeOption | NFLTradeOption;
-  player: ProfessionalPlayer | NFLPlayer;
-  pick: HCKDraftPick | NFLDraftPick;
+  item: HCKTradeOption | NFLTradeOption | NBATradeOption;
+  player: ProfessionalPlayer | NFLPlayer | NBAPlayer;
+  pick: HCKDraftPick | NFLDraftPick | DraftPick;
 }
 
 export const ManageOption: FC<ManageOptionProps> = ({ item, player, pick }) => {
@@ -661,6 +709,30 @@ export const ProposeTradeModal: FC<ProposeTradeModalProps> = ({
       recipientTeam.ID,
       recipientItemSalaryPercentages,
     );
+    if (league === SimNBA) {
+      const sendingTeam = userTeam as NBATeam;
+      const receivingTeam = recipientTeam as NBATeam;
+      const toNBAOptions = (options: any[]) =>
+        options.map((option) => ({
+          NBATeamID: option.TeamID,
+          NBAPlayerID: option.PlayerID,
+          NBADraftPickID: option.DraftPickID,
+          OptionType: option.OptionType,
+          CashTransfer: option.CashTransfer,
+          SalaryPercentage: option.SalaryPercentage,
+        }));
+      const dto = new NBATradeProposalDTO({
+        NBATeamID: sendingTeam.ID,
+        NBATeam: sendingTeam.Team,
+        RecepientTeamID: receivingTeam.ID,
+        RecepientTeam: receivingTeam.Team,
+        NBATeamTradeOptions: toNBAOptions(userOptions),
+        RecepientTeamTradeOptions: toNBAOptions(recepientOptions),
+      });
+      onClose();
+      return await proposeTrade(dto);
+    }
+
     const dto = {
       TeamID: userTeam.ID,
       RecepientTeamID: recipientTeam.ID,

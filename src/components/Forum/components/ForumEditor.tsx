@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useRef,
   useState,
+  useMemo,
   forwardRef,
   useImperativeHandle,
 } from "react";
@@ -90,7 +91,7 @@ const ForumImageNodeView: React.FC<NodeViewProps> = ({
         <img
           src={node.attrs.src as string}
           alt={(node.attrs.alt as string) || ""}
-          className="block w-full h-auto rounded-sm object-contain max-h-[600px]"
+          className="block w-full h-auto rounded-sm object-contain max-h-150"
           loading="lazy"
           draggable={false}
         />
@@ -105,6 +106,16 @@ const ForumImageNodeView: React.FC<NodeViewProps> = ({
       </div>
     </NodeViewWrapper>
   );
+};
+
+// Older posts (e.g. thread cover images) stored images as type "image".
+const normalizeLegacyImages = (doc: RichTextDocument): RichTextDocument => {
+  const walk = (node: any): any => ({
+    ...node,
+    ...(node.type === "image" ? { type: "forumImage" } : {}),
+    ...(node.content ? { content: node.content.map(walk) } : {}),
+  });
+  return walk(doc);
 };
 
 const ForumImageExtension = Node.create({
@@ -355,6 +366,25 @@ const YoutubeEmbedExtension = Node.create({
 });
 
 // ─────────────────────────────────────────────
+// Table extension with optional borderless mode
+// ─────────────────────────────────────────────
+
+const BorderlessTable = Table.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      borderless: {
+        default: false,
+        parseHTML: (el: Element) =>
+          el.getAttribute("data-borderless") === "true",
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs.borderless ? { "data-borderless": "true" } : {},
+      },
+    };
+  },
+});
+
+// ─────────────────────────────────────────────
 // ForumEditor – TipTap rich text editor.
 // Outputs RichTextDocument (TipTap-compatible JSON).
 // ─────────────────────────────────────────────
@@ -371,9 +401,20 @@ interface ForumEditorProps {
   onCancel?: () => void;
   submitLabel?: string;
   isSubmitting?: boolean;
+  /** Extra condition from the parent to disable the submit button (e.g. required fields not yet filled). */
+  submitDisabled?: boolean;
   maxLength?: number;
   /** Called on every editor content change (debounce externally if needed). */
   onDocChange?: (doc: RichTextDocument) => void;
+  /**
+   * When provided, @mention autocomplete is restricted to this list (e.g. DM
+   * participants) instead of searching the global user index.
+   */
+  mentionUsers?: { uid: string; username: string }[];
+  /** Caps the editor content area height and makes it scroll internally, keeping the toolbar and submit buttons always visible. */
+  editorMaxHeight?: string;
+  /** Minimum height of the writing area (e.g. "280px"); the area still grows with content. */
+  editorMinHeight?: string;
 }
 
 export interface ForumEditorHandle {
@@ -426,103 +467,126 @@ function extractMentionsFromDoc(doc: RichTextDocument): PostMention[] {
 }
 
 // Mention extension extended with uid/username attrs
-const MentionExtension = Mention.extend({
-  addAttributes() {
-    return {
-      ...this.parent?.(),
-      uid: {
-        default: null,
-        parseHTML: (el) => el.getAttribute("data-uid"),
-        renderHTML: (attrs) => (attrs.uid ? { "data-uid": attrs.uid } : {}),
-      },
-      username: {
-        default: null,
-        parseHTML: (el) => el.getAttribute("data-username"),
-        renderHTML: (attrs) =>
-          attrs.username ? { "data-username": attrs.username } : {},
-      },
-    };
-  },
-  renderHTML({ node, HTMLAttributes: baseAttrs }) {
-    return [
-      "span",
-      mergeAttributes(
-        { class: "mention-chip", "data-type": "mention" },
-        baseAttrs,
-      ),
-      `@${(node.attrs.username as string) ?? ""}`,
-    ];
-  },
-}).configure({
-  suggestion: {
-    items: async ({ query }: { query: string }) => {
-      if (!query || query.trim().length === 0) return [];
-      try {
-        return await ForumService.SearchUsersByPrefix(query.trim());
-      } catch {
-        return [];
+// Shared dropdown render logic for the mention suggestion UI
+const mentionSuggestionRender = () => {
+  let renderer: ReactRenderer<MentionListHandle>;
+  let wrapper: HTMLDivElement;
+
+  const positionWrapper = (
+    clientRect: (() => DOMRect | null) | null | undefined,
+  ) => {
+    if (!wrapper || !clientRect) return;
+    const rect = clientRect();
+    if (!rect) return;
+    const DROPDOWN_EST_HEIGHT = 300;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const maxLeft = window.innerWidth - 280;
+    const left = Math.min(rect.left, maxLeft);
+    wrapper.style.left = `${left}px`;
+    if (spaceBelow < DROPDOWN_EST_HEIGHT && spaceAbove > spaceBelow) {
+      wrapper.style.top = "auto";
+      wrapper.style.bottom = `${window.innerHeight - rect.top + 4}px`;
+    } else {
+      wrapper.style.top = `${rect.bottom + 4}px`;
+      wrapper.style.bottom = "auto";
+    }
+  };
+
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onStart(props: any) {
+      wrapper = document.createElement("div");
+      wrapper.style.position = "fixed";
+      wrapper.style.zIndex = "9999";
+      document.body.appendChild(wrapper);
+      renderer = new ReactRenderer(MentionList, {
+        props,
+        editor: props.editor,
+      });
+      wrapper.appendChild(renderer.element);
+      positionWrapper(props.clientRect);
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onUpdate(props: any) {
+      renderer.updateProps(props);
+      positionWrapper(props.clientRect);
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    onKeyDown(props: any) {
+      if (props.event.key === "Escape") {
+        wrapper?.remove();
+        renderer?.destroy();
+        return true;
       }
+      return renderer.ref?.onKeyDown(props.event) ?? false;
     },
-    render: () => {
-      let renderer: ReactRenderer<MentionListHandle>;
-      let wrapper: HTMLDivElement;
+    onExit() {
+      wrapper?.remove();
+      renderer?.destroy();
+    },
+  };
+};
 
-      const positionWrapper = (
-        clientRect: (() => DOMRect | null) | null | undefined,
-      ) => {
-        if (!wrapper || !clientRect) return;
-        const rect = clientRect();
-        if (!rect) return;
-        const DROPDOWN_EST_HEIGHT = 300;
-        const spaceBelow = window.innerHeight - rect.bottom;
-        const spaceAbove = rect.top;
-        const maxLeft = window.innerWidth - 280;
-        const left = Math.min(rect.left, maxLeft);
-        wrapper.style.left = `${left}px`;
-        if (spaceBelow < DROPDOWN_EST_HEIGHT && spaceAbove > spaceBelow) {
-          // Flip above the caret when there isn't enough room below
-          wrapper.style.top = "auto";
-          wrapper.style.bottom = `${window.innerHeight - rect.top + 4}px`;
-        } else {
-          wrapper.style.top = `${rect.bottom + 4}px`;
-          wrapper.style.bottom = "auto";
-        }
-      };
-
+/**
+ * Builds a TipTap Mention extension.
+ * When `usersRef` is provided its current value is used as a fixed participant
+ * list (for DMs); otherwise users are fetched from the global search API.
+ */
+function buildMentionExtension(
+  usersRef?: React.MutableRefObject<
+    { uid: string; username: string }[] | undefined
+  >,
+) {
+  return Mention.extend({
+    addAttributes() {
       return {
-        onStart(props) {
-          wrapper = document.createElement("div");
-          wrapper.style.position = "fixed";
-          wrapper.style.zIndex = "9999";
-          document.body.appendChild(wrapper);
-
-          renderer = new ReactRenderer(MentionList, {
-            props,
-            editor: props.editor,
-          });
-          wrapper.appendChild(renderer.element);
-          positionWrapper(props.clientRect);
+        ...this.parent?.(),
+        uid: {
+          default: null,
+          parseHTML: (el) => el.getAttribute("data-uid"),
+          renderHTML: (attrs) => (attrs.uid ? { "data-uid": attrs.uid } : {}),
         },
-        onUpdate(props) {
-          renderer.updateProps(props);
-          positionWrapper(props.clientRect);
-        },
-        onKeyDown(props) {
-          if (props.event.key === "Escape") {
-            wrapper?.remove();
-            renderer?.destroy();
-            return true;
-          }
-          return renderer.ref?.onKeyDown(props.event) ?? false;
-        },
-        onExit() {
-          wrapper?.remove();
-          renderer?.destroy();
+        username: {
+          default: null,
+          parseHTML: (el) => el.getAttribute("data-username"),
+          renderHTML: (attrs) =>
+            attrs.username ? { "data-username": attrs.username } : {},
         },
       };
     },
-  },
-});
+    renderHTML({ node, HTMLAttributes: baseAttrs }) {
+      return [
+        "span",
+        mergeAttributes(
+          { class: "mention-chip", "data-type": "mention" },
+          baseAttrs,
+        ),
+        `@${(node.attrs.username as string) ?? ""}`,
+      ];
+    },
+  }).configure({
+    suggestion: {
+      items: async ({ query }: { query: string }) => {
+        const users = usersRef?.current;
+        if (users) {
+          const q = query.trim().toLowerCase();
+          if (!q) return users.slice(0, 5);
+          return users
+            .filter((u) => u.username.toLowerCase().startsWith(q))
+            .slice(0, 5);
+        }
+        if (!query || query.trim().length === 0) return [];
+        try {
+          return await ForumService.SearchUsersByPrefix(query.trim());
+        } catch {
+          return [];
+        }
+      },
+      render: mentionSuggestionRender,
+    },
+  });
+}
 
 const MAX_DEFAULT = 10000;
 
@@ -544,13 +608,14 @@ const TBtn: React.FC<TBtnProps> = ({
   <button
     type="button"
     title={title}
+    aria-label={title}
     onClick={onClick}
     disabled={disabled}
-    className={`px-2 py-1 rounded-sm text-sm font-medium transition-colors select-none
+    className={`px-2 py-1 shrink-0 rounded-sm text-sm font-medium transition-colors select-none min-w-9 min-h-9 sm:min-w-0 sm:min-h-0
       ${
         active
           ? "bg-blue-600 text-white"
-          : "text-gray-300 hover:bg-white/10 hover:text-white"
+          : "text-(--text-secondary) hover:bg-(--text-primary)/10 hover:text-(--text-primary)"
       }
       disabled:opacity-40 disabled:cursor-not-allowed`}
   >
@@ -559,7 +624,7 @@ const TBtn: React.FC<TBtnProps> = ({
 );
 
 const Divider = () => (
-  <span className="w-px h-5 bg-gray-600 mx-0.5 self-center shrink-0" />
+  <span className="w-px h-5 bg-(--border-primary) mx-0.5 self-center shrink-0" />
 );
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -573,16 +638,24 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
       onCancel,
       submitLabel = "Post",
       isSubmitting = false,
+      submitDisabled = false,
       maxLength = MAX_DEFAULT,
       onDocChange,
+      mentionUsers,
+      editorMaxHeight,
+      editorMinHeight,
     },
     ref,
   ) {
-    const initialContent =
-      initialDoc ?? (initialText ? plaintextToDoc(initialText) : undefined);
+    const initialContent = initialDoc
+      ? normalizeLegacyImages(initialDoc)
+      : initialText
+        ? plaintextToDoc(initialText)
+        : undefined;
 
     const [isEmpty, setIsEmpty] = useState(!initialContent);
     const [isInTable, setIsInTable] = useState(false);
+    const [isTableBorderless, setIsTableBorderless] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const imageInputRef = useRef<HTMLInputElement>(null);
     // Keep a stable ref to the latest onDocChange so the editor closure never
@@ -590,9 +663,26 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
     const onDocChangeRef = useRef(onDocChange);
     onDocChangeRef.current = onDocChange;
 
+    // Keep a stable ref for mentionUsers so the TipTap extension (created once)
+    // always reads the latest value without needing to be recreated.
+    const mentionUsersRef = useRef(mentionUsers);
+    mentionUsersRef.current = mentionUsers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const mentionExt = useMemo(
+      () =>
+        buildMentionExtension(
+          mentionUsers !== undefined ? mentionUsersRef : undefined,
+        ),
+      [],
+    );
+
     const editor = useEditor({
       extensions: [
-        StarterKit.configure({ codeBlock: { HTMLAttributes: { class: "" } } }),
+        StarterKit.configure({
+          codeBlock: { HTMLAttributes: { class: "" } },
+          link: false,
+          underline: false,
+        }),
         Underline,
         Link.configure({
           openOnClick: false,
@@ -602,11 +692,11 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
         Placeholder.configure({ placeholder }),
         CharacterCount.configure({ limit: maxLength }),
         TextAlign.configure({ types: ["heading", "paragraph"] }),
-        Table.configure({ resizable: false }),
+        BorderlessTable.configure({ resizable: true }),
         TableRow,
         TableCell,
         TableHeader,
-        MentionExtension,
+        mentionExt,
         YoutubeEmbedExtension,
         ForumImageExtension,
       ],
@@ -614,14 +704,17 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
       onCreate: ({ editor }) => {
         setIsEmpty(editor.isEmpty);
         setIsInTable(editor.isActive("table"));
+        setIsTableBorderless(!!editor.getAttributes("table").borderless);
       },
       onUpdate: ({ editor }) => {
         setIsEmpty(editor.isEmpty);
         setIsInTable(editor.isActive("table"));
+        setIsTableBorderless(!!editor.getAttributes("table").borderless);
         onDocChangeRef.current?.(editor.getJSON() as RichTextDocument);
       },
       onSelectionUpdate: ({ editor }) => {
         setIsInTable(editor.isActive("table"));
+        setIsTableBorderless(!!editor.getAttributes("table").borderless);
       },
       editorProps: {
         handleKeyDown(_view, event) {
@@ -690,6 +783,15 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
       [editor],
     );
 
+    const toggleTableBorderless = useCallback(() => {
+      if (!editor) return;
+      editor
+        .chain()
+        .focus()
+        .updateAttributes("table", { borderless: !isTableBorderless })
+        .run();
+    }, [editor, isTableBorderless]);
+
     const insertYouTube = () => {
       const url = window.prompt("Paste a YouTube URL:");
       if (!url) return;
@@ -728,7 +830,7 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
       <div className="flex flex-col gap-2 w-full">
         {/* Toolbar */}
         <div
-          className="flex flex-wrap items-center gap-0.5 px-2 py-1.5 rounded-t-lg border-b"
+          className="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-0.5 px-2 py-1.5 rounded-t-lg border-b"
           style={{
             backgroundColor: "var(--bg-primary)",
             borderColor: "var(--border-secondary)",
@@ -956,6 +1058,13 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
               >
                 ✕tbl
               </TBtn>
+              <TBtn
+                title="Toggle table borders (hide borders to fake image wrap)"
+                onClick={toggleTableBorderless}
+                active={isTableBorderless}
+              >
+                ⊟
+              </TBtn>
             </>
           )}
         </div>
@@ -966,6 +1075,12 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
           style={{
             backgroundColor: "var(--bg-secondary)",
             borderColor: "var(--border-secondary)",
+            ...(editorMinHeight
+              ? ({ "--editor-min-h": editorMinHeight } as React.CSSProperties)
+              : {}),
+            ...(editorMaxHeight
+              ? { maxHeight: editorMaxHeight, overflowY: "auto" }
+              : {}),
           }}
           onDragOver={(e) => {
             if (
@@ -1022,7 +1137,7 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
         <div className="flex items-center justify-between">
           <Text
             variant="xs"
-            classes={isOverLimit ? "text-red-400" : "text-gray-500"}
+            classes={isOverLimit ? "text-(--accent-error)" : "text-(--text-muted)"}
           >
             {isOverLimit
               ? `${Math.abs(remaining)} characters over limit`
@@ -1043,13 +1158,18 @@ export const ForumEditor = forwardRef<ForumEditorHandle, ForumEditorProps>(
               variant="primary"
               size="sm"
               onClick={handleSubmit}
-              disabled={isSubmitting || isEmpty || isOverLimit}
+              disabled={
+                isSubmitting || isEmpty || isOverLimit || submitDisabled
+              }
             >
               {isSubmitting ? "Posting…" : submitLabel}
             </Button>
           </div>
         </div>
-        <Text variant="xs" classes="text-gray-600">
+        <Text
+          variant="xs"
+          classes="hidden [@media(hover:hover)]:block text-(--text-muted)"
+        >
           Tip: Ctrl+Enter to submit
         </Text>
       </div>

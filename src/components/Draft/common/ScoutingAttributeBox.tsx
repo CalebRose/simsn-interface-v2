@@ -6,6 +6,7 @@ import {
 import { DraftLeague, Draftee } from "./types";
 import {
   getAttributeFieldName,
+  getHockeyAttributeGrade,
   getOverallGrade,
   getPotentialGrade,
 } from "./draftHelpers";
@@ -31,7 +32,7 @@ export const ScoutingAttributeBox: FC<ScoutingAttributeBoxProps> = ({
   onClick,
   league,
 }) => {
-  const fieldName = getAttributeFieldName(attributeName, league);
+  let fieldName = getAttributeFieldName(attributeName, league);
   const isClickable = !revealed && canAfford;
   const isOverallGrade = attributeName === "Overall Grade";
   const isPotentialGrade = attributeName === "Potential Grade";
@@ -41,7 +42,7 @@ export const ScoutingAttributeBox: FC<ScoutingAttributeBoxProps> = ({
   let valueColor: string = "";
 
   if (isOverallGrade) {
-    displayValue = getOverallGrade(player);
+    displayValue = getOverallGrade(player, league);
     valueColor = getGradeColor(displayValue);
   } else if (isPotentialGrade) {
     if (revealed) {
@@ -60,8 +61,15 @@ export const ScoutingAttributeBox: FC<ScoutingAttributeBoxProps> = ({
       valueColor = getRatingColor(parseInt(displayValue), league);
     }
   } else {
-    const grade = (player as any)[`${fieldName}Grade`];
-    displayValue = grade || "?";
+    if (fieldName === "MidRangeShooting") {
+      fieldName = "MidrangeShooting";
+    }
+    if (league === SimPHL && !isHCKPotentialGrade) {
+      displayValue = getHockeyAttributeGrade(player, fieldName);
+    } else {
+      const grade = (player as any)[`${fieldName}Grade`];
+      displayValue = grade || "?";
+    }
     valueColor = getGradeColor(displayValue);
   }
 
@@ -74,7 +82,7 @@ export const ScoutingAttributeBox: FC<ScoutingAttributeBoxProps> = ({
     <div
       className={`
         relative p-2 rounded-sm border text-center cursor-pointer
-        ${isPotentialGrade || isOverallGrade ? "min-w-[50px] min-h-[50px] sm:min-w-[60px] sm:min-h-[60px] max-w-[80px] max-h-[80px]" : "min-w-[60px] min-h-[60px] sm:min-w-[70px] sm:min-h-[70px] max-w-[80px] max-h-[80px]"}
+        ${isPotentialGrade || isOverallGrade ? "min-w-15 max-w-15 min-h-15 max-h-15" : "min-w-15 max-w-15 min-h-15 max-h-15 sm:min-w-20 sm:max-w-20 sm:min-h-20 sm:max-h-20"}
         flex flex-col justify-center items-center
         ${
           revealed

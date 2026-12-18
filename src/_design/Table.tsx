@@ -10,11 +10,18 @@ import { getTextColorBasedOnBg } from "../_utility/getBorderClass";
 import { getThemeAwareDarkenColor } from "../_utility/getDarkerColor";
 import { Text } from "./Typography";
 import { isBrightColor } from "../_utility/isBrightColor";
-import { League, SimCFB, SimNFL } from "../_constants/constants";
+import {
+  League,
+  SimCBB,
+  SimCFB,
+  SimNFL,
+  SimPHL,
+} from "../_constants/constants";
 import { useAuthStore } from "../context/AuthContext";
 import { getThemeColors } from "../_utility/themeHelpers";
 import { getPlayerOverall } from "../components/Gameplan/FootballGameplan/DepthChart/Modal/DepthChartModalHelper";
 import { getOverallGrade } from "../components/Draft/common";
+import { getCBBLetterGrade } from "../_utility/getLetterGrade";
 
 export interface SortState {
   key: string | null;
@@ -41,6 +48,8 @@ export interface TableProps<T> {
   enablePagination?: boolean;
   currentPage?: number;
   page?: string;
+  disableSorting?: boolean;
+  freezeFirstColumn?: boolean;
 }
 
 export const Table = <T,>({
@@ -54,6 +63,8 @@ export const Table = <T,>({
   enablePagination = false,
   currentPage = 0,
   page = "",
+  disableSorting = false,
+  freezeFirstColumn = false,
 }: TableProps<T>): JSX.Element => {
   const { isDarkMode } = useAuthStore();
   const themeColors = getThemeColors(isDarkMode);
@@ -80,7 +91,6 @@ export const Table = <T,>({
     key: null,
     order: "asc",
   });
-  const [sortedData, setSortedData] = useState<T[]>(data);
   const [invalidSortKeys] = useState([
     "actions",
     "rank",
@@ -107,17 +117,73 @@ export const Table = <T,>({
     "F",
   ];
 
-  // When data or sortState changes, update sortedData
-  useEffect(() => {
-    if (sortState.key === null) {
-      setSortedData(data);
-      return;
-    }
+  // Sort order stored as indices into `data`.
+  // Only recomputed on user-initiated column click — NOT on every data value change.
+  // This keeps rows stable while the user edits an input field.
+  const [sortIndices, setSortIndices] = useState<number[]>(() =>
+    data.map((_, i) => i),
+  );
+
+  const computeSortIndices = (source: T[]): number[] => {
+    const indices = source.map((_, i) => i);
+    if (sortState.key === null) return indices;
     const { key, order } = sortState;
-    const sorted = [...data].sort((a: any, b: any) => {
+    return [...indices].sort((ai, bi) => {
+      const a = source[ai] as any;
+      const b = source[bi] as any;
+      if (
+        page.includes("AdvancedSchedule") &&
+        (key === "HomeTeamScore" || key === "AwayTeamScore")
+      ) {
+        if (!a.IsRevealed || !b.IsRevealed) return 0;
+      }
+      if (
+        page.includes("AdvancedStandings") &&
+        (key === "PreseasonRank" || key === "Rank" || key === "RPI Rank")
+      ) {
+        // Sort by asc order with 0s at the very back
+        if (a[key] === 0 && b[key] !== 0) return 1;
+        if (a[key] !== 0 && b[key] === 0) return -1;
+        if (a[key] < b[key]) return order === "asc" ? -1 : 1;
+        if (a[key] > b[key]) return order === "asc" ? 1 : -1;
+        return 0;
+      }
       if (league === SimNFL && key === "Overall") {
         if (a.ShowLetterGrade && !b.ShowLetterGrade) return 1;
         if (!a.ShowLetterGrade && b.ShowLetterGrade) return -1;
+      }
+      if (key === "OverallGrade") {
+        const ai = gradeOrder.indexOf(a[key]);
+        const bi = gradeOrder.indexOf(b[key]);
+        if (ai !== -1 && bi !== -1) {
+          if (ai < bi) return order === "asc" ? -1 : 1;
+          if (ai > bi) return order === "asc" ? 1 : -1;
+          return 0;
+        }
+      }
+      const cbbGradeFields: Record<string, string> = {
+        Overall: "Overall",
+        Agility: "Agility",
+        InsideShooting: "InsideShooting",
+        MidRangeShooting: "MidRangeShooting",
+        ThreePointShooting: "ThreePointShooting",
+        Freethrow: "FreeThrow",
+        Ballwork: "Ballwork",
+        Stealing: "Stealing",
+        Rebounding: "Rebounding",
+        Blocking: "Blocking",
+        InteriorDefense: "InteriorDefense",
+        PerimeterDefense: "PerimeterDefense",
+        InjuryRating: "InjuryRating",
+      };
+      if (league === SimCBB && cbbGradeFields[key]) {
+        const aGrade = getCBBLetterGrade(a[cbbGradeFields[key]], a.Year);
+        const bGrade = getCBBLetterGrade(b[cbbGradeFields[key]], b.Year);
+        const ai = gradeOrder.indexOf(aGrade);
+        const bi = gradeOrder.indexOf(bGrade);
+        if (ai < bi) return order === "asc" ? -1 : 1;
+        if (ai > bi) return order === "asc" ? 1 : -1;
+        return 0;
       }
       if (
         key.includes("Y1") ||
@@ -131,11 +197,23 @@ export const Table = <T,>({
         if (a.Contract[key] < b.Contract[key]) return order === "asc" ? 1 : -1;
       }
 
-      if ((league?.includes("SimC") || league === undefined) && key === "Experience") { // College league player year, league is undefined on simcfb for some reason
+      if (
+        (league?.includes("SimC") || league === undefined) &&
+        key === "Experience"
+      ) {
+        // College league player year, league is undefined on simcfb for some reason
         if (a["Year"] > b["Year"]) return order === "asc" ? 1 : -1;
         if (a["Year"] < b["Year"]) return order === "asc" ? -1 : 1;
-        if (!a["IsRedshirt"] && b["IsRedshirt"]) return order === "asc" ? 1 : -1;
-        if (a["IsRedshirt"] && !b["IsRedshirt"]) return order === "asc" ? -1 : 1;
+        if (!a["IsRedshirt"] && b["IsRedshirt"])
+          return order === "asc" ? 1 : -1;
+        if (a["IsRedshirt"] && !b["IsRedshirt"])
+          return order === "asc" ? -1 : 1;
+        return 0;
+      }
+      if (
+        key.includes("RecruitModifier") ||
+        key.includes("CurrentWeeksPoints")
+      ) {
         return 0;
       }
 
@@ -147,11 +225,18 @@ export const Table = <T,>({
           aGrade = getPlayerOverall(a, SimCFB).toString();
           bGrade = getPlayerOverall(b, SimCFB).toString();
         } else if (page === "SimPHLDraftPage" && key === "OverallGrade") {
-          aGrade = getOverallGrade(a);
-          bGrade = getOverallGrade(b);
+          aGrade = getOverallGrade(a, SimPHL);
+          bGrade = getOverallGrade(b, SimPHL);
         } else if (page === "SimPHLDraftPage" && key === "OverallGrade") {
-          aGrade = getOverallGrade(a);
-          bGrade = getOverallGrade(b);
+          aGrade = getOverallGrade(a, SimPHL);
+          bGrade = getOverallGrade(b, SimPHL);
+        } else if (
+          page === "SimCFBRecruitingProfileTable" ||
+          page === "SimCHLRecruitingProfileTable" ||
+          page === "SimCBBRecruitingProfileTable"
+        ) {
+          aGrade = a.Croot[key];
+          bGrade = b.Croot[key];
         }
 
         const ai = gradeOrder.indexOf(aGrade);
@@ -199,6 +284,9 @@ export const Table = <T,>({
         page === "SimCHLRecruitingProfileTable" ||
         page === "SimCBBRecruitingProfileTable"
       ) {
+        if (key.includes("CurrentWeeksPoints")) {
+          return 0; // Skip sorting for CurrentWeeksPoints
+        }
         if (
           key.includes("LastName") ||
           key.includes("Position") ||
@@ -211,6 +299,7 @@ export const Table = <T,>({
           (key.includes("OverallGrade") &&
             page !== "SimCBBRecruitingProfileTable") ||
           key.includes("PotentialGrade") ||
+          key.includes("Pref") ||
           key.includes("AffinityOne") ||
           key.includes("AffinityTwo") ||
           key.includes("RecruitingStatus") ||
@@ -256,8 +345,24 @@ export const Table = <T,>({
       if (a[key] > b[key]) return order === "asc" ? 1 : -1;
       return 0;
     });
-    setSortedData(sorted);
-  }, [data, sortState, page]);
+  };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setSortIndices(computeSortIndices(data));
+  }, [sortState, page]);
+
+  // Re-sort when the filtered list grows or shrinks (e.g. filter change).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setSortIndices(computeSortIndices(data));
+  }, [data.length]);
+
+  // Order is stable from sortIndices; values are always fresh from current data.
+  const sortedData = useMemo(
+    () => sortIndices.filter((i) => i < data.length).map((i) => data[i]),
+    [data, sortIndices],
+  );
 
   const pageSize = 100;
 
@@ -278,7 +383,11 @@ export const Table = <T,>({
   };
 
   return (
-    <div className="overflow-x-auto w-full">
+    <div
+      className={`overflow-x-auto w-full ${
+        freezeFirstColumn ? "table-freeze-first-column" : ""
+      }`}
+    >
       <div
         className={`table table-auto w-full border-b-2`}
         style={{

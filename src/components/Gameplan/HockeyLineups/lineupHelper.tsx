@@ -3,6 +3,7 @@ import {
   AttackingZone,
   DefendingGoalZone,
   DefendingZone,
+  League,
   Lineup,
   LineupD1,
   LineupD2,
@@ -14,7 +15,10 @@ import {
   LineupG1,
   LineupG2,
   NeutralZone,
+  SimCHL,
+  Zone,
 } from "../../../_constants/constants";
+import { getHockeyLetterGrade } from "../../../_utility/getLetterGrade";
 import {
   CollegePlayer,
   ProfessionalPlayer,
@@ -142,21 +146,22 @@ export const getLineup = (index: number): Lineup => {
 };
 
 export const getLineupDropdownOptions = (
-  roster: CollegePlayer[] | ProfessionalPlayer[]
+  roster: CollegePlayer[] | ProfessionalPlayer[],
+  league: League,
 ) => {
   const centerOptions = roster
-    .filter((x) => x.Position === "C")
+    .filter((x) => x.Position === "C" || x.Position === "F")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
   const forwardOptions = roster
-    .filter((x) => x.Position === "F")
+    .filter((x) => x.Position === "F" || x.Position === "C")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
@@ -164,7 +169,7 @@ export const getLineupDropdownOptions = (
     .filter((x) => x.Position === "D")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
@@ -172,14 +177,14 @@ export const getLineupDropdownOptions = (
     .filter((x) => x.Position === "G")
     .map((x) => {
       return {
-        label: `${x.Position} ${x.FirstName} ${x.LastName}`,
+        label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
         value: x.ID.toString(),
       };
     });
 
   const shootoutOptions = roster.map((x) => {
     return {
-      label: `${x.Position} ${x.FirstName} ${x.LastName}`,
+      label: `${x.Position} ${x.FirstName} ${x.LastName} | ${league === SimCHL ? getHockeyLetterGrade(x.Overall, x.Year) : x.Overall}`,
       value: x.ID.toString(),
     };
   });
@@ -197,7 +202,7 @@ export function updateLineupFieldWithClass<T extends Record<string, any>>(
   setState: React.Dispatch<React.SetStateAction<T>>,
   ClassConstructor: new (data: T) => T,
   key: keyof T,
-  value: T[keyof T]
+  value: T[keyof T],
 ) {
   setState((prevState) => {
     const updated = new ClassConstructor({ ...prevState });
@@ -205,6 +210,143 @@ export function updateLineupFieldWithClass<T extends Record<string, any>>(
     return updated;
   });
 }
+
+// Zone-specific attribute readouts for a skater, extracted from the
+// per-player card so the same values can drive a compact table row.
+export const getZoneAttributeDisplay = (
+  zoneCategory: Zone,
+  player: CollegePlayer | ProfessionalPlayer,
+  league: League,
+): { label: string; value: number | string }[] => {
+  const grade = (value: number) =>
+    league === SimCHL
+      ? getHockeyLetterGrade(value, (player as CollegePlayer).Year)
+      : value;
+
+  if (zoneCategory === DefendingGoalZone || zoneCategory === DefendingZone) {
+    return [
+      { label: "Body Check", value: grade(player.BodyChecking) },
+      { label: "Stick Check", value: grade(player.StickChecking) },
+      { label: "Shot Block", value: grade(player.ShotBlocking) },
+      { label: "Agility", value: grade(player.Agility) },
+    ];
+  }
+  if (zoneCategory === NeutralZone) {
+    return [
+      { label: "Agility", value: grade(player.Agility) },
+      { label: "Passing", value: grade(player.Passing) },
+      { label: "Puck Handling", value: grade(player.PuckHandling) },
+    ];
+  }
+  if (zoneCategory === AttackingZone) {
+    return [
+      { label: "Agility", value: grade(player.Agility) },
+      { label: "Passing", value: grade(player.Passing) },
+      { label: "Long Shot Acc", value: grade(player.LongShotAccuracy) },
+      { label: "Long Shot Pwr", value: grade(player.LongShotPower) },
+    ];
+  }
+  if (zoneCategory === AttackingGoalZone) {
+    return [
+      { label: "Agility", value: grade(player.Agility) },
+      { label: "Passing", value: grade(player.Passing) },
+      { label: "Close Shot Acc", value: grade(player.CloseShotAccuracy) },
+      { label: "Close Shot Pwr", value: grade(player.CloseShotPower) },
+    ];
+  }
+  return [];
+};
+
+// Labels only (no player required) — used to size/render table headers.
+export const getZoneAttributeLabels = (zoneCategory: Zone): string[] => {
+  if (zoneCategory === DefendingGoalZone || zoneCategory === DefendingZone) {
+    return ["Body Check", "Stick Check", "Shot Block", "Agility"];
+  }
+  if (zoneCategory === NeutralZone) {
+    return ["Agility", "Passing", "Puck Handling"];
+  }
+  if (zoneCategory === AttackingZone) {
+    return ["Agility", "Passing", "Long Shot Acc", "Long Shot Pwr"];
+  }
+  if (zoneCategory === AttackingGoalZone) {
+    return ["Agility", "Passing", "Close Shot Acc", "Close Shot Pwr"];
+  }
+  return [];
+};
+
+export const getFullAttributeDisplay = (
+  player: CollegePlayer | ProfessionalPlayer,
+  league: League,
+): { label: string; value: number | string }[] => {
+  const grade = (value: number) =>
+    league === SimCHL
+      ? getHockeyLetterGrade(value, (player as CollegePlayer).Year)
+      : value;
+  const attributes = [
+    ["Agility", player.Agility],
+    ["Faceoffs", player.Faceoffs],
+    ["Passing", player.Passing],
+    ["Puck Handling", player.PuckHandling],
+    ["Body Check", player.BodyChecking],
+    ["Stick Check", player.StickChecking],
+    ["Shot Block", player.ShotBlocking],
+    ["Long Shot Acc", player.LongShotAccuracy],
+    ["Long Shot Pwr", player.LongShotPower],
+    ["Close Shot Acc", player.CloseShotAccuracy],
+    ["Close Shot Pwr", player.CloseShotPower],
+    ["One Timer", player.OneTimer],
+    ["Strength", player.Strength],
+    ["Discipline", player.Discipline],
+    ["Aggression", player.Aggression],
+  ] as [string, number][];
+
+  if (player.Position === "G") {
+    attributes.push(
+      ["Goalkeeping", player.Goalkeeping],
+      ["Goalie Vision", player.GoalieVision],
+      ["Goalie Stamina", player.GoalieStamina],
+    );
+  }
+
+  return attributes.map(([label, value]) => ({ label, value: grade(value) }));
+};
+
+export const getFullAttributeLabels = (isGoalie: boolean): string[] => [
+  "Agility",
+  "Faceoffs",
+  "Passing",
+  "Puck Handling",
+  "Body Check",
+  "Stick Check",
+  "Shot Block",
+  "Long Shot Acc",
+  "Long Shot Pwr",
+  "Close Shot Acc",
+  "Close Shot Pwr",
+  "One Timer",
+  "Strength",
+  "Discipline",
+  "Aggression",
+  ...(isGoalie ? ["Goalkeeping", "Goalie Vision", "Goalie Stamina"] : []),
+];
+
+// Read-only goalie attribute readouts shown in place of editable zone inputs.
+export const getGoalieAttributeDisplay = (
+  player: CollegePlayer | ProfessionalPlayer,
+  league: League,
+): { label: string; value: number | string }[] => {
+  const grade = (value: number) =>
+    league === SimCHL
+      ? getHockeyLetterGrade(value, (player as CollegePlayer).Year)
+      : value;
+  return [
+    { label: "Agility", value: grade(player.Agility) },
+    { label: "Strength", value: grade(player.Strength) },
+    { label: "Goalie Vision", value: grade(player.GoalieVision) },
+    { label: "Goalkeeping", value: grade(player.Goalkeeping) },
+    { label: "Stamina", value: `${player.GoalieStamina}/100` },
+  ];
+};
 
 export const getHCKAIGameplanOptionsOptions = () => {
   const shotPreferenceOptions = [
@@ -241,7 +383,7 @@ export const getHCKAIGameplanOptionsOptions = () => {
   const offensiveSystemOptions = [
     { label: "1-2-2 Forecheck", value: "1" },
     { label: "2-1-2 Forecheck", value: "2" },
-    { label: "1-3-1 Forecheck", value: "3" },
+    { label: "1-1-3 Forecheck", value: "3" },
     { label: "Cycle Game", value: "4" },
     { label: "Quick Transition", value: "5" },
     { label: "Umbrella", value: "6" },
@@ -260,6 +402,25 @@ export const getHCKAIGameplanOptionsOptions = () => {
     { label: "Box", value: "8" },
   ];
 
+  const foreCheckTriggerOptions = [
+    { label: "Always", value: "1" },
+    { label: "When Leading", value: "2" },
+    { label: "When Trailing", value: "3" },
+    { label: "Close Games Only", value: "4" },
+  ];
+
+  const specialSituationSystemOptions = [
+    { label: "Use Base Systems", value: "0" },
+    { label: "Umbrella PP / Box PK", value: "1" },
+    { label: "Crash Net PP / Collapsing PK", value: "2" },
+    { label: "East-West PP / Zone PK", value: "3" },
+    { label: "Cycle PP / Trap PK", value: "4" },
+    { label: "Quick Trans PP / LW Lock PK", value: "5" },
+    { label: "Umbrella PP / Collapsing PK", value: "6" },
+    { label: "East-West PP / Box PK", value: "7" },
+    { label: "Crash Net PP / Box PK", value: "8" },
+  ];
+
   return {
     shotPreferenceOptions,
     playerSortPreferenceOptions,
@@ -267,5 +428,7 @@ export const getHCKAIGameplanOptionsOptions = () => {
     defensePreferenceOptions,
     offensiveSystemOptions,
     defensiveSystemOptions,
+    foreCheckTriggerOptions,
+    specialSituationSystemOptions,
   };
 };

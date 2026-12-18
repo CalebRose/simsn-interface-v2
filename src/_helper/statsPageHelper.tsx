@@ -14,7 +14,9 @@ import {
   RECEIVING,
   RETURN,
   RUSHING,
+  SimCBB,
   SimCFB,
+  SimNBA,
   SPECIAL_TEAMS,
   StatsType,
   StatsView,
@@ -52,11 +54,23 @@ import {
   CollegeTeamSeasonStats,
   CollegeTeam,
 } from "../models/footballModels";
-import { Timestamp as BBATimestamp } from "../models/basketballModels";
+import {
+  Timestamp as BBATimestamp,
+  CollegePlayerSeasonStats as CBBPlayerSeasonStats,
+  CollegePlayerStats as CBBPlayerStats,
+  TeamSeasonStats as CBBTeamSeasonStats,
+  TeamStats as CBBTeamStats,
+  NBAPlayerSeasonStats,
+  NBAPlayerStats,
+  NBATeam,
+  NBATeamSeasonStats,
+  NBATeamStats,
+  Team,
+} from "../models/basketballModels";
 
 export const MakeCHLPlayerMapFromRosterMap = (
   chlTeams: CHLTeam[],
-  rosterMap: Record<number, CHLPlayer[]>
+  rosterMap: Record<number, CHLPlayer[]>,
 ): Record<number, CHLPlayer> => {
   const playerMap: Record<number, CHLPlayer> = {};
 
@@ -81,7 +95,7 @@ export const MakeCHLPlayerMapFromRosterMap = (
 
 export const MakePHLPlayerMapFromRosterMap = (
   phlTeams: PHLTeam[],
-  rosterMap: Record<number, PHLPlayer[]>
+  rosterMap: Record<number, PHLPlayer[]>,
 ): Record<number, PHLPlayer> => {
   const playerMap: Record<number, PHLPlayer> = {};
 
@@ -106,7 +120,7 @@ export const MakePHLPlayerMapFromRosterMap = (
 export const MakeHCKSeasonsOptionList = (ts: HCKTimestamp) => {
   const seasonsList = [];
   for (let i = 1; i <= ts.SeasonID; i++) {
-    const iterativeSeason = 2024 + i;
+    const iterativeSeason = BASE_HCK_SEASON + i;
     const seasonLabel = `${iterativeSeason}`;
     const option = { label: seasonLabel, value: i.toString() };
     seasonsList.push(option);
@@ -148,7 +162,9 @@ export const GetHCKCollegeStats = (
   chlPlayerSeasonStatsMap: Record<number, CHLPlayerSeasonStats[]>,
   chlTeamGameStatsMap: Record<number, CHLTeamGameStats[]>,
   chlTeamSeasonStatsMap: Record<number, CHLTeamSeasonStats[]>,
-  gameDay: GameDay
+  gameDay: GameDay,
+  viewCanadianLeagueStats: boolean,
+  teamMap: Record<number, CHLTeam>,
 ) => {
   if (statsView === WEEK_VIEW) {
     if (statsType === PLAYER_VIEW) {
@@ -164,10 +180,24 @@ export const GetHCKCollegeStats = (
     }
     return [];
   }
+
+  let seasonStats = [];
   if (statsType === PLAYER_VIEW) {
-    return chlPlayerSeasonStatsMap[season] || [];
+    seasonStats = chlPlayerSeasonStatsMap[season] || [];
+  } else {
+    seasonStats = chlTeamSeasonStatsMap[season] || [];
   }
-  return chlTeamSeasonStatsMap[season] || [];
+  if (viewCanadianLeagueStats) {
+    seasonStats = seasonStats.filter(
+      (stat) => teamMap[stat.TeamID].LeagueID === 2,
+    );
+  } else {
+    seasonStats = seasonStats.filter(
+      (stat) => teamMap[stat.TeamID].LeagueID !== 2,
+    );
+  }
+
+  return seasonStats;
 };
 
 export const GetHCKProStats = (
@@ -179,7 +209,7 @@ export const GetHCKProStats = (
   phlPlayerSeasonStatsMap: Record<number, ProfessionalPlayerSeasonStats[]>,
   phlTeamGameStatsMap: Record<number, ProfessionalTeamGameStats[]>,
   phlTeamSeasonStatsMap: Record<number, ProfessionalTeamSeasonStats[]>,
-  gameDay: GameDay
+  gameDay: GameDay,
 ) => {
   if (statsView === WEEK_VIEW) {
     if (statsType === PLAYER_VIEW) {
@@ -222,7 +252,7 @@ export const useFilteredHockeyStats = ({
   const teamSet = useMemo(() => new Set(selectedTeams), [selectedTeams]);
   const confSet = useMemo(
     () => new Set(selectedConferences),
-    [selectedConferences]
+    [selectedConferences],
   );
 
   const filtered = useMemo(() => {
@@ -338,11 +368,13 @@ export const getFBADisplayWeek = (weekID: number, season: number) => {
 
 export const MakeCFBPlayerMapFromRosterMap = (
   cfbTeams: CFBTeam[],
-  rosterMap: Record<number, CFBPlayer[]>
+  rosterMap: Record<number, CFBPlayer[]>,
 ): Record<number, CFBPlayer> => {
   const playerMap: Record<number, CFBPlayer> = {};
+  if (!cfbTeams || !rosterMap) return playerMap;
 
   for (let i = 0; i < cfbTeams.length; i++) {
+    if (!cfbTeams[i]) continue;
     const teamID = cfbTeams[i].ID;
     const roster = rosterMap[teamID];
     if (!roster) continue;
@@ -365,11 +397,13 @@ export const MakeCFBPlayerMapFromRosterMap = (
 
 export const MakeNFLPlayerMapFromRosterMap = (
   nflTeams: NFLTeam[],
-  rosterMap: Record<number, NFLPlayer[]>
+  rosterMap: Record<number, NFLPlayer[]>,
 ): Record<number, NFLPlayer> => {
   const playerMap: Record<number, NFLPlayer> = {};
+  if (!nflTeams || !rosterMap) return playerMap;
 
   for (let i = 0; i < nflTeams.length; i++) {
+    if (!nflTeams[i]) continue;
     const teamID = nflTeams[i].ID;
     const roster = rosterMap[teamID];
     if (!roster) continue;
@@ -398,7 +432,7 @@ export const GetFBACollegeStats = (
   cfbPlayerGameStatsMap: Record<number, CFBPlayerStats[]>,
   cfbPlayerSeasonStatsMap: Record<number, CFBPlayerSeasonStats[]>,
   cfbTeamGameStatsMap: Record<number, CollegeTeamStats[]>,
-  cfbTeamSeasonStatsMap: Record<number, CollegeTeamSeasonStats[]>
+  cfbTeamSeasonStatsMap: Record<number, CollegeTeamSeasonStats[]>,
 ) => {
   if (statsView === WEEK_VIEW) {
     if (statsType === PLAYER_VIEW) {
@@ -428,7 +462,7 @@ export const GetFBAProStats = (
   nflPlayerGameStatsMap: Record<number, NFLPlayerStats[]>,
   nflPlayerSeasonStatsMap: Record<number, NFLPlayerSeasonStats[]>,
   nflTeamGameStatsMap: Record<number, NFLTeamStats[]>,
-  nflTeamSeasonStatsMap: Record<number, NFLTeamSeasonStats[]>
+  nflTeamSeasonStatsMap: Record<number, NFLTeamSeasonStats[]>,
 ) => {
   if (statsView === WEEK_VIEW) {
     if (statsType === PLAYER_VIEW) {
@@ -475,7 +509,7 @@ export const useFilteredFootballStats = ({
   const teamSet = useMemo(() => new Set(selectedTeams), [selectedTeams]);
   const confSet = useMemo(
     () => new Set(selectedConferences),
-    [selectedConferences]
+    [selectedConferences],
   );
 
   const filtered = useMemo(() => {
@@ -500,10 +534,11 @@ export const useFilteredFootballStats = ({
       if (statsType === PLAYER_VIEW) {
         const id =
           selectedLeague === SimCFB ? stat.CollegePlayerID : stat.NFLPlayerID;
-        const player = playerMap[id];
+        const player = playerMap?.[id];
         if (!player) return false;
         if (selectedLeague === SimCFB) {
-          const team = teamMap[stat.TeamID];
+          const team = teamMap?.[stat.TeamID];
+          if (!team) return false;
           if (selectedLeagueOption === 2 && !team.IsFBS) {
             return false;
           }
@@ -516,30 +551,31 @@ export const useFilteredFootballStats = ({
 
         if (footballStatsType === PASSING) {
           return (
-            ["QB", "ATH"].includes(player.Position) && stat.PassAttempts > 0
+            ["QB", "ATH", "RB", "WR"].includes(player.Position) &&
+            stat.PassAttempts > 0
           );
         }
         if (footballStatsType === RUSHING) {
           return (
-            ["RB", "FB", "QB", "ATH"].includes(player.Position) &&
+            ["RB", "FB", "QB", "ATH", "TE", "WR"].includes(player.Position) &&
             stat.RushAttempts > 0
           );
         }
         if (footballStatsType === RECEIVING) {
           return (
-            ["RB", "FB", "WR", "TE", "ATH"].includes(player.Position) &&
+            ["RB", "FB", "WR", "TE", "ATH", "QB"].includes(player.Position) &&
             stat.Targets > 0
           );
         }
         if (footballStatsType === DEFENSE) {
           return (
             ["DT", "DE", "OLB", "ILB", "CB", "FS", "SS", "ATH"].includes(
-              player.Position
+              player.Position,
             ) && stat.Snaps > 0
           );
         }
         if (footballStatsType === OLINE) {
-          return ["OT", "OG", "C", "ATH"].includes(player.Position);
+          return ["OT", "OG", "C", "FB", "TE", "ATH"].includes(player.Position);
         }
         if (footballStatsType === RETURN) {
           return stat.KickReturns > 0 || stat.PuntReturns > 0;
@@ -558,7 +594,6 @@ export const useFilteredFootballStats = ({
         const team = teamMap[id];
         if (!team) return false;
         if (selectedLeague === SimCFB) {
-          const team = teamMap[stat.TeamID];
           if (selectedLeagueOption === 2 && !team.IsFBS) {
             return false;
           }
@@ -594,13 +629,15 @@ export const isFBASeasonStats = (s: any): s is FBASeasonStats => {
 export const GetFilteredCFBTeamOptions = (
   selectedLeagueOption: number,
   cfbTeamOptions: { label: string; value: string }[],
-  teamMap: Record<number, CollegeTeam>
+  teamMap: Record<number, CollegeTeam>,
 ) => {
   const optionsList = [];
+  if (!cfbTeamOptions || !teamMap) return [];
   for (let i = 0; i < cfbTeamOptions.length; i++) {
     const opt = cfbTeamOptions[i];
     const teamID = Number(opt.value);
     const team = teamMap[teamID];
+    if (!team) continue;
     if (
       (selectedLeagueOption === 2 && team.IsFBS) ||
       (selectedLeagueOption === 3 && !team.IsFBS)
@@ -614,10 +651,11 @@ export const GetFilteredCFBTeamOptions = (
 export const GetFilteredCFBConferenceOptions = (
   selectedLeagueOption: number,
   cfbConferenceOptions: { label: string; value: string }[],
-  cfbTeams: CollegeTeam[]
+  cfbTeams: CollegeTeam[],
 ) => {
   const optionsMap: any = {};
   const selectedMap: any = {};
+  if (!cfbConferenceOptions || !cfbTeams) return [];
   for (let i = 0; i < cfbConferenceOptions.length; i++) {
     const opt = cfbConferenceOptions[i];
     const confID = Number(opt.value);
@@ -630,6 +668,210 @@ export const GetFilteredCFBConferenceOptions = (
     if (
       (selectedLeagueOption === 2 && team.IsFBS) ||
       (selectedLeagueOption === 3 && !team.IsFBS)
+    ) {
+      const conf = optionsMap[team.ConferenceID];
+      if (!conf || selectedMap[team.ConferenceID]) {
+        continue;
+      }
+      selectedMap[team.ConferenceID] = true;
+      optionsList.push(conf);
+    }
+  }
+  return optionsList;
+};
+
+export const GetBBACollegeStats = (
+  statsView: StatsView,
+  statsType: StatsType,
+  week: number,
+  season: number,
+  cbbPlayerGameStatsMap: Record<number, CBBPlayerStats[]>,
+  cbbPlayerSeasonStatsMap: Record<number, CBBPlayerSeasonStats[]>,
+  cbbTeamGameStatsMap: Record<number, CBBTeamStats[]>,
+  cbbTeamSeasonStatsMap: Record<number, CBBTeamSeasonStats[]>,
+) => {
+  if (statsView === WEEK_VIEW) {
+    if (statsType === PLAYER_VIEW) {
+      const slateOfStats = cbbPlayerGameStatsMap[week] || [];
+      if (slateOfStats.length > 0) {
+        return slateOfStats;
+      }
+      return [];
+    }
+    const slateOfStats = cbbTeamGameStatsMap[week] || [];
+    if (slateOfStats.length > 0) {
+      return slateOfStats;
+    }
+    return [];
+  }
+  if (statsType === PLAYER_VIEW) {
+    return cbbPlayerSeasonStatsMap[season] || [];
+  }
+  return cbbTeamSeasonStatsMap[season] || [];
+};
+
+export const GetBBAProStats = (
+  statsView: StatsView,
+  statsType: StatsType,
+  week: number,
+  season: number,
+  nbaPlayerGameStatsMap: Record<number, NBAPlayerStats[]>,
+  nbaPlayerSeasonStatsMap: Record<number, NBAPlayerSeasonStats[]>,
+  nbaTeamGameStatsMap: Record<number, NBATeamStats[]>,
+  nbaTeamSeasonStatsMap: Record<number, NBATeamSeasonStats[]>,
+) => {
+  if (statsView === WEEK_VIEW) {
+    if (statsType === PLAYER_VIEW) {
+      const slateOfStats = nbaPlayerGameStatsMap[week] || [];
+      if (slateOfStats.length > 0) {
+        return slateOfStats;
+      }
+      return [];
+    }
+    const slateOfStats = nbaTeamGameStatsMap[week] || [];
+    if (slateOfStats.length > 0) {
+      return slateOfStats;
+    }
+    return [];
+  }
+  if (statsType === PLAYER_VIEW) {
+    return nbaPlayerSeasonStatsMap[season] || [];
+  }
+  return nbaTeamSeasonStatsMap[season] || [];
+};
+
+export const useFilteredBasketballStats = ({
+  selectedStats,
+  selectedTeams,
+  selectedConferences,
+  teamMap,
+  playerMap,
+  statsType,
+  selectedLeague,
+  selectedLeagueOption,
+}: {
+  selectedStats: any[];
+  selectedTeams: string[];
+  selectedConferences: string[];
+  teamMap: Record<number, { ConferenceID: number; LeagueID?: number }>;
+  playerMap: Record<number, { Position: string }>;
+  statsType: StatsType;
+  selectedLeague: string;
+  selectedLeagueOption: number;
+}) => {
+  // 1) build Sets once per change
+  const teamSet = useMemo(() => new Set(selectedTeams), [selectedTeams]);
+  const confSet = useMemo(
+    () => new Set(selectedConferences),
+    [selectedConferences],
+  );
+
+  const filtered = useMemo(() => {
+    return selectedStats.filter((stat) => {
+      // 1) Team filter
+      if (teamSet.size > 0) {
+        const tid = stat.TeamID.toString();
+        if (!teamSet.has(tid)) {
+          return false;
+        }
+      }
+
+      // 2) Conference filter
+      if (confSet.size > 0) {
+        const confId = teamMap[stat.TeamID]?.ConferenceID?.toString() ?? "";
+        if (!confSet.has(confId)) {
+          return false;
+        }
+      }
+
+      // 3) Player‐view
+      if (statsType === PLAYER_VIEW) {
+        const id =
+          selectedLeague === SimCBB ? stat.CollegePlayerID : stat.NBAPlayerID;
+        const player = playerMap[id];
+        if (!player) return false;
+        if (selectedLeague === SimNBA) {
+          const team = teamMap[stat.TeamID];
+          if (selectedLeagueOption === 2 && team.LeagueID !== 1) {
+            return false;
+          }
+          if (selectedLeagueOption === 3 && team.LeagueID === 1) {
+            return false;
+          }
+        }
+      }
+
+      if (statsType === TEAM_VIEW) {
+        const id = stat.TeamID;
+        const team = teamMap[id];
+        if (!team) return false;
+        if (selectedLeague === SimNBA) {
+          const team = teamMap[stat.TeamID];
+          if (selectedLeagueOption === 2 && team.LeagueID !== 1) {
+            return false;
+          }
+          if (selectedLeagueOption === 3 && team.LeagueID === 1) {
+            return false;
+          }
+        }
+      }
+
+      // 4) If we get here, we've passed all active filters
+      return true;
+    });
+  }, [
+    selectedStats,
+    teamSet,
+    confSet,
+    teamMap,
+    playerMap,
+    statsType,
+    selectedLeagueOption,
+    selectedLeague,
+  ]);
+
+  return filtered;
+};
+
+export const GetFilteredNBATeamOptions = (
+  selectedLeagueOption: number,
+  nbaTeamOptions: { label: string; value: string }[],
+  teamMap: Record<number, NBATeam>,
+) => {
+  const optionsList = [];
+  for (let i = 0; i < nbaTeamOptions.length; i++) {
+    const opt = nbaTeamOptions[i];
+    const teamID = Number(opt.value);
+    const team = teamMap[teamID];
+    if (
+      (selectedLeagueOption === 2 && team.LeagueID === 1) ||
+      (selectedLeagueOption === 3 && team.LeagueID !== 1)
+    ) {
+      optionsList.push(opt);
+    }
+  }
+  return optionsList;
+};
+
+export const GetFilteredNBAConferenceOptions = (
+  selectedLeagueOption: number,
+  nbaConferenceOptions: { label: string; value: string }[],
+  nbaTeams: NBATeam[],
+) => {
+  const optionsMap: any = {};
+  const selectedMap: any = {};
+  for (let i = 0; i < nbaConferenceOptions.length; i++) {
+    const opt = nbaConferenceOptions[i];
+    const confID = Number(opt.value);
+    optionsMap[confID] = opt;
+  }
+
+  const optionsList = [];
+  for (let i = 0; i < nbaTeams.length; i++) {
+    const team = nbaTeams[i];
+    if (
+      (selectedLeagueOption === 2 && team.LeagueID === 1) ||
+      (selectedLeagueOption === 3 && team.LeagueID !== 1)
     ) {
       const conf = optionsMap[team.ConferenceID];
       if (selectedMap[team.ConferenceID]) {

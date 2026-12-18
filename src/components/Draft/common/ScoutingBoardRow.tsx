@@ -26,7 +26,7 @@ import {
   getOverallGrade,
 } from "./draftHelpers";
 import { Tag } from "../../../_design/Tags";
-import { SimNFL, SimPHL } from "../../../_constants/constants";
+import { SimNBA, SimNFL, SimPHL } from "../../../_constants/constants";
 import { ToggleSwitch } from "../../../_design/Inputs";
 import { isBadFit, isGoodFit } from "../../../_helper/recruitingHelper";
 
@@ -79,6 +79,8 @@ export const ScoutingBoardRow: FC<ScoutingBoardRowProps> = ({
     attributeName: string,
     index: number,
   ) => {
+    if (profile.ID <= 0) return;
+
     const cost = getScoutingCost(attributeName, league);
     const showProperty = getAttributeShowProperty(
       attributeName,
@@ -109,7 +111,7 @@ export const ScoutingBoardRow: FC<ScoutingBoardRowProps> = ({
     );
     const revealed = (profile as any)[showProperty];
     const cost = getScoutingCost(attributeName, league);
-    const canAfford = availablePoints >= cost;
+    const canAfford = profile.ID > 0 && availablePoints >= cost;
 
     return (
       <ScoutingAttributeBox
@@ -331,6 +333,7 @@ export const ScoutingBoardRow: FC<ScoutingBoardRowProps> = ({
         <div className="flex flex-row md:flex-col items-center md:items-center space-x-4 md:space-x-0 md:space-y-2">
           <div className="w-16 h-16 md:w-20 md:h-20 flex items-center justify-center shrink-0">
             <PlayerPicture
+              player={player}
               playerID={picturePlayerId}
               team={pictureTeamId}
               league={collegeLeague}
@@ -398,18 +401,23 @@ export const ScoutingBoardRow: FC<ScoutingBoardRowProps> = ({
           </div>
         </div>
         <div className="md:col-span-2 space-y-3 md:space-y-2 md:items-center md:justify-center md:flex md:flex-col">
-          <Text variant="xs" classes="text-gray-300 text-center md:text-center">
+          <Text
+            variant="small"
+            classes="text-gray-300 text-center md:text-center"
+          >
             Attributes
           </Text>
           <div className="flex flex-col md:flex-row gap-3">
-            <div className="flex flex-row gap-2 justify-center md:justify-start">
+            <div
+              className={`flex flex-row gap-2 justify-center md:justify-start ${scoutableAttributes.length > 6 ? "items-center" : ""}`}
+            >
               <div className="text-center">
                 <Text variant="xs" classes="text-gray-300 text-[10px]">
                   Overall
                 </Text>
-                <div className="min-w-12.5 min-h-12.5 max-w-20 max-h-20 bg-gray-700 border border-gray-600 rounded-sm flex items-center justify-center">
-                  <Text variant="xs" classes="text-green-400 font-bold text-sm">
-                    {getOverallGrade(player)}
+                <div className="min-w-15 min-h-15 max-w-15 max-h-15 bg-gray-700 border border-gray-600 rounded-sm flex items-center justify-center">
+                  <Text variant="small" classes="text-green-400 font-bold">
+                    {getOverallGrade(player, league)}
                   </Text>
                 </div>
               </div>
@@ -439,7 +447,9 @@ export const ScoutingBoardRow: FC<ScoutingBoardRowProps> = ({
               </div>
             </div>
             <div className="flex-1">
-              <div className="grid grid-cols-4 gap-2 md:grid-cols-8 md:gap-1">
+              <div
+                className={`grid grid-cols-4 gap-1 sm:grid-cols-6 space-x-2 space-y-2`}
+              >
                 {scoutableAttributes.map((attributeName, idx) => {
                   return renderScoutingAttributeBox(
                     profile,

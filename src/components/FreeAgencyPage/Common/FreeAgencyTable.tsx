@@ -21,6 +21,7 @@ import {
   League,
   ModalAction,
   OfferAction,
+  PracticeSquad,
   Preferences,
   SimNBA,
   SimNFL,
@@ -43,6 +44,8 @@ import {
   getFAMarketPreference,
 } from "../../../_helper/utilHelper";
 import { useResponsive } from "../../../_hooks/useMobile";
+import { useSimFBAStore } from "../../../context/SimFBAContext";
+import { useAuthStore } from "../../../context/AuthContext";
 
 interface FreeAgentTableProps {
   players: PHLPlayer[] | NFLPlayer[] | NBAPlayer[];
@@ -76,6 +79,7 @@ interface FreeAgentTableProps {
   ) => void;
   league: League;
   currentPage: number;
+  playerType?: string;
 }
 
 export const FreeAgentTable: FC<FreeAgentTableProps> = ({
@@ -90,9 +94,19 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
   handleOfferModal,
   league,
   currentPage,
+  playerType,
 }) => {
-  const { isTablet, isDesktop } = useResponsive();
+  const { currentUser } = useAuthStore();
+  const { isTablet, isDesktop, isUltraWide } = useResponsive();
   const backgroundColor = colorOne;
+  const sortablePlayers = useMemo(
+    () =>
+      players.map((player) => ({
+        ...player,
+        LeadingTeams: offersByPlayer[player.ID]?.length ?? 0,
+      })),
+    [players, offersByPlayer],
+  );
   const rosterColumns = useMemo(() => {
     let columns = [
       { header: "ID", accessor: "ID" },
@@ -103,15 +117,25 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
       { header: "Ovr", accessor: "Overall" },
     ];
 
-    if (league === SimNFL) {
+    if (league === SimNFL && playerType !== PracticeSquad) {
       columns = columns.concat([
         { header: "Pot", accessor: "PotentialGrade" },
         { header: "Prev", accessor: "PreviousTeamID" },
         { header: "Bias", accessor: "FreeAgencyBias" },
       ]);
     }
+    if (league === SimNFL && playerType === PracticeSquad) {
+      columns = columns.concat([
+        { header: "Pot", accessor: "PotentialGrade" },
+        { header: "Team", accessor: "TeamAbbr" },
+      ]);
+    }
 
-    if (league === SimPHL && isDesktop && category === Attributes) {
+    if (
+      league === SimPHL &&
+      (isDesktop || isUltraWide) &&
+      category === Attributes
+    ) {
       columns = columns.concat([
         { header: "Agi", accessor: "Agility" },
         { header: "FO", accessor: "Faceoffs" },
@@ -132,13 +156,16 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
       ]);
     }
 
-    if (league === SimNBA && isDesktop && category === Attributes) {
+    if (
+      league === SimNBA &&
+      (isDesktop || isUltraWide) &&
+      category === Attributes
+    ) {
       columns = [
         { header: "ID", accessor: "ID" },
         { header: "Name", accessor: "LastName" },
         { header: "Pos", accessor: "Position" },
         { header: !isDesktop ? "Arch" : "Archetype", accessor: "Archetype" },
-        { header: "Age", accessor: "Age" },
         { header: "Exp", accessor: "Year" },
         { header: "Ovr", accessor: "Overall" },
       ];
@@ -147,11 +174,12 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
           header: !isDesktop ? "Pot" : "Potential",
           accessor: "PotentialGrade",
         },
-        { header: "Agi", accessor: "Agility" },
-        { header: "Fin", accessor: "InsideShooting" },
-        { header: "SH2", accessor: "MidRangeShooting" },
-        { header: "SH3", accessor: "ThreePointShooting" },
+        { header: "Ins", accessor: "InsideShooting" },
+        { header: "Mid", accessor: "MidRangeShooting" },
+        { header: "3pt", accessor: "ThreePointShooting" },
         { header: "FT", accessor: "Freethrow" },
+        { header: "BIQ", accessor: "BasketballIQ" },
+        { header: "Agi", accessor: "Agility" },
         { header: "BW", accessor: "Ballwork" },
         { header: "Stl", accessor: "Stealing" },
         { header: "RB", accessor: "Rebounding" },
@@ -169,21 +197,26 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
         { header: "Financial", accessor: "FinancialPreference" },
       ]);
     }
-
-    columns.push({ header: "Min. Value", accessor: "MinimumValue" });
-    if (league === SimNFL) {
-      columns.push({ header: "AAV", accessor: "AAV" });
+    if (league === SimNFL && playerType === PracticeSquad) {
+      columns.push({ header: "Contract", accessor: "ContractValue" });
+    } else {
+      columns.push({ header: "Min. Value", accessor: "MinimumValue" });
+      if (league === SimNFL) {
+        columns.push({ header: "AAV", accessor: "AAV" });
+      }
     }
+
     columns.push({ header: "Interest", accessor: "LeadingTeams" });
     columns.push({ header: "Actions", accessor: "actions" });
     return columns;
-  }, [isDesktop, category, league]);
+  }, [isDesktop, category, league, playerType, isUltraWide]);
 
   const NFLRowRenderer = (
     item: NFLPlayer,
     index: number,
     backgroundColor: string,
   ) => {
+    const { proContractMap } = useSimFBAStore();
     const attributes = getNFLAttributes(
       item,
       !isDesktop,
@@ -196,6 +229,14 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
       letter: string;
     }[];
 
+    const contract = (() => {
+      if (playerType !== PracticeSquad) {
+        return null;
+      }
+      if (!proContractMap) return null;
+      return proContractMap[item.ID] || null;
+    })();
+
     const offers = offersByPlayer[item.ID];
     let offerIds: number[] = [];
     let logos: string[] = [];
@@ -205,31 +246,55 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
     }
     const actionVariant = !teamOfferMap[item.ID] ? "success" : "secondary";
     let previousLogo = "";
+    let teamLogo = "";
     if (item.PreviousTeamID > 0) {
       previousLogo = getLogo(SimNFL, item.PreviousTeamID, false);
     }
+    if (item.TeamID > 0) {
+      teamLogo = getLogo(SimNFL, item.TeamID, false);
+    }
+
+    const minimumDaysRemaining = (() => {
+      if (!offers) return 0;
+      if (offers.length === 0) return 0;
+      // If offers consist of waiver offer types, return 0
+      if (
+        offers.every((x) => x instanceof NFLWaiverOffer) ||
+        offers.every((x) => x instanceof PHLWaiverOffer)
+      )
+        return 0;
+      return Math.min(...offers.map((x) => x.Syncs));
+    })();
+
+    const minimumTextClass = (() => {
+      if (minimumDaysRemaining === 0) return "";
+      if (minimumDaysRemaining === 1) return "text-yellow-500";
+      if (minimumDaysRemaining === 2) return "text-orange-500";
+      return "text-red-500";
+    })();
+
+    // Adds a border column to the top & bottom of a row
+    const minimumBorderClass = (() => {
+      if (minimumDaysRemaining === 0) return "dark:border-gray-700 border-t";
+      if (minimumDaysRemaining === 1) return "border-y border-yellow-500";
+      if (minimumDaysRemaining === 2) return "border-y border-orange-500";
+      return "border-y border-red-500";
+    })();
 
     return (
       <div
         key={item.ID}
-        className={`table-row border-b dark:border-gray-700 text-left`}
+        className={`table-row border-b ${minimumBorderClass}`}
         style={{ backgroundColor }}
       >
         {attributes.map((attr, idx) => (
           <TableCell
             key={idx}
-            classes={`360px:max-w-[6em] 380px:max-w-[8em] 430px:max-w-[10em] 
-        text-wrap sm:max-w-full ${
-          category === Attributes && idx === 6
-            ? "text-left"
-            : idx !== 0
-              ? "text-center"
-              : ""
-        }`}
+            classes={`360px:max-w-[6em] 380px:max-w-[8em] 430px:max-w-[10em] text-wrap sm:max-w-full text-start`}
           >
             {attr.label === "Name" ? (
               <span
-                className={`cursor-pointer font-semibold text-left`}
+                className={`cursor-pointer font-semibold ${minimumTextClass}`}
                 onMouseEnter={(e: React.MouseEvent<HTMLSpanElement>) => {
                   (e.target as HTMLElement).style.color = "#fcd53f";
                 }}
@@ -250,16 +315,40 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
           </TableCell>
         ))}
         <TableCell>{item.PotentialGrade}</TableCell>
-        <TableCell>
-          {item.PreviousTeamID > 0 ? (
-            <Logo url={previousLogo} variant="tiny" />
-          ) : (
-            "None"
-          )}
-        </TableCell>
-        <TableCell>{item.FreeAgency}</TableCell>
-        <TableCell>{item.MinimumValue.toFixed(2)}</TableCell>
-        <TableCell>{item.AAV.toFixed(2)}</TableCell>
+        {playerType !== PracticeSquad && (
+          <>
+            <TableCell>
+              {item.PreviousTeamID > 0 ? (
+                <Logo url={previousLogo} variant="tiny" />
+              ) : (
+                "None"
+              )}
+            </TableCell>
+            <TableCell>{item.FreeAgency}</TableCell>
+          </>
+        )}
+        {playerType === PracticeSquad && (
+          <>
+            <TableCell>
+              {item.TeamID > 0 ? (
+                <Logo url={teamLogo} variant="tiny" />
+              ) : (
+                "None"
+              )}
+            </TableCell>
+          </>
+        )}
+        {playerType !== PracticeSquad && (
+          <>
+            <TableCell>{item.MinimumValue.toFixed(2)}</TableCell>
+            <TableCell>{item.AAV.toFixed(2)}</TableCell>
+          </>
+        )}
+        {playerType === PracticeSquad && (
+          <TableCell classes="w-[5em] 430px:w-[10em]">
+            {contract?.ContractValue.toFixed(2)}
+          </TableCell>
+        )}
         <TableCell classes="w-[5em] 430px:w-[10em]">
           <div className="flex flex-row">
             {(!offers || offers.length === 0) && "None"}
@@ -274,9 +363,15 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
             variant={actionVariant}
             size="xs"
             onClick={() => handleOfferModal(FreeAgentOffer, item as NFLPlayer)}
-            disabled={!!teamOfferMap[item.ID]}
+            disabled={
+              !!teamOfferMap[item.ID] || item.TeamID === currentUser?.NFLTeamID
+            }
           >
-            {teamOfferMap[item.ID] ? <ActionLock /> : <Plus />}
+            {teamOfferMap[item.ID] || item.TeamID === currentUser?.NFLTeamID ? (
+              <ActionLock />
+            ) : (
+              <Plus />
+            )}
           </Button>
         </TableCell>
       </div>
@@ -290,7 +385,7 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
   ) => {
     const attributes = getPHLAttributes(
       item,
-      !isDesktop,
+      !isDesktop && !isUltraWide,
       isTablet,
       category!,
       null,
@@ -311,28 +406,44 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
     const disableAddButton =
       !!teamOfferMap[item.ID] || (item.IsAffiliatePlayer && item.Year <= 3);
 
+    const minimumDaysRemaining = (() => {
+      if (!offers) return 0;
+      if (offers.length === 0) return 0;
+      // If offers consist of waiver offer types, return 0
+      if (offers.every((x) => x instanceof PHLWaiverOffer)) return 0;
+      return Math.min(...offers.map((x) => x.Syncs));
+    })();
+
+    const minimumTextClass = (() => {
+      if (minimumDaysRemaining === 0) return "";
+      if (minimumDaysRemaining === 1) return "text-yellow-500";
+      if (minimumDaysRemaining === 2) return "text-orange-500";
+      return "text-red-500";
+    })();
+
+    // Adds a border column to the top & bottom of a row
+    const minimumBorderClass = (() => {
+      if (minimumDaysRemaining === 0) return "dark:border-gray-700 border-t";
+      if (minimumDaysRemaining === 1) return "border-y border-yellow-500";
+      if (minimumDaysRemaining === 2) return "border-y border-orange-500";
+      return "border-y border-red-500";
+    })();
+
     return (
       <div
         key={item.ID}
-        className={`table-row border-b dark:border-gray-700 text-left`}
+        className={`table-row ${minimumBorderClass}`}
         style={{ backgroundColor }}
       >
         <>
           {attributes.map((attr, idx) => (
             <TableCell
               key={idx}
-              classes={`360px:max-w-[6em] 380px:max-w-[8em] 430px:max-w-[10em] 
-        text-wrap sm:max-w-full ${
-          category === Attributes && idx === 6
-            ? "text-left"
-            : idx !== 0
-              ? "text-center"
-              : ""
-        }`}
+              classes={`360px:max-w-[6em] 380px:max-w-[8em] 430px:max-w-[10em] text-wrap sm:max-w-full text-start`}
             >
               {attr.label === "Name" ? (
                 <span
-                  className={`cursor-pointer font-semibold`}
+                  className={`cursor-pointer font-semibold ${minimumTextClass}`}
                   onMouseEnter={(e: React.MouseEvent<HTMLSpanElement>) => {
                     (e.target as HTMLElement).style.color = "#fcd53f";
                   }}
@@ -405,7 +516,11 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
     index: number,
     backgroundColor: string,
   ) => {
-    const attributes = getNBAAttributes(item, !isDesktop, category!) as {
+    const attributes = getNBAAttributes(
+      item,
+      !isDesktop && !isUltraWide,
+      category!,
+    ) as {
       label: string;
       value: number;
       letter: string;
@@ -418,11 +533,33 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
       logos = offers && offerIds.map((id) => getLogo(SimNBA, id, false));
     }
     const actionVariant = !teamOfferMap[item.ID] ? "success" : "secondary";
+    const minimumDaysRemaining = (() => {
+      if (!offers) return 0;
+      if (offers.length === 0) return 0;
+      // If offers consist of waiver offer types, return 0
+      if (offers.every((x) => x instanceof NBAWaiverOffer)) return 0;
+      return Math.min(...offers.map((x) => x.Syncs));
+    })();
+
+    const minimumTextClass = (() => {
+      if (minimumDaysRemaining === 0) return "";
+      if (minimumDaysRemaining === 1) return "text-yellow-500";
+      if (minimumDaysRemaining === 2) return "text-orange-500";
+      return "text-red-500";
+    })();
+
+    // Adds a border column to the top & bottom of a row
+    const minimumBorderClass = (() => {
+      if (minimumDaysRemaining === 0) return "dark:border-gray-700 border-t";
+      if (minimumDaysRemaining === 1) return "border-y border-yellow-500";
+      if (minimumDaysRemaining === 2) return "border-y border-orange-500";
+      return "border-y border-red-500";
+    })();
 
     return (
       <div
         key={item.ID}
-        className={`table-row border-b dark:border-gray-700 text-left`}
+        className={`table-row border-b ${minimumBorderClass}`}
         style={{ backgroundColor }}
       >
         <>
@@ -433,18 +570,11 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
             return (
               <TableCell
                 key={idx}
-                classes={`360px:max-w-[6em] 380px:max-w-[8em] 430px:max-w-[10em] 
-        text-wrap sm:max-w-full ${
-          category === Attributes && idx === 6
-            ? "text-left"
-            : idx !== 0
-              ? "text-center"
-              : ""
-        }`}
+                classes={`360px:max-w-[6em] 380px:max-w-[8em] 430px:max-w-[10em] text-wrap sm:max-w-full text-start`}
               >
                 {attr.label === "Name" ? (
                   <span
-                    className={`cursor-pointer font-semibold text-start`}
+                    className={`cursor-pointer font-semibold text-start ${minimumTextClass}`}
                     onMouseEnter={(e: React.MouseEvent<HTMLSpanElement>) => {
                       (e.target as HTMLElement).style.color = "#fcd53f";
                     }}
@@ -462,8 +592,10 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
             );
           })}
         </>
-        <TableCell>{item.MinimumValue}</TableCell>
-        <TableCell classes="w-[5em] 430px:w-[10em]">
+        <TableCell classes="min-[2561px]:w-[3em]">
+          {item.MinimumValue}
+        </TableCell>
+        <TableCell classes="w-[5em] min-[2561px]:w-[10em] 430px:w-[10em]">
           <div className="flex flex-row">
             {!offers || offers === undefined || (offers.length === 0 && "None")}
             {logos.length > 0 &&
@@ -504,7 +636,7 @@ export const FreeAgentTable: FC<FreeAgentTableProps> = ({
   return (
     <Table
       columns={rosterColumns}
-      data={players}
+      data={sortablePlayers}
       rowRenderer={rowRenderer(league)}
       backgroundColor={backgroundColor}
       team={team}

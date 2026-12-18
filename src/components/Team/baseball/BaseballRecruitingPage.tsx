@@ -1,31 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Border } from "../../../_design/Borders";
 import { Text } from "../../../_design/Typography";
-import { PillButton, ButtonGroup } from "../../../_design/Buttons";
 import { PageContainer } from "../../../_design/Container";
+import {
+  SportBannerAside,
+  SportBannerSections,
+  useSportSectionTab,
+} from "../../Common/SportBanner";
+import { useAuthStore } from "../../../context/AuthContext";
+import { RecruitFinder } from "./Recruiting/RecruitFinder";
 import { SimCollegeBaseball } from "../../../_constants/constants";
 import { getLogo } from "../../../_utility/getLogo";
 import { useSimBaseballStore } from "../../../context/SimBaseballContext";
-import { useAuthStore } from "../../../context/AuthContext";
 import { useModal } from "../../../_hooks/useModal";
 import { BaseballService } from "../../../_services/baseballService";
-import {
-  CollegePoolResponse,
-  PoolPlayer,
-  ScoutingBudget,
-} from "../../../models/baseball/baseballScoutingModels";
-import { usePoolTable } from "./BaseballScouting/usePoolTable";
+import { ScoutingBudget } from "../../../models/baseball/baseballScoutingModels";
 import { PoolPagination } from "./BaseballScouting/PoolPagination";
 import { ScoutingBudgetBar } from "./BaseballScouting/ScoutingBudgetBar";
 import { PlayerModal } from "./PlayerModal";
-import {
-  type ColumnGroup,
-  GroupedTableHeader,
-  PotentialCell,
-} from "./BaseballRosterTable";
 import { useTeamColors } from "../../../_hooks/useTeamColors";
 import { isBrightColor } from "../../../_utility/isBrightColor";
-import { getTextColorBasedOnBg } from "../../../_utility/getBorderClass";
 import type {
   RecruitingState,
   BoardPlayer,
@@ -58,152 +52,16 @@ const getStatusBadgeClasses = (status: string): string => {
 };
 
 // ═══════════════════════════════════════════════
-// Scouted potentials cache
-// ═══════════════════════════════════════════════
-
-interface ScoutedEntry {
-  potentials: Record<string, string | null>;
-  fuzzed: boolean;
-}
-
-// ═══════════════════════════════════════════════
-// Recruiting-specific column groups (use pool API sort keys directly)
-// ═══════════════════════════════════════════════
-
-const RECRUIT_POS_GROUPS: ColumnGroup[] = [
-  {
-    groupLabel: "",
-    columns: [
-      { label: "", sortKey: "" },
-      { label: "Name", sortKey: "lastname" },
-      { label: "Stars", sortKey: "star_rating" },
-      { label: "Area", sortKey: "area" },
-      { label: "B/T", sortKey: "" },
-      { label: "Interest", sortKey: "" },
-      { label: "Competitors", sortKey: "" },
-    ],
-  },
-  {
-    groupLabel: "Potentials",
-    columns: [
-      { label: "Contact", sortKey: "contact_pot" },
-      { label: "Power", sortKey: "power_pot" },
-      { label: "Eye", sortKey: "eye_pot" },
-      { label: "Disc", sortKey: "discipline_pot" },
-      { label: "Speed", sortKey: "speed_pot" },
-      { label: "BaseRun", sortKey: "baserunning_pot" },
-      { label: "FldCatch", sortKey: "fieldcatch_pot" },
-      { label: "FldReact", sortKey: "fieldreact_pot" },
-      { label: "ThrowAcc", sortKey: "throwacc_pot" },
-      { label: "ThrowPow", sortKey: "throwpower_pot" },
-    ],
-  },
-  {
-    groupLabel: "Batting Stats",
-    columns: [
-      { label: "AVG", sortKey: "batting_avg" },
-      { label: "OBP", sortKey: "batting_obp" },
-      { label: "SLG", sortKey: "batting_slg" },
-      { label: "HR", sortKey: "batting_hr" },
-      { label: "RBI", sortKey: "batting_rbi" },
-      { label: "R", sortKey: "batting_runs" },
-      { label: "SB", sortKey: "batting_sb" },
-      { label: "SO", sortKey: "batting_so" },
-    ],
-  },
-  {
-    groupLabel: "Fielding Stats",
-    columns: [
-      { label: "FLD%", sortKey: "fielding_fpct" },
-      { label: "PO", sortKey: "fielding_po" },
-      { label: "A", sortKey: "fielding_a" },
-      { label: "E", sortKey: "fielding_errors" },
-    ],
-  },
-];
-
-const RECRUIT_PITCH_GROUPS: ColumnGroup[] = [
-  {
-    groupLabel: "",
-    columns: [
-      { label: "", sortKey: "" },
-      { label: "Name", sortKey: "lastname" },
-      { label: "Stars", sortKey: "star_rating" },
-      { label: "Area", sortKey: "area" },
-      { label: "Throw", sortKey: "" },
-      { label: "Interest", sortKey: "" },
-      { label: "Competitors", sortKey: "" },
-    ],
-  },
-  {
-    groupLabel: "Potentials",
-    columns: [
-      { label: "Endurance", sortKey: "pendurance_pot" },
-      { label: "Control", sortKey: "pgencontrol_pot" },
-      { label: "Velocity", sortKey: "pthrowpower_pot" },
-      { label: "Sequence", sortKey: "psequencing_pot" },
-    ],
-  },
-  {
-    groupLabel: "Pitching Stats",
-    columns: [
-      { label: "ERA", sortKey: "pitching_era" },
-      { label: "K/9", sortKey: "pitching_k9" },
-      { label: "BB/9", sortKey: "pitching_bb9" },
-      { label: "WHIP", sortKey: "pitching_whip" },
-      { label: "W", sortKey: "pitching_wins" },
-      { label: "SO", sortKey: "pitching_so" },
-      { label: "IP", sortKey: "pitching_ip" },
-    ],
-  },
-  {
-    groupLabel: "Fielding Stats",
-    columns: [
-      { label: "FLD%", sortKey: "fielding_fpct" },
-      { label: "PO", sortKey: "fielding_po" },
-      { label: "A", sortKey: "fielding_a" },
-      { label: "E", sortKey: "fielding_errors" },
-    ],
-  },
-];
-
-// ═══════════════════════════════════════════════
-// Small display components
-// ═══════════════════════════════════════════════
-
-const cell = "px-2 py-1.5";
-
-const StarDisplay = ({ rating }: { rating: number | undefined }) => {
-  if (rating == null) return <span className="text-gray-400">—</span>;
-  return (
-    <>
-      <span className="text-yellow-500">{"★".repeat(rating)}</span>
-      <span className="text-gray-600 dark:text-gray-500">
-        {"★".repeat(5 - rating)}
-      </span>
-    </>
-  );
-};
-
-const StatNum = ({
-  value,
-  decimals = 3,
-}: {
-  value: any;
-  decimals?: number;
-}) => {
-  if (value == null)
-    return <td className={`${cell} text-center text-gray-400`}>—</td>;
-  return (
-    <td className={`${cell} text-center`}>{Number(value).toFixed(decimals)}</td>
-  );
-};
-
-// ═══════════════════════════════════════════════
 // Tabs
 // ═══════════════════════════════════════════════
 
 type Tab = "pool" | "board" | "commitments";
+
+const TABS: ReadonlyArray<readonly [Tab, string]> = [
+  ["pool", "Find recruits"],
+  ["board", "My board"],
+  ["commitments", "Commitments"],
+];
 
 // ═══════════════════════════════════════════════
 // Main page component
@@ -215,13 +73,14 @@ interface BaseballRecruitingPageProps {
 
 export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
   const { enqueueSnackbar } = useSnackbar();
-  const { currentUser } = useAuthStore();
   const { collegeOrganization, seasonContext, allTeams } =
     useSimBaseballStore();
   const orgId = collegeOrganization?.id ?? 0;
   const leagueYearId = seasonContext?.current_league_year_id ?? 0;
 
-  const [activeTab, setActiveTab] = useState<Tab>("pool");
+  const { currentUser } = useAuthStore();
+  // The tab is in the address, beside the finder's search.
+  const [activeTab, setActiveTab] = useSportSectionTab(TABS, "pool");
 
   // ── Team colors ──
   const primaryTeam = useMemo(() => {
@@ -239,63 +98,6 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
   if (isBrightColor(headerColor)) {
     [headerColor, borderColor] = [borderColor, headerColor];
   }
-  const headerTextClass = getTextColorBasedOnBg(headerColor);
-
-  const logo = useMemo(() => {
-    if (!primaryTeam) return "";
-    return getLogo(
-      SimCollegeBaseball,
-      primaryTeam.team_id,
-      currentUser?.IsRetro,
-    );
-  }, [primaryTeam, currentUser?.IsRetro]);
-
-  const pageTitle = useMemo(() => {
-    if (!primaryTeam) return "Recruiting";
-    return `${primaryTeam.team_full_name} Recruiting`;
-  }, [primaryTeam]);
-
-  // ── Server-side pool table (seniors only: age=18 hardcoded) ──
-  const fetcher = useCallback(
-    (params: Record<string, any>) =>
-      BaseballService.GetCollegePool({
-        ...params,
-        viewing_org_id: orgId,
-        league_year_id: leagueYearId,
-        age: 18,
-      }) as Promise<CollegePoolResponse>,
-    [orgId, leagueYearId],
-  );
-  const pool = usePoolTable<PoolPlayer, CollegePoolResponse>(fetcher, {
-    defaultSort: "star_rating",
-    defaultDir: "desc",
-    defaultPerPage: 50,
-  });
-
-  // Default to Position filter on first load
-  useEffect(() => {
-    if (!pool.filters.ptype) pool.setFilter("ptype", "Position");
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ── Pool sort config for GroupedTableHeader (direct pool sort keys) ──
-  const poolSortConfig = useMemo(
-    () => ({ key: pool.sortKey, dir: pool.sortDir }) as const,
-    [pool.sortKey, pool.sortDir],
-  );
-
-  const handlePoolSort = useCallback(
-    (key: string) => pool.setSort(key),
-    [pool.setSort],
-  );
-
-  // ── Filter state ──
-  const filterType = pool.filters.ptype ?? "Position";
-  const showPitchers = filterType === "Pitcher";
-
-  // Column groups based on current filter
-  const poolColumnGroups = showPitchers
-    ? RECRUIT_PITCH_GROUPS
-    : RECRUIT_POS_GROUPS;
 
   // ── Scouting budget ──
   const [budgetRefreshKey, setBudgetRefreshKey] = useState(0);
@@ -325,7 +127,6 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
   // ── Board data ──
   const [boardPlayers, setBoardPlayers] = useState<BoardPlayer[]>([]);
   const [boardLoading, setBoardLoading] = useState(false);
-  const [boardPlayerIds, setBoardPlayerIds] = useState<Set<number>>(new Set());
   const loadBoard = useCallback(() => {
     if (!orgId || !leagueYearId) return;
     setBoardLoading(true);
@@ -333,11 +134,6 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
       .then((r) => {
         const players = r.players ?? [];
         setBoardPlayers(players);
-        setBoardPlayerIds(
-          new Set(
-            players.filter((bp) => bp.on_board).map((bp) => bp.player_id),
-          ),
-        );
       })
       .catch((err) => {
         console.error(
@@ -347,7 +143,6 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
           err?.status,
         );
         setBoardPlayers([]);
-        setBoardPlayerIds(new Set());
       })
       .finally(() => setBoardLoading(false));
   }, [orgId, leagueYearId]);
@@ -361,29 +156,6 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
     if (activeTab === "board") loadBoard();
   }, [activeTab, loadBoard]);
 
-  const handleAddToBoard = useCallback(
-    async (playerId: number) => {
-      try {
-        await BaseballService.AddToBoard({
-          org_id: orgId,
-          league_year_id: leagueYearId,
-          player_id: playerId,
-        });
-        setBoardPlayerIds((prev) => new Set(prev).add(playerId));
-        loadBoard();
-        enqueueSnackbar("Added to board", {
-          variant: "success",
-          autoHideDuration: 2000,
-        });
-      } catch (err: any) {
-        enqueueSnackbar(err?.message || "Failed to add to board", {
-          variant: "error",
-        });
-      }
-    },
-    [orgId, leagueYearId, loadBoard, enqueueSnackbar],
-  );
-
   const handleRemoveFromBoard = useCallback(
     async (playerId: number) => {
       try {
@@ -391,11 +163,6 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
           org_id: orgId,
           league_year_id: leagueYearId,
           player_id: playerId,
-        });
-        setBoardPlayerIds((prev) => {
-          const next = new Set(prev);
-          next.delete(playerId);
-          return next;
         });
         setBoardPlayers((prev) => prev.filter((p) => p.player_id !== playerId));
         enqueueSnackbar("Removed from board", {
@@ -411,66 +178,12 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
     [orgId, leagueYearId, enqueueSnackbar],
   );
 
-  // ── Scouted potentials cache ──
-  const [scoutedCache, setScoutedCache] = useState<Map<number, ScoutedEntry>>(
-    new Map(),
-  );
-  const cacheLoadedRef = useRef(false);
-
-  const cachePlayerScouting = useCallback(
-    (playerId: number) => {
-      if (!orgId || !leagueYearId) return;
-      BaseballService.GetScoutedPlayer(playerId, orgId, leagueYearId)
-        .then((data) => {
-          if (
-            data.potentials &&
-            Object.values(data.potentials).some((v) => v != null && v !== "?")
-          ) {
-            const preciseUnlocked =
-              data.visibility_context?.potentials_precise ||
-              data.visibility?.unlocked?.includes(
-                "recruit_potential_precise",
-              ) ||
-              data.visibility?.unlocked?.includes("college_potential_precise");
-            const fuzzed = !preciseUnlocked;
-            setScoutedCache((prev) => {
-              const next = new Map(prev);
-              next.set(playerId, { potentials: data.potentials!, fuzzed });
-              return next;
-            });
-          }
-        })
-        .catch(() => {});
-    },
-    [orgId, leagueYearId],
-  );
-
-  // Pre-populate cache for board players on load
-  useEffect(() => {
-    if (
-      !orgId ||
-      !leagueYearId ||
-      boardPlayerIds.size === 0 ||
-      cacheLoadedRef.current
-    )
-      return;
-    cacheLoadedRef.current = true;
-    boardPlayerIds.forEach((pid) => cachePlayerScouting(pid));
-  }, [orgId, leagueYearId, boardPlayerIds, cachePlayerScouting]);
-
-  // Refresh cache for current player when modal closes (may have just scouted)
+  // The finder reads its rows again when the window closes: a scouting
+  // action may have uncovered a recruit's potentials.
   const handleScoutingModalClose = useCallback(() => {
     scoutingModal.handleCloseModal();
-    if (selectedPlayerId > 0) {
-      cachePlayerScouting(selectedPlayerId);
-    }
     setBudgetRefreshKey((k) => k + 1);
-  }, [
-    scoutingModal,
-    selectedPlayerId,
-    cachePlayerScouting,
-    setBudgetRefreshKey,
-  ]);
+  }, [scoutingModal]);
 
   // ── Investment data ──
   const [investState, setInvestState] =
@@ -581,6 +294,10 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
   const [commitmentsPage, setCommitmentsPage] = useState(1);
   const [commitmentsTotalPages, setCommitmentsTotalPages] = useState(0);
   const [commitmentsLoading, setCommitmentsLoading] = useState(false);
+  // Client-side sort of the current commitments page. null = server order (Week Committed).
+  const [commitmentSort, setCommitmentSort] = useState<
+    { key: "name" | "stars" | "week" | "points"; dir: "asc" | "desc" } | null
+  >(null);
 
   const loadCommitments = useCallback(() => {
     if (!leagueYearId) return;
@@ -602,20 +319,56 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
     if (activeTab === "commitments") loadCommitments();
   }, [activeTab, loadCommitments]);
 
-  const orgAbbrev = collegeOrganization?.org_abbrev ?? "";
+  // Sort the current commitments page client-side (backend has no sort param).
+  const sortedCommitments = useMemo(() => {
+    if (!commitmentSort) return commitments;
+    const { key, dir } = commitmentSort;
+    const mult = dir === "asc" ? 1 : -1;
+    const valueOf = (c: Commitment): number | string => {
+      switch (key) {
+        case "name": return c.player_name;
+        case "stars": return c.star_rating;
+        case "week": return c.week_committed;
+        case "points": return c.points_total;
+      }
+    };
+    return [...commitments].sort((a, b) => {
+      const av = valueOf(a);
+      const bv = valueOf(b);
+      if (typeof av === "string" || typeof bv === "string") {
+        return String(av).localeCompare(String(bv)) * mult;
+      }
+      return (av - bv) * mult;
+    });
+  }, [commitments, commitmentSort]);
 
-  // Lookup map so pool rows can show board-level data (interest, competitors)
-  const boardPlayerMap = useMemo(() => {
-    const map = new Map<number, BoardPlayer>();
-    boardPlayers.forEach((bp) => map.set(bp.player_id, bp));
-    return map;
-  }, [boardPlayers]);
+  const toggleCommitmentSort = useCallback(
+    (key: "name" | "stars" | "week" | "points") => {
+      setCommitmentSort((prev) =>
+        prev?.key === key
+          ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+          // Stars/Week/Points are most useful high-to-low first; Name ascending.
+          : { key, dir: key === "name" ? "asc" : "desc" },
+      );
+    },
+    [],
+  );
 
   // Build competitor list, prepending own team when the org has invested,
   // sorted alphabetically by team name
   const teamNameMap = useMemo(() => {
     const m = new Map<number, string>();
     allTeams.forEach((t) => m.set(t.team_id, t.team_full_name));
+    return m;
+  }, [allTeams]);
+
+  // Commitments only carry org_id, but college logos/names are keyed by
+  // team_id. College orgs have a single team (team_level 3).
+  const collegeTeamIdByOrgId = useMemo(() => {
+    const m = new Map<number, number>();
+    allTeams.forEach((t) => {
+      if (t.org_id != null && t.team_level === 3) m.set(t.org_id, t.team_id);
+    });
     return m;
   }, [allTeams]);
 
@@ -645,270 +398,11 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
     return base;
   };
 
-  // ── Pool board-data cells (interest + competitors) ──
-  const renderBoardCells = (playerId: number) => {
-    const bp = boardPlayerMap.get(playerId);
-    return (
-      <>
-        <td className={`${cell} text-center`}>
-          {bp ? (
-            <span
-              className={`px-1.5 py-0.5 text-xs rounded-full ${
-                bp.interest_gauge === "Very High"
-                  ? "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300"
-                  : bp.interest_gauge === "High"
-                    ? "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300"
-                    : bp.interest_gauge === "Medium"
-                      ? "bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300"
-                      : "bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400"
-              }`}
-            >
-              {bp.interest_gauge}
-            </span>
-          ) : (
-            <span className="text-gray-500">—</span>
-          )}
-        </td>
-        <td className={`${cell} text-center`}>
-          {(() => {
-            const cIds = bp
-              ? getCompetitorIds(bp.competitor_team_ids, bp.your_points > 0)
-              : [];
-            return cIds.length > 0 ? (
-              <div className="flex items-center justify-center gap-0.5 flex-wrap">
-                {cIds.map((tid) => (
-                  <img
-                    key={tid}
-                    src={getLogo(SimCollegeBaseball, tid, false)}
-                    alt=""
-                    className="w-4 h-4 object-contain"
-                  />
-                ))}
-              </div>
-            ) : (
-              <span className="text-gray-500">—</span>
-            );
-          })()}
-        </td>
-      </>
-    );
-  };
-
-  // ── Pool row renderers ──
-
-  // Helper: get potential value from scouted cache or fall back to pool data
-  const getPot = (
-    pp: PoolPlayer,
-    key: string,
-  ): { pot: string | null; fuzzed: boolean } => {
-    const cached = scoutedCache.get(pp.id);
-    if (cached) {
-      const val = cached.potentials[key] ?? null;
-      if (val && val !== "?") return { pot: val, fuzzed: cached.fuzzed };
-    }
-    return { pot: pp[key] ?? null, fuzzed: false };
-  };
-
-  const renderPosRow = (pp: PoolPlayer) => {
-    const onBoard = boardPlayerIds.has(pp.id);
-    return (
-      <tr
-        key={pp.id}
-        className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
-        onClick={() => openScoutingModal(pp.id)}
-      >
-        <td
-          className={`${cell} text-center`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            className={`w-6 h-6 rounded-sm text-xs font-bold transition-colors ${
-              onBoard
-                ? "bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 dark:hover:text-red-400"
-                : "bg-gray-100 dark:bg-gray-700 text-gray-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-600 dark:hover:text-blue-400"
-            }`}
-            title={onBoard ? "Remove from board" : "Add to board"}
-            onClick={() =>
-              onBoard ? handleRemoveFromBoard(pp.id) : handleAddToBoard(pp.id)
-            }
-          >
-            {onBoard ? "★" : "+"}
-          </button>
-        </td>
-        <td
-          className={`${cell} font-medium whitespace-nowrap sticky left-10 bg-white dark:bg-gray-800 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]`}
-        >
-          {pp.firstname} {pp.lastname}
-        </td>
-        <td className={`${cell} text-center`}>
-          <StarDisplay rating={pp.star_rating} />
-        </td>
-        <td className={`${cell} text-center`}>{pp.area}</td>
-        <td className={`${cell} text-center`}>
-          {pp.bat_hand}/{pp.pitch_hand}
-        </td>
-        {renderBoardCells(pp.id)}
-        {(() => {
-          const p = getPot(pp, "contact_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "power_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "eye_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "discipline_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "speed_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "baserunning_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "fieldcatch_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "fieldreact_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "throwacc_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "throwpower_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        <StatNum value={pp.generated_stats?.batting?.avg} decimals={3} />
-        <StatNum value={pp.generated_stats?.batting?.obp} decimals={3} />
-        <StatNum value={pp.generated_stats?.batting?.slg} decimals={3} />
-        <StatNum value={pp.generated_stats?.batting?.home_runs} decimals={0} />
-        <StatNum value={pp.generated_stats?.batting?.rbi} decimals={0} />
-        <StatNum value={pp.generated_stats?.batting?.runs} decimals={0} />
-        <StatNum
-          value={pp.generated_stats?.batting?.stolen_bases}
-          decimals={0}
-        />
-        <StatNum value={pp.generated_stats?.batting?.strikeouts} decimals={0} />
-        <StatNum
-          value={pp.generated_stats?.fielding?.fielding_pct}
-          decimals={3}
-        />
-        <StatNum value={pp.generated_stats?.fielding?.putouts} decimals={0} />
-        <StatNum value={pp.generated_stats?.fielding?.assists} decimals={0} />
-        <StatNum value={pp.generated_stats?.fielding?.errors} decimals={0} />
-      </tr>
-    );
-  };
-
-  const renderPitchRow = (pp: PoolPlayer) => {
-    const onBoard = boardPlayerIds.has(pp.id);
-    return (
-      <tr
-        key={pp.id}
-        className="border-b dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
-        onClick={() => openScoutingModal(pp.id)}
-      >
-        <td
-          className={`${cell} text-center`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            className={`w-6 h-6 rounded-sm text-xs font-bold transition-colors ${
-              onBoard
-                ? "bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 dark:hover:text-red-400"
-                : "bg-gray-100 dark:bg-gray-700 text-gray-400 hover:bg-blue-100 dark:hover:bg-blue-900/40 hover:text-blue-600 dark:hover:text-blue-400"
-            }`}
-            title={onBoard ? "Remove from board" : "Add to board"}
-            onClick={() =>
-              onBoard ? handleRemoveFromBoard(pp.id) : handleAddToBoard(pp.id)
-            }
-          >
-            {onBoard ? "★" : "+"}
-          </button>
-        </td>
-        <td
-          className={`${cell} font-medium whitespace-nowrap sticky left-10 bg-white dark:bg-gray-800 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.08)]`}
-        >
-          {pp.firstname} {pp.lastname}
-        </td>
-        <td className={`${cell} text-center`}>
-          <StarDisplay rating={pp.star_rating} />
-        </td>
-        <td className={`${cell} text-center`}>{pp.area}</td>
-        <td className={`${cell} text-center`}>{pp.pitch_hand}</td>
-        {renderBoardCells(pp.id)}
-        {(() => {
-          const p = getPot(pp, "pendurance_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "pgencontrol_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "pthrowpower_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        {(() => {
-          const p = getPot(pp, "psequencing_pot");
-          return <PotentialCell pot={p.pot} isFuzzed={p.fuzzed} />;
-        })()}
-        <StatNum value={pp.generated_stats?.pitching?.era} decimals={2} />
-        <StatNum value={pp.generated_stats?.pitching?.k_per_9} decimals={1} />
-        <StatNum value={pp.generated_stats?.pitching?.bb_per_9} decimals={1} />
-        <StatNum value={pp.generated_stats?.pitching?.whip} decimals={2} />
-        <StatNum value={pp.generated_stats?.pitching?.wins} decimals={0} />
-        <StatNum
-          value={pp.generated_stats?.pitching?.strikeouts}
-          decimals={0}
-        />
-        <StatNum
-          value={pp.generated_stats?.pitching?.innings_pitched}
-          decimals={1}
-        />
-        <StatNum
-          value={pp.generated_stats?.fielding?.fielding_pct}
-          decimals={3}
-        />
-        <StatNum value={pp.generated_stats?.fielding?.putouts} decimals={0} />
-        <StatNum value={pp.generated_stats?.fielding?.assists} decimals={0} />
-        <StatNum value={pp.generated_stats?.fielding?.errors} decimals={0} />
-      </tr>
-    );
-  };
-
   return (
     <PageContainer>
       <div className="flex-col w-[95vw] sm:w-[90vw] md:w-full md:mb-6 px-2">
-        {/* Team-colored header */}
-        <div
-          className={`flex items-center gap-3 mb-2 flex-wrap rounded-t-lg px-4 py-2 ${headerTextClass}`}
-          style={{
-            backgroundColor: headerColor,
-            borderBottom: `3px solid ${borderColor}`,
-          }}
-        >
-          {logo && (
-            <img
-              src={logo}
-              className="w-10 h-10 object-contain"
-              alt={orgAbbrev}
-            />
-          )}
-          <Text variant="h4" classes={headerTextClass}>
-            {pageTitle}
-          </Text>
-          <div className="ml-auto">
+        {/* The page's controls sit on the banner; the banner names the page. */}
+        <SportBannerAside>
             {orgId > 0 && leagueYearId > 0 && (
               <ScoutingBudgetBar
                 orgId={orgId}
@@ -917,8 +411,7 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
                 refreshKey={budgetRefreshKey}
               />
             )}
-          </div>
-        </div>
+        </SportBannerAside>
 
         {/* Recruiting Status Banner */}
         {recruitingState && (
@@ -939,177 +432,26 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
           </div>
         )}
 
-        {/* Tab Selector + Filters */}
-        <Border
-          classes="p-4 mb-2"
-          styles={{ borderTop: `3px solid ${headerColor}` }}
-        >
-          <div className="mb-4">
-            <ButtonGroup>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={activeTab === "pool"}
-                onClick={() => setActiveTab("pool")}
-              >
-                <Text variant="small">Scouting Pool</Text>
-              </PillButton>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={activeTab === "board"}
-                onClick={() => setActiveTab("board")}
-              >
-                <Text variant="small">My Board</Text>
-              </PillButton>
-              <PillButton
-                variant="primaryOutline"
-                isSelected={activeTab === "commitments"}
-                onClick={() => setActiveTab("commitments")}
-              >
-                <Text variant="small">Commitments</Text>
-              </PillButton>
-            </ButtonGroup>
-          </div>
+        <SportBannerSections tabs={TABS} value={activeTab} onChange={setActiveTab} />
 
-          {/* Pool tab filters */}
-          {activeTab === "pool" && (
-            <>
-              {/* Player Type */}
-              <div className="mb-3">
-                <Text variant="small" classes="font-semibold mb-1">
-                  Player Type
-                </Text>
-                <ButtonGroup>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={pool.filters.ptype === "Position"}
-                    onClick={() => pool.setFilter("ptype", "Position")}
-                  >
-                    <Text variant="small">Position</Text>
-                  </PillButton>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={pool.filters.ptype === "Pitcher"}
-                    onClick={() => pool.setFilter("ptype", "Pitcher")}
-                  >
-                    <Text variant="small">Pitcher</Text>
-                  </PillButton>
-                </ButtonGroup>
-              </div>
+        {activeTab === "pool" && (
+          <RecruitFinder
+            orgId={orgId}
+            leagueYearId={leagueYearId}
+            ownTeamId={primaryTeam?.team_id}
+            username={currentUser?.username}
+            refreshKey={budgetRefreshKey}
+            onOpenPlayer={openScoutingModal}
+            onBoardChanged={loadBoard}
+          />
+        )}
 
-              {/* Star Rating */}
-              <div className="mb-3">
-                <Text variant="small" classes="font-semibold mb-1">
-                  Star Rating
-                </Text>
-                <ButtonGroup>
-                  <PillButton
-                    variant="primaryOutline"
-                    isSelected={!pool.filters.star_rating}
-                    onClick={() => pool.setFilter("star_rating", undefined)}
-                  >
-                    <Text variant="small">All</Text>
-                  </PillButton>
-                  {[5, 4, 3, 2, 1].map((s) => (
-                    <PillButton
-                      key={s}
-                      variant="primaryOutline"
-                      isSelected={pool.filters.star_rating === s}
-                      onClick={() => pool.setFilter("star_rating", s)}
-                    >
-                      <Text variant="small">{s}-Star</Text>
-                    </PillButton>
-                  ))}
-                </ButtonGroup>
-              </div>
-
-              {/* Search + Area + Count */}
-              <div className="flex items-center gap-3 flex-wrap">
-                <input
-                  type="text"
-                  value={pool.search}
-                  onChange={(e) => pool.setSearch(e.target.value)}
-                  placeholder="Search player..."
-                  className="text-sm border rounded-sm px-2 py-1 w-48 dark:bg-gray-700 dark:border-gray-600"
-                />
-                <input
-                  type="text"
-                  value={pool.filters.area ?? ""}
-                  onChange={(e) =>
-                    pool.setFilter("area", e.target.value || undefined)
-                  }
-                  placeholder="Filter by area..."
-                  className="text-sm border rounded-sm px-2 py-1 w-40 dark:bg-gray-700 dark:border-gray-600"
-                />
-                <Text
-                  variant="small"
-                  classes="text-gray-500 dark:text-gray-400"
-                >
-                  {pool.totalCount} seniors
-                </Text>
-              </div>
-            </>
-          )}
-        </Border>
-
-        {/* Content Area */}
+        {/* The board and the commitments list */}
+        {activeTab !== "pool" && (
         <Border
           classes="p-4"
           styles={{ borderTop: `3px solid ${headerColor}` }}
         >
-          {/* ── Pool Tab ── */}
-          {activeTab === "pool" && (
-            <>
-              {pool.isLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Text
-                    variant="body"
-                    classes="text-gray-500 dark:text-gray-400"
-                  >
-                    Loading recruits...
-                  </Text>
-                </div>
-              ) : pool.error ? (
-                <div className="flex items-center justify-center py-12">
-                  <Text
-                    variant="body"
-                    classes="text-gray-500 dark:text-gray-400"
-                  >
-                    Recruiting data is not yet available.
-                  </Text>
-                </div>
-              ) : pool.data.length === 0 ? (
-                <Text
-                  variant="body-small"
-                  classes="text-gray-500 dark:text-gray-400"
-                >
-                  No recruits found.
-                </Text>
-              ) : (
-                <>
-                  <div className="baseball-table-wrapper overflow-x-auto max-h-[70vh] overflow-y-auto">
-                    <table className="w-full text-sm text-left">
-                      <GroupedTableHeader
-                        groups={poolColumnGroups}
-                        sortConfig={poolSortConfig}
-                        onSort={handlePoolSort}
-                      />
-                      <tbody>
-                        {pool.data.map((pp) =>
-                          showPitchers ? renderPitchRow(pp) : renderPosRow(pp),
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                  <PoolPagination
-                    page={pool.page}
-                    totalPages={pool.totalPages}
-                    onPageChange={pool.setPage}
-                  />
-                </>
-              )}
-            </>
-          )}
-
           {/* ── Board Tab ── */}
           {activeTab === "board" && (
             <>
@@ -1302,7 +644,8 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
                                             tid,
                                             false,
                                           )}
-                                          alt=""
+                                          alt={teamNameMap.get(tid) ?? ""}
+                                          title={teamNameMap.get(tid) ?? ""}
                                           className="w-5 h-5 object-contain"
                                         />
                                       ))}
@@ -1382,17 +725,55 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="border-b border-gray-700 bg-gray-50 dark:bg-gray-700">
-                          <th className={th}>Player</th>
-                          <th className={th}>School</th>
-                          <th className={th}>Competitors</th>
-                          <th className={th}>Stars</th>
-                          <th className={th}>Type</th>
-                          <th className={th}>Week</th>
-                          <th className={th}>Points</th>
+                          {(() => {
+                            const sortArrow = (
+                              key: "name" | "stars" | "week" | "points",
+                            ) =>
+                              commitmentSort?.key === key
+                                ? commitmentSort.dir === "asc"
+                                  ? " ▲"
+                                  : " ▼"
+                                : "";
+                            const sortableTh = `${th} cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-gray-600`;
+                            return (
+                              <>
+                                <th
+                                  className={sortableTh}
+                                  onClick={() => toggleCommitmentSort("name")}
+                                >
+                                  Player{sortArrow("name")}
+                                </th>
+                                <th className={th}>School</th>
+                                <th className={th}>Competitors</th>
+                                <th
+                                  className={sortableTh}
+                                  onClick={() => toggleCommitmentSort("stars")}
+                                >
+                                  Stars{sortArrow("stars")}
+                                </th>
+                                <th className={th}>Type</th>
+                                <th
+                                  className={sortableTh}
+                                  onClick={() => toggleCommitmentSort("week")}
+                                >
+                                  Week{sortArrow("week")}
+                                </th>
+                                <th
+                                  className={sortableTh}
+                                  onClick={() => toggleCommitmentSort("points")}
+                                >
+                                  Points{sortArrow("points")}
+                                </th>
+                              </>
+                            );
+                          })()}
                         </tr>
                       </thead>
                       <tbody>
-                        {commitments.map((c) => (
+                        {sortedCommitments.map((c) => {
+                          const committedTeamId =
+                            collegeTeamIdByOrgId.get(c.org_id) ?? 0;
+                          return (
                           <tr
                             key={c.player_id}
                             className="border-b border-gray-800 hover:bg-gray-700/30"
@@ -1405,10 +786,14 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
                                 <img
                                   src={getLogo(
                                     SimCollegeBaseball,
-                                    c.org_id,
+                                    committedTeamId,
                                     false,
                                   )}
                                   alt={c.org_abbrev}
+                                  title={
+                                    teamNameMap.get(committedTeamId) ??
+                                    c.org_abbrev
+                                  }
                                   className="w-5 h-5 object-contain"
                                 />
                                 {c.org_abbrev}
@@ -1433,7 +818,8 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
                                           tid,
                                           false,
                                         )}
-                                        alt=""
+                                        alt={teamNameMap.get(tid) ?? ""}
+                                        title={teamNameMap.get(tid) ?? ""}
                                         className="w-5 h-5 object-contain"
                                       />
                                     ))}
@@ -1457,7 +843,8 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
                             <td className={td}>{c.week_committed}</td>
                             <td className={td}>{c.points_total}</td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1471,6 +858,7 @@ export const BaseballRecruitingPage = (_props: BaseballRecruitingPageProps) => {
             </>
           )}
         </Border>
+        )}
       </div>
 
       {/* Scouting Modal */}

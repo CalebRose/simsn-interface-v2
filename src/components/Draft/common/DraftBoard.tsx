@@ -26,7 +26,7 @@ import {
   getLeagueConstant,
   isNFLLeague,
 } from "./types";
-import { getOverallGrade } from "./draftHelpers";
+import { getOverallGrade, getGradeValue } from "./draftHelpers";
 import { DraftablePlayer } from "../../../models/hockeyModels";
 import {
   DrafteeInfoType,
@@ -35,6 +35,7 @@ import {
   ModalAction,
   SimPHL,
   SimNFL,
+  DraftAgeOptions,
 } from "../../../_constants/constants";
 import { isBadFit, isGoodFit } from "../../../_helper/recruitingHelper";
 
@@ -75,10 +76,12 @@ export const DraftBoard: FC<DraftBoardProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPositions, setSelectedPositions] = useState<string[]>([]);
+  const [selectedAges, setSelectedAges] = useState<string[]>([]);
   const [selectedArchetype, setSelectedArchetype] = useState<string>("");
   const [selectedCollege, setSelectedCollege] = useState<string>("");
 
   const positions = useMemo(() => getPositionsByLeague(league), [league]);
+  const ages = useMemo(() => DraftAgeOptions, []);
 
   const archetypes = useMemo(() => {
     const uniqueArchetypes = new Set(
@@ -124,10 +127,34 @@ export const DraftBoard: FC<DraftBoardProps> = ({
         return false;
       }
 
+      if (
+        selectedAges.length > 0 &&
+        !selectedAges.includes(player.Age.toString())
+      ) {
+        return false;
+      }
+
       return true;
     });
 
-    return filtered;
+    return [...filtered].sort((a, b) => {
+      const gradeA = getOverallGrade(a, league);
+      const gradeB = getOverallGrade(b, league);
+      const gradeValA = getGradeValue(gradeA);
+      const gradeValB = getGradeValue(gradeB);
+
+      if (gradeValB !== gradeValA) {
+        return gradeValB - gradeValA;
+      }
+      const overallA = (a as any).Overall || 0;
+      const overallB = (b as any).Overall || 0;
+      if (overallB !== overallA) {
+        return overallB - overallA;
+      }
+      const ageA = a.Age || 0;
+      const ageB = b.Age || 0;
+      return ageB - ageA;
+    });
   }, [
     draftees,
     draftedPlayerIds,
@@ -135,6 +162,7 @@ export const DraftBoard: FC<DraftBoardProps> = ({
     selectedPositions,
     selectedArchetype,
     selectedCollege,
+    selectedAges,
     league,
   ]);
 
@@ -164,6 +192,21 @@ export const DraftBoard: FC<DraftBoardProps> = ({
         { header: "Actions", accessor: "actions" },
       ];
     }
+    if (league === SimNFL) {
+      return [
+        { header: "Rank", accessor: "rank" },
+        { header: "Player", accessor: "LastName" },
+        { header: "Position", accessor: "Position" },
+        { header: "Archetype", accessor: "Archetype" },
+        { header: "College", accessor: "College" },
+        { header: "Age", accessor: "Age" },
+        { header: "Height", accessor: "Height" },
+        { header: "Weight", accessor: "Weight" },
+        { header: "Overall", accessor: "OverallGrade" },
+        { header: "Scheme Fit", accessor: "SchemeFit" },
+        { header: "Actions", accessor: "actions" },
+      ];
+    }
     return [
       { header: "Rank", accessor: "rank" },
       { header: "Player", accessor: "LastName" },
@@ -174,7 +217,6 @@ export const DraftBoard: FC<DraftBoardProps> = ({
       { header: "Height", accessor: "Height" },
       { header: "Weight", accessor: "Weight" },
       { header: "Overall", accessor: "OverallGrade" },
-      { header: "Scheme Fit", accessor: "SchemeFit" },
       { header: "Actions", accessor: "actions" },
     ];
   }, [league]);
@@ -185,7 +227,7 @@ export const DraftBoard: FC<DraftBoardProps> = ({
     rowBackgroundColor: string,
   ) => {
     const isScouted = scoutedPlayerIds.has(player.ID);
-    const overallGrade = getOverallGrade(player);
+    const overallGrade = getOverallGrade(player, league);
     const playerCollege = getPlayerCollege(player, league);
     const isGoodOffensiveHCKFit = (() => {
       if (!player || !offensiveSystemsInformation) return false;
@@ -336,7 +378,7 @@ export const DraftBoard: FC<DraftBoardProps> = ({
 
     return (
       <div
-        className="table-row border-b border-gray-800 hover:bg-gray-800/50 transition-colors text-left"
+        className="table-row border-b border-gray-800 hover:bg-gray-800/50 transition-colors text-start"
         style={{ backgroundColor: rowBackgroundColor }}
       >
         <TableCell classes="py-2 px-1 sm:px-3">
@@ -384,22 +426,22 @@ export const DraftBoard: FC<DraftBoardProps> = ({
             {playerCollege}
           </Text>
         </TableCell>
-        <TableCell classes="text-center py-2 px-1 sm:px-3">
+        <TableCell classes="text-start py-2 px-1 sm:px-3">
           <Text variant="small" classes="text-gray-300">
             {player.Age}
           </Text>
         </TableCell>
-        <TableCell classes="text-center py-2 px-1 sm:px-3">
+        <TableCell classes="text-start py-2 px-1 sm:px-3">
           <Text variant="small" classes="text-gray-300">
             {formatPlayerHeight(player.Height, league)}
           </Text>
         </TableCell>
-        <TableCell classes="text-center py-2 px-1 sm:px-3">
+        <TableCell classes="text-start py-2 px-1 sm:px-3">
           <Text variant="small" classes="text-gray-300">
             {player.Weight} lbs
           </Text>
         </TableCell>
-        <TableCell classes="text-center py-2 px-1 sm:px-3">
+        <TableCell classes="text-start py-2 px-1 sm:px-3">
           <Text
             variant="small"
             classes={`font-bold ${getGradeColor(overallGrade)}`}
@@ -408,61 +450,55 @@ export const DraftBoard: FC<DraftBoardProps> = ({
           </Text>
         </TableCell>
         {league === SimPHL && (
-          <TableCell classes="text-center py-2 px-1 sm:px-3">
+          <TableCell classes="justify-start py-2 px-1 sm:px-3">
             <>
               {isGoodOffensiveHCKFit && (
-                <CheckCircle
-                  textColorClass={`w-full text-center ${TextGreen}`}
-                />
+                <CheckCircle textColorClass={`text-start ${TextGreen}`} />
               )}
               {isBadOffensiveHCKFit && (
-                <CrossCircle textColorClass="w-full text-center text-red-500" />
+                <CrossCircle textColorClass="text-start text-red-500" />
               )}
               {!isGoodOffensiveHCKFit && !isBadOffensiveHCKFit && (
-                <DashCircle textColorClass="w-full text-center text-gray-500" />
+                <DashCircle textColorClass="text-start text-gray-500" />
               )}
             </>
           </TableCell>
         )}
         {league === SimPHL && (
-          <TableCell classes="text-center py-2 px-1 sm:px-3">
+          <TableCell classes="justify-start py-2 px-1 sm:px-3">
             <>
               {isGoodDefensiveHCKFit && (
-                <CheckCircle
-                  textColorClass={`w-full text-center ${TextGreen}`}
-                />
+                <CheckCircle textColorClass={`text-start ${TextGreen}`} />
               )}
               {isBadDefensiveHCKFit && (
-                <CrossCircle textColorClass="w-full text-center text-red-500" />
+                <CrossCircle textColorClass="text-start text-red-500" />
               )}
               {!isGoodDefensiveHCKFit && !isBadDefensiveHCKFit && (
-                <DashCircle textColorClass="w-full text-center text-gray-500" />
+                <DashCircle textColorClass="text-start text-gray-500" />
               )}
             </>
           </TableCell>
         )}
         {league === SimNFL && (
           <>
-            <TableCell classes="text-center py-2 px-1 sm:px-3">
+            <TableCell classes="text-start py-2 px-1 sm:px-3">
               <>
                 {isGoodFBFit && (
-                  <CheckCircle
-                    textColorClass={`w-full text-center ${TextGreen}`}
-                  />
+                  <CheckCircle textColorClass={`text-start ${TextGreen}`} />
                 )}
                 {isBadFBFit && (
-                  <CrossCircle textColorClass="w-full text-center text-red-500" />
+                  <CrossCircle textColorClass="text-start text-red-500" />
                 )}
                 {!isGoodFBFit && !isBadFBFit && (
-                  <DashCircle textColorClass="w-full text-center text-gray-500" />
+                  <DashCircle textColorClass="text-start text-gray-500" />
                 )}
               </>
             </TableCell>
           </>
         )}
 
-        <TableCell classes="text-center py-2 px-1 sm:px-3">
-          <div className="flex items-center justify-center space-x-2">
+        <TableCell classes="justify-start py-2 px-1 sm:px-3">
+          <div className="flex items-center justify-start space-x-2">
             {!isScouted && (
               <Button
                 variant="secondary"
@@ -520,7 +556,7 @@ export const DraftBoard: FC<DraftBoardProps> = ({
             </Button>
           </div>
           <div className="flex items-center space-x-6">
-            <div className="text-center">
+            <div className="text-start">
               <Text variant="xs" classes="text-gray-400">
                 Points Available
               </Text>
@@ -528,7 +564,7 @@ export const DraftBoard: FC<DraftBoardProps> = ({
                 {(scoutingPoints || 0) - (spentPoints || 0)}
               </Text>
             </div>
-            <div className="text-center">
+            <div className="text-start">
               <Text variant="xs" classes="text-gray-400">
                 Points Spent
               </Text>
@@ -538,7 +574,7 @@ export const DraftBoard: FC<DraftBoardProps> = ({
             </div>
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1">
           <Input
             value={searchTerm}
             onChange={(e) => {
@@ -546,8 +582,10 @@ export const DraftBoard: FC<DraftBoardProps> = ({
               setCurrentPage(0);
             }}
             placeholder="Search players..."
-            className="bg-gray-800 border-gray-700 text-white"
+            className="bg-gray-800 border-gray-700 text-white w-full px-2"
           />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-2">
           <SelectDropdown
             options={positions}
             value={positions.filter((p) => selectedPositions.includes(p.value))}
@@ -581,6 +619,19 @@ export const DraftBoard: FC<DraftBoardProps> = ({
             }}
             placeholder={isNFLLeague(league) ? "All Colleges" : "All Teams"}
             isClearable
+            className="text-sm"
+          />
+          <SelectDropdown
+            options={ages}
+            value={ages.filter((a) => selectedAges.includes(a.value))}
+            onChange={(selected) => {
+              const values =
+                (selected as SelectOption[])?.map((s) => s.value) || [];
+              setSelectedAges(values);
+              setCurrentPage(0);
+            }}
+            placeholder="All Ages"
+            isMulti
             className="text-sm"
           />
         </div>

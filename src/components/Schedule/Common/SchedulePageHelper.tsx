@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import {
   CollegeStandings as CFBStandings,
   NFLStandings,
-  CollegeGame,
+  CollegeGame as CFBGame,
   NFLGame,
   CollegeTeam,
   NFLTeam,
@@ -17,9 +17,14 @@ import {
   CollegePlayer as CHLPlayer,
   ProfessionalPlayer as PHLPlayer,
 } from "../../../models/hockeyModels";
-import { League, SimCBB, SimNBA } from "../../../_constants/constants";
 import {
-  RevealResults,
+  League,
+  SimCBB,
+  SimNBA,
+  TeamGames,
+} from "../../../_constants/constants";
+import {
+  RevealFBResults,
   RevealHCKResults,
   RevealBBAResults,
 } from "../../../_helper/teamHelper";
@@ -48,7 +53,7 @@ import {
   MondayNightFootball,
 } from "../../../_constants/constants";
 import {
-  CollegeStandings,
+  CollegeStandings as CBBStandings,
   Match as CBBGame,
   Team as CBBTeam,
   NBAStandings,
@@ -99,17 +104,35 @@ export const getScheduleCFBData = (
   selectedSeason: any,
   league: League,
   allCFBStandings: CFBStandings[],
-  allCollegeGames: CollegeGame[],
+  allCollegeGames: CFBGame[],
   allCollegeTeams: CollegeTeam[],
+  isSpringGames: boolean,
 ) => {
   const seasonYear = Number(selectedSeason);
   const seasonID = seasonYear - 2020; // backend SeasonID mapping
+
+  const teamStandingsRecordThatSeasonIdx = allCFBStandings.findIndex(
+    (standings) =>
+      standings.Season === seasonYear && standings.TeamID === team.ID,
+  );
+
+  if (teamStandingsRecordThatSeasonIdx === -1) {
+    return {
+      teamStandings: [],
+      teamSchedule: [],
+      groupedWeeklyGames: {},
+      teamStandingsRecordThatSeason: null,
+    };
+  }
+
+  const teamStandingsRecordThatSeason =
+    allCFBStandings[teamStandingsRecordThatSeasonIdx];
 
   const teamStandings = allCFBStandings
     .filter(
       (standings) =>
         standings.Season === seasonYear &&
-        standings.ConferenceID === team.ConferenceID,
+        standings.ConferenceID === teamStandingsRecordThatSeason.ConferenceID,
     )
     .map((standings, index) => ({ ...standings, Rank: index + 1 }));
 
@@ -132,7 +155,9 @@ export const getScheduleCFBData = (
   // Team Schedule - Fixed sorting for mobile Safari consistency
   const teamSchedule = seasonGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.IsSpringGame === isSpringGames,
     )
     .sort((a, b) => {
       // Ensure consistent ordering by week, then by ID for stability
@@ -157,6 +182,9 @@ export const getScheduleCFBData = (
     }));
 
   const groupedWeeklyGames = seasonGames.reduce((acc: any, game) => {
+    if (game.IsSpringGame !== isSpringGames) {
+      return acc;
+    }
     if (!acc[game.Week]) {
       acc[game.Week] = [];
     }
@@ -178,6 +206,7 @@ export const getScheduleCFBData = (
     teamStandings,
     teamSchedule,
     groupedWeeklyGames,
+    teamStandingsRecordThatSeason,
   };
 };
 
@@ -190,6 +219,7 @@ export const getScheduleNFLData = (
   allNFLStandings: NFLStandings[],
   allNFLGames: NFLGame[],
   allNFLTeams: NFLTeam[],
+  isPreseason: boolean,
 ) => {
   const seasonYear = Number(selectedSeason);
   const seasonID = seasonYear - 2020; // backend SeasonID mapping
@@ -219,7 +249,9 @@ export const getScheduleNFLData = (
   // Team Schedule - Fixed sorting for mobile Safari consistency
   const teamSchedule = seasonGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.IsPreseasonGame === isPreseason,
     )
     .sort((a, b) => {
       // Ensure consistent ordering by week, then by ID for stability
@@ -244,6 +276,9 @@ export const getScheduleNFLData = (
     }));
 
   const groupedWeeklyGames = seasonGames.reduce((acc: any, game) => {
+    if (game.IsPreseasonGame !== isPreseason) {
+      return acc;
+    }
     if (!acc[game.Week]) {
       acc[game.Week] = [];
     }
@@ -448,13 +483,19 @@ export const getScheduleCBBData = (
   selectedWeek: any,
   selectedSeason: any,
   league: League,
-  allCHLStandings: CollegeStandings[],
+  allCBBStandings: CBBStandings[],
   allCollegeGames: CBBGame[],
   allCollegeTeams: CBBTeam[],
 ) => {
   // Team Standings
-  const teamStandings = allCHLStandings
+  const teamStandings = allCBBStandings
     .filter((standings) => standings.ConferenceID === team.ConferenceID)
+    // Sort by conference losses THEN BY total losses, then rank
+    .sort(
+      (a, b) =>
+        a.ConferenceLosses - b.ConferenceLosses ||
+        a.TotalLosses - b.TotalLosses,
+    )
     .map((standings, index) => ({
       ...standings,
       TeamAbbr: standings.TeamName,
@@ -476,7 +517,9 @@ export const getScheduleCBBData = (
   // Team Schedule - Fixed sorting for mobile Safari consistency
   const teamSchedule = allCollegeGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.SeasonID === selectedSeason - 2020,
     )
     .sort((a, b) => {
       // Ensure consistent ordering by week, then by ID for stability
@@ -486,7 +529,10 @@ export const getScheduleCBBData = (
       if (a.WeekID !== b.WeekID) {
         return a.WeekID - b.WeekID;
       }
-      return a.ID - b.ID;
+      return (
+        (a.MatchOfWeek ?? "").localeCompare(b.MatchOfWeek ?? "") ||
+        a.ID - b.ID
+      );
     })
     .map((game) => ({
       ...game,
@@ -539,7 +585,12 @@ export const getScheduleNBAData = (
   // Team Standings
   const teamStandings = allNBAStandings
     .filter((standings) => standings.ConferenceID === team.ConferenceID)
-    .sort((a, b) => a.LeagueID - b.LeagueID)
+    .sort(
+      (a, b) =>
+        a.LeagueID - b.LeagueID ||
+        a.ConferenceLosses - b.ConferenceLosses ||
+        a.TotalLosses - b.TotalLosses,
+    )
     .map((standings, index) => ({
       ...standings,
       TeamAbbr: standings.TeamName,
@@ -557,7 +608,9 @@ export const getScheduleNBAData = (
   // Team Schedule - Fixed sorting for mobile Safari consistency
   const teamSchedule = allNBAGames
     .filter(
-      (game) => game.HomeTeamID === team.ID || game.AwayTeamID === team.ID,
+      (game) =>
+        (game.HomeTeamID === team.ID || game.AwayTeamID === team.ID) &&
+        game.SeasonID === selectedSeason - 2020,
     )
     .sort((a, b) => {
       // Ensure consistent ordering by week, then by ID for stability
@@ -625,14 +678,17 @@ export const processSchedule = (
       if (a.WeekID !== b.WeekID) {
         return a.WeekID - b.WeekID;
       }
-      return a.ID - b.ID;
+      return (
+        (a.MatchOfWeek ?? "").localeCompare(b.MatchOfWeek ?? "") ||
+        a.ID - b.ID
+      );
     })
     .map((game) => {
       let revealResult = false;
       if (league === SimCHL || league === SimPHL) {
-        revealResult = RevealHCKResults(game, ts, resultsOverride);
+        revealResult = RevealHCKResults(game, ts, resultsOverride, league);
       } else if (league === SimCFB || league === SimNFL) {
-        revealResult = RevealResults(game, ts, league, resultsOverride);
+        revealResult = RevealFBResults(game, ts, league, resultsOverride);
       } else {
         revealResult = RevealBBAResults(game, ts, resultsOverride);
       }
@@ -752,9 +808,9 @@ export const processWeeklyGames = (
   const processedGames = schedule.map((game) => {
     let revealResult = false;
     if (league === SimCHL || league === SimPHL) {
-      revealResult = RevealHCKResults(game, ts, resultsOverride);
+      revealResult = RevealHCKResults(game, ts, resultsOverride, league);
     } else if (league === SimCFB || league === SimNFL) {
-      revealResult = RevealResults(game, ts, league, resultsOverride);
+      revealResult = RevealFBResults(game, ts, league, resultsOverride);
     } else {
       revealResult = RevealBBAResults(game, ts, resultsOverride);
     }
@@ -868,6 +924,16 @@ export const processLeagueStandings = (
     return acc;
   }, {});
 
+  if (league === SimCBB || league === SimNBA) {
+    for (const groupName of Object.keys(groupedStandings)) {
+      groupedStandings[groupName].sort(
+        (a: any, b: any) =>
+          a.ConferenceLosses - b.ConferenceLosses ||
+          a.TotalLosses - b.TotalLosses,
+      );
+    }
+  }
+
   const sortedGroupNames = Object.keys(groupedStandings).sort((a, b) => {
     const indexA = customOrder.indexOf(a);
     const indexB = customOrder.indexOf(b);
@@ -915,4 +981,245 @@ const sortFootballGames = (games: any[], league: League) => {
 
     return priorityA - priorityB;
   });
+};
+
+export const useFilteredGames = (
+  games: CFBGame[] | NFLGame[] | CHLGame[] | PHLGame[] | CBBGame[] | NBAMatch[],
+  week: number,
+  view: string,
+  league: League,
+  selectedTeamIDs: number[],
+  selectedTeamID: number,
+  selectedConferenceIDs: number[],
+  teamMap: any,
+  isPreseason?: boolean,
+) => {
+  if (!games) return [];
+  const teamsSet = useMemo(() => new Set(selectedTeamIDs), [selectedTeamIDs]);
+  const conferencesSet = useMemo(
+    () => new Set(selectedConferenceIDs),
+    [selectedConferenceIDs],
+  );
+
+  return useMemo(() => {
+    return games
+      .filter((game) => {
+        if (
+          teamsSet.size > 0 &&
+          !teamsSet.has(game.HomeTeamID) &&
+          !teamsSet.has(game.AwayTeamID)
+        ) {
+          return false;
+        }
+        if (
+          conferencesSet.size > 0 &&
+          !conferencesSet.has(teamMap[game.HomeTeamID]?.ConferenceID) &&
+          !conferencesSet.has(teamMap[game.AwayTeamID]?.ConferenceID)
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .filter((game) => {
+        if (view === TeamGames) {
+          return (
+            game.HomeTeamID === selectedTeamID ||
+            game.AwayTeamID === selectedTeamID
+          );
+        }
+        return game.Week === week;
+      })
+      .filter((game) => {
+        if (league === SimCFB) {
+          const g = game as CFBGame;
+          if (
+            (isPreseason && !g.IsSpringGame) ||
+            (!isPreseason && g.IsSpringGame)
+          ) {
+            return false;
+          }
+          return true;
+        }
+        if (league === SimNFL) {
+          const g = game as NFLGame;
+          if (
+            (isPreseason && !g.IsPreseasonGame) ||
+            (!isPreseason && g.IsPreseasonGame)
+          ) {
+            return false;
+          }
+          return true;
+        }
+        if (league === SimNBA) {
+          const g = game as NBAMatch;
+          if (
+            (isPreseason && !g.IsPreseason) ||
+            (!isPreseason && g.IsPreseason)
+          ) {
+            return false;
+          }
+          return true;
+        }
+        if (league === SimCHL) {
+          const g = game as CHLGame;
+          if (
+            (isPreseason && !g.IsPreseason) ||
+            (!isPreseason && g.IsPreseason)
+          ) {
+            return false;
+          }
+          return true;
+        }
+        if (league === SimPHL) {
+          const g = game as PHLGame;
+          if (
+            (isPreseason && !g.IsPreseason) ||
+            (!isPreseason && g.IsPreseason)
+          ) {
+            return false;
+          }
+          return true;
+        }
+        return true;
+      });
+  }, [
+    games,
+    league,
+    isPreseason,
+    teamsSet,
+    conferencesSet,
+    week,
+    teamMap,
+    view,
+    selectedTeamID,
+  ]);
+};
+
+export const useFilteredStandings = (
+  standings:
+    | CFBStandings[]
+    | NFLStandings[]
+    | CHLStandings[]
+    | PHLStandings[]
+    | CBBStandings[]
+    | NBAStandings[],
+  view: string,
+  league: League,
+  selectedLeague: number,
+  selectedTeamIDs: number[],
+  selectedTeamID: number,
+  selectedConferenceIDs: number[],
+  selectedDivisionIDs: number[],
+  teamMap: any,
+) => {
+  if (!standings) return [];
+  const teamsSet = useMemo(() => new Set(selectedTeamIDs), [selectedTeamIDs]);
+  const conferencesSet = useMemo(
+    () => new Set(selectedConferenceIDs),
+    [selectedConferenceIDs],
+  );
+  const divisionsSet = useMemo(
+    () => new Set(selectedDivisionIDs),
+    [selectedDivisionIDs],
+  );
+
+  return useMemo(() => {
+    return standings
+      .filter((s) => {
+        if (teamsSet.size > 0 && !teamsSet.has(s.TeamID)) {
+          return false;
+        }
+        if (conferencesSet.size > 0 && !conferencesSet.has(s.ConferenceID)) {
+          return false;
+        }
+        if (
+          divisionsSet.size > 0 &&
+          !divisionsSet.has(teamMap[s.TeamID]?.DivisionID)
+        ) {
+          return false;
+        }
+        if (league === SimCHL) {
+          return teamMap[s.TeamID]?.LeagueID === selectedLeague;
+        }
+        return true;
+      })
+      .sort((a, b) => a.ConferenceID - b.ConferenceID);
+  }, [
+    standings,
+    league,
+    teamsSet,
+    conferencesSet,
+    divisionsSet,
+    teamMap,
+    view,
+    selectedTeamID,
+    selectedLeague,
+  ]);
+};
+
+export const getSimCHLConference = (conferenceID: number) => {
+  const conferenceMap: Record<number, string> = {
+    1: "AHA",
+    2: "Big Ten",
+    3: "CCHA",
+    4: "ECAC",
+    5: "Hockey East",
+    6: "NCHC",
+    7: "Independent",
+    8: "OHL",
+    9: "WHL",
+    10: "QMJHL",
+  };
+
+  return conferenceMap[conferenceID];
+};
+
+export const getSimPHLDivision = (divisionID: number) => {
+  const divisionMap: Record<number, string> = {
+    1: "Atlantic",
+    2: "Metropolitan",
+    3: "Central",
+    4: "Pacific",
+  };
+
+  return divisionMap[divisionID];
+};
+
+export const getSimPHLConference = (conferenceID: number) => {
+  const conferenceMap: Record<number, string> = {
+    1: "Eastern",
+    2: "Western",
+  };
+
+  return conferenceMap[conferenceID];
+};
+
+export const getSimNFLDivision = (divisionID: number) => {
+  const divisionMap: Record<number, string> = {
+    1: "East",
+    2: "North",
+    3: "South",
+    4: "West",
+    5: "East",
+    6: "North",
+    7: "South",
+    8: "West",
+  };
+
+  return divisionMap[divisionID];
+};
+
+export const getSimNBADivision = (divisionID: number) => {
+  const divisionMap: Record<number, string> = {
+    1: "Atlantic",
+    2: "Central",
+    3: "Northeast",
+    4: "Southeast",
+    5: "Southwest",
+    6: "Mountain",
+    7: "Pacific",
+    8: "Northwest",
+  };
+
+  return divisionMap[divisionID];
 };

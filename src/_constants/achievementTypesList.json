@@ -1,0 +1,2162 @@
+[
+  {
+    "id": 1,
+    "title": "[[Season]] National Champion",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 2,
+    "title": "Ate a Sock",
+    "league": "Lifetime",
+    "description": "Boiled a sock and ate it.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 3,
+    "title": "[[Season]] National Champion",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 4,
+    "title": "[[Season]] National Champion",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 5,
+    "title": "[[Season]] National Champion",
+    "league": "SimCBL",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 6,
+    "title": "[[Season]] Superb Owl Winner",
+    "league": "SimNFL",
+    "description": "Awarded to the user who wins the Superb Owl championship in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 7,
+    "title": "[[Season]] SimNBA Finals Champion",
+    "league": "SimNBA",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 8,
+    "title": "[[Season]] SimPHL Stanley Cup Champion",
+    "league": "SimPHL",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 9,
+    "title": "[[Season]] SimMLB World Series Champion",
+    "league": "SimMLB",
+    "description": "Awarded to the user who wins the national champion in the current season",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 10,
+    "title": "[[Season]] [[Bowl Name]] Winner",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins the [[Bowl]] Matchup in SimCFB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 11,
+    "title": "[[Season]] [[Conference]] Champion",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins their conference in SimCFB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 12,
+    "title": "[[Season]] [[Conference]] Regular Season Champion",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins their conference in SimCBB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 13,
+    "title": "[[Season]] [[Conference]] Regular Season Champion",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins their conference in SimCHL",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 14,
+    "title": "[[Season]] [[Conference]] Tournament Champion",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins their conference in SimCBB",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 15,
+    "title": "[[Season]] [[Conference]] Tournament Champion",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins their conference in SimCHL",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 16,
+    "title": "[[Season]] [[Conference]] Champion",
+    "league": "SimCBL",
+    "description": "Awarded to the user who wins their conference in SimPHL",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 17,
+    "title": "[[Season]] Heisman Trophy Winner",
+    "league": "SimCFB",
+    "description": "Awarded to the user who coaches the Heisman Trophy Winner",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 18,
+    "title": "Avid Poster",
+    "league": "Interface",
+    "description": "Post at least 50 times on the Forums",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 19,
+    "title": "Frequent Poster",
+    "league": "Interface",
+    "description": "Post at least 100 times on the Forums",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 20,
+    "title": "Serial Poster",
+    "league": "Interface",
+    "description": "Post at least 250 times on the Forums",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 21,
+    "title": "Highly-Reactive",
+    "league": "Interface",
+    "description": "Achieve 100 reactions across all of your posts",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 22,
+    "title": "SimCFB Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCFB Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 23,
+    "title": "SimNFL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimNFL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 24,
+    "title": "SimCBB Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCBB Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 25,
+    "title": "SimNBA Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimNBA Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 26,
+    "title": "SimCHL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCHL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 27,
+    "title": "SimPHL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimPHL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 28,
+    "title": "SimCBL Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimCBL Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 29,
+    "title": "SimMLB Reporter",
+    "league": "Interface",
+    "description": "Earn 10 media points within the SimMLB Forum",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 30,
+    "title": "NFL Elite",
+    "league": "SimNFL",
+    "description": "Have a 90+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 31,
+    "title": "NBA Elite",
+    "league": "SimNBA",
+    "description": "Have a 45+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 32,
+    "title": "NHL Elite",
+    "league": "SimPHL",
+    "description": "Have a 45+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 33,
+    "title": "MLB Elite",
+    "league": "SimMLB",
+    "description": "Have a ???+ overall player on your roster",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 34,
+    "title": "[[Season]] Development-U",
+    "league": "SimCFB",
+    "description": "Have a player from your team drafted within the first round",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 35,
+    "title": "[[Season]] Development-U",
+    "league": "SimCBB",
+    "description": "Have a player from your team drafted within the first ten picks",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 36,
+    "title": "[[Season]] Development-U",
+    "league": "SimCHL",
+    "description": "Have a player from your team drafted within the first round",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 37,
+    "title": "[[Season]] Top of the Class",
+    "league": "SimCFB",
+    "description": "Recruit a top 25 team",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 38,
+    "title": "[[Season]] Top of the Class",
+    "league": "SimCBB",
+    "description": "Recruit a top 25 team",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 39,
+    "title": "[[Season]] Top of the Class",
+    "league": "SimCHL",
+    "description": "Recruit a top 20 team",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 40,
+    "title": "Tank Commander!",
+    "league": "SimNFL",
+    "description": "Earn the #1 Overall Draft Pick without trading",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 41,
+    "title": "SimNBA Lottery Winner!",
+    "league": "SimNBA",
+    "description": "Win the #1 Overall Pick in the SimNBA Lottery",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 42,
+    "title": "SimPHL Lottery Winner!",
+    "league": "SimPHL",
+    "description": "Win the #1 Overall Pick in the SimPHL Lottery",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 43,
+    "title": "Trade-Heavy",
+    "league": "SimNFL",
+    "description": "Conduct 5 trades in a single SimNFL season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 44,
+    "title": "Butcher",
+    "league": "SimNFL",
+    "description": "Cut at least 15 players in a single SimNFL season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 45,
+    "title": "Curious...",
+    "league": "Lifetime",
+    "description": "You clicked on the Collusion Button.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 46,
+    "title": "[[Season]] Invitational Winner",
+    "league": "SimCBB",
+    "description": "Win an invitational tournament during the regular season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 47,
+    "title": "[[Season]] Invitational Winner",
+    "league": "SimCHL",
+    "description": "Win an invitational tournament during the regular season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 48,
+    "title": "SimCFB Journeyman",
+    "league": "SimCFB",
+    "description": "Coach for at least five different teams for a full season during your tenure at SimCFB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 49,
+    "title": "SimNFL Journeyman",
+    "league": "SimNFL",
+    "description": "Participate in at least five different front-offices for at least a full season during your tenure at SimNFL",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 50,
+    "title": "SimCBB Journeyman",
+    "league": "SimCBB",
+    "description": "Coach for at least five different teams for a full season during your tenure at SimCBB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 51,
+    "title": "SimNBA Journeyman",
+    "league": "SimNBA",
+    "description": "Participate in at least five different front-offices for at least a full season during your tenure at SimNBA",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 52,
+    "title": "SimCHL Journeyman",
+    "league": "SimCHL",
+    "description": "Coach for at least five different teams for a full season during your tenure at SimCHL",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 53,
+    "title": "SimPHL Journeyman",
+    "league": "SimPHL",
+    "description": "Participate in at least five different front-offices for at least a full season during your tenure at SimPHL",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 54,
+    "title": "SimCFB Rebuilder",
+    "league": "SimCFB",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 55,
+    "title": "SimNFL Rebuilder",
+    "league": "SimNFL",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 56,
+    "title": "SimCBB Rebuilder",
+    "league": "SimCBB",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 57,
+    "title": "SimNBA Rebuilder",
+    "league": "SimNBA",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 58,
+    "title": "SimCHL Rebuilder",
+    "league": "SimCHL",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 59,
+    "title": "SimPHL Rebuilder",
+    "league": "SimPHL",
+    "description": "Take your team to the playoffs after having not made it for at least 3 seasons",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 60,
+    "title": "No Place Like Home",
+    "league": "SimCFB",
+    "description": "Go undefeated at home but lose all road games in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 61,
+    "title": "No Place Like Home",
+    "league": "SimCBB",
+    "description": "Go undefeated at home but lose all road games in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 62,
+    "title": "No Place Like Home",
+    "league": "SimCHL",
+    "description": "Go undefeated at home but lose all road games in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 63,
+    "title": "Started from the bottom...",
+    "league": "SimCFB",
+    "description": "Lose the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 64,
+    "title": "...now we here",
+    "league": "SimCFB",
+    "description": "Earn the #1 Overall ranking at any point in the season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 65,
+    "title": "Started from the bottom...",
+    "league": "SimCBB",
+    "description": "Lose the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 66,
+    "title": "...now we here",
+    "league": "SimCBB",
+    "description": "Earn the #1 Overall ranking at any point in the season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 67,
+    "title": "Started from the bottom...",
+    "league": "SimCHL",
+    "description": "Lose the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 68,
+    "title": "...now we here",
+    "league": "SimCHL",
+    "description": "Earn the #1 Overall ranking at any point in the season",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 69,
+    "title": "A Flush Away",
+    "league": "SimCFB",
+    "description": "Win the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 70,
+    "title": "Closed Lid",
+    "league": "SimCBB",
+    "description": "Win the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 71,
+    "title": "No plunger needed",
+    "league": "SimCHL",
+    "description": "Win the Toilet Bowl",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 72,
+    "title": "Codebreaker",
+    "league": "Lifetime",
+    "description": "Congratulations, you've cracked the code.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 73,
+    "title": "[[Season]] SimCFB Coach of the Year",
+    "league": "SimCFB",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 74,
+    "title": "[[Season]] SimNFL Coach of the Year",
+    "league": "SimNFL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 75,
+    "title": "[[Season]] SimCBB Coach of the Year",
+    "league": "SimCBB",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 76,
+    "title": "[[Season]] SimNBA Coach of the Year",
+    "league": "SimNBA",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 77,
+    "title": "[[Season]] SimCHL Coach of the Year",
+    "league": "SimCHL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 78,
+    "title": "[[Season]] SimPHL Coach of the Year",
+    "league": "SimPHL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 79,
+    "title": "[[Season]] SimCBL Coach of the Year",
+    "league": "SimCBL",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 80,
+    "title": "[[Season]] SimMLB Coach of the Year",
+    "league": "SimMLB",
+    "description": "Awarded to the user who wins coach of the year honors for the current season.",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 81,
+    "title": "Banadu",
+    "league": "Lifetime",
+    "description": "Congratulations, you've been banned. And you somehow came back. Please be more careful next time.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 82,
+    "title": "Long Distance Travel",
+    "league": "SimCFB",
+    "description": "Faced Guam on their home turf.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 83,
+    "title": "Flyer-Miles-Earner",
+    "league": "SimCBB",
+    "description": "Faced Guam on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 84,
+    "title": "No pit-stops",
+    "league": "SimCFB",
+    "description": "Faced American Samoa on their home turf.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 85,
+    "title": "To the Bananadome!",
+    "league": "SimCBB",
+    "description": "Faced American Samoa on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 86,
+    "title": "Safe crossings",
+    "league": "SimCBB",
+    "description": "Signed a recruit from North Korea",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 87,
+    "title": "Don't even ask how.",
+    "league": "SimCBB",
+    "description": "Signed a recruit from Antarctica",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 88,
+    "title": "Need a whiteboard?",
+    "league": "SimCBB",
+    "description": "Lose to a 16-seed team as a 1-seed",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 89,
+    "title": "[[Season]] Frozen Four",
+    "league": "SimCHL",
+    "description": "Made it to the Frozen Four",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 90,
+    "title": "[[Season]] Final Four",
+    "league": "SimCBB",
+    "description": "Made it to the Final Four",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 91,
+    "title": "[[Season]] Elite 8",
+    "league": "SimCBB",
+    "description": "Made it to the Elite Eight",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 92,
+    "title": "[[Season]] Sweet 16",
+    "league": "SimCBB",
+    "description": "Made it to the Sweet Sixteen",
+    "seasonal": true,
+    "oneTime": false
+  },
+  {
+    "id": 93,
+    "title": "Ba'Rick Wall",
+    "league": "SimCFB",
+    "description": "Created your first SimCFB custom croot!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 94,
+    "title": "Landrover Defender",
+    "league": "SimCBB",
+    "description": "Created your first SimCBB custom croot!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 95,
+    "title": "Hashbrownies for everyone",
+    "league": "SimCHL",
+    "description": "Created your first SimCHL custom croot!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 96,
+    "title": "They had a family!",
+    "league": "SimCFB",
+    "description": "Scored over 100 points in a single game",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 97,
+    "title": "Better luck next time!",
+    "league": "SimCFB",
+    "description": "Your defense allowed over 100 points in a single game",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 98,
+    "title": "Dude…",
+    "league": "SimCBB",
+    "description": "Have a 100+ point differential and win the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 99,
+    "title": "…Let's scratch that one off.",
+    "league": "SimCBB",
+    "description": "Have a -100 point differential and lose the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 100,
+    "title": "You can stop now…",
+    "league": "SimCHL",
+    "description": "Have a 10+ point differential and win the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 101,
+    "title": "Benny Hill Theme Song",
+    "league": "SimCHL",
+    "description": "Have a -10 point differential and lose the game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 102,
+    "title": "Courageous, are we?",
+    "league": "SimCFB",
+    "description": "Started a Punter at QB for a game",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 103,
+    "title": "Okay now that's on purpose…",
+    "league": "SimCFB",
+    "description": "Started a Punter at QB for at least 12 games",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 104,
+    "title": "You're Toast",
+    "league": "Lifetime",
+    "description": "Life is full of barley, bread man",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 105,
+    "title": "Heartbreaker",
+    "league": "SimCFB",
+    "description": "Revoke a Scholarship from a Recruit",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 106,
+    "title": "Dreambreaker",
+    "league": "SimCBB",
+    "description": "Revoke a Scholarship from a Recruit",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 107,
+    "title": "Left on Read",
+    "league": "SimCHL",
+    "description": "Revoke a Scholarship from a Recruit",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 108,
+    "title": "Over the border eh?",
+    "league": "SimCHL",
+    "description": "Played Simon Fraser in their home arena",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 109,
+    "title": "Ghost Program",
+    "league": "SimCHL",
+    "description": "Coach a school that is not actually a D1 Hockey School",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 110,
+    "title": "Trucked the Dev",
+    "league": "SimCFB",
+    "description": "Beat TuscanSota in SimCFB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 111,
+    "title": "Dunked on the Dev",
+    "league": "SimCBB",
+    "description": "Beat TuscanSota in SimCBB",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 112,
+    "title": "Pwned the Dev",
+    "league": "SimCHL",
+    "description": "Beat TuscanSota in SimCHL (fun fact: he built the hockey sim)",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 113,
+    "title": "Voluntold",
+    "league": "SimCFB",
+    "description": "Beat the Tennessee Volunteers as the underdog.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 114,
+    "title": "Spoilermaker",
+    "league": "SimCBB",
+    "description": "Beat the Purdue Boilermakers as the underdog.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 115,
+    "title": "Blue Chip!",
+    "league": "SimCFB",
+    "description": "Sign a 5 star recruit!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 116,
+    "title": "Blue Chip!",
+    "league": "SimCBB",
+    "description": "Sign a 5 star recruit!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 117,
+    "title": "Blue Chip!",
+    "league": "SimCHL",
+    "description": "Sign a 5 star recruit!",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 118,
+    "title": "For the Lore",
+    "league": "SimCBB",
+    "description": "Coach a school that is not actually a D1 Basketball School",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 119,
+    "title": "For the Lore",
+    "league": "SimCFB",
+    "description": "Coach a school that is not actually a D1 Football School",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 120,
+    "title": "Expensive Ice",
+    "league": "SimPHL",
+    "description": "Sign or Extend a SimPHL player for over $12 Million dollars a year.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 121,
+    "title": "Worth the Supermax",
+    "league": "SimNBA",
+    "description": "Sign or Extend a SimNBA player that is qualified for a SuperMax contract.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 122,
+    "title": "Big Money Baller",
+    "league": "SimNFL",
+    "description": "Sign or Extend a SimNFL player for a contract worth over $50 million dollars.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 123,
+    "title": "Break the Bank",
+    "league": "SimNFL",
+    "description": "Sign or Extend a SimNFL player for a contract worth over $100 million dollars.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 124,
+    "title": "Made Tuna-Mac",
+    "league": "Lifetime",
+    "description": "Dared to make mac and cheese with tuna, and showed it to the community.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 125,
+    "title": "Gingivitis",
+    "league": "SimCHL",
+    "description": "Beat Colgate as the underdog.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 126,
+    "title": "Broken Bedpost",
+    "league": "SimCFB",
+    "description": "Beat Tulane in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 127,
+    "title": "Tulane Fans Not Now",
+    "league": "SimCBB",
+    "description": "Beat Tulane on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 128,
+    "title": "Debts to Pay",
+    "league": "SimNFL",
+    "description": "Cut a SimNFL player with at least $30 million remaining on their contract.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 129,
+    "title": "Debts to Pay",
+    "league": "SimNBA",
+    "description": "Cut a SimNBA player with at least $30 million remaining on their contract.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 130,
+    "title": "Debts to Pay",
+    "league": "SimPHL",
+    "description": "Cut a SimPHL player making at least $10M a year.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 131,
+    "title": "Cap Casualty",
+    "league": "SimNFL",
+    "description": "Cut a SimNFL player with at least $50 million remaining on their contract.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 132,
+    "title": "Foundation Contribution",
+    "league": "SimNFL",
+    "description": "Started Matt Howard at QB for a game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 133,
+    "title": "Bracket Breaker",
+    "league": "SimCBB",
+    "description": "Win a playoff game as either a 15 or 16 seed.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 134,
+    "title": "Cinderella Story",
+    "league": "SimCBB",
+    "description": "Make it to the Sweet 16 as a 12 seed or higher team, AND as a mid-major.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 135,
+    "title": "What's the matter, Colonel Sanders?",
+    "league": "SimCBB",
+    "description": "Beat Kentucky on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 136,
+    "title": "It's pronounced, Luh-vil",
+    "league": "SimCBB",
+    "description": "Beat Louisville on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 137,
+    "title": "Trojan War",
+    "league": "SimCBB",
+    "description": "Beat USC on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 138,
+    "title": "Traveling Foul",
+    "league": "SimCBB",
+    "description": "As a Southseas Conference Team, play a home game against a team from the Northeast",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 139,
+    "title": "Future Big Ten conference matchup",
+    "league": "SimCBB",
+    "description": "As the University of Guam, play against Rutgers at home or on the road.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 140,
+    "title": "Beat the Inventors!",
+    "league": "SimCBB",
+    "description": "Beat Kansas on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 141,
+    "title": "Chapel Hell",
+    "league": "SimCBB",
+    "description": "Beat UNC on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 142,
+    "title": "Duked Nukem",
+    "league": "SimCBB",
+    "description": "Beat Duke on their home court.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 143,
+    "title": "Scrambled Eggs",
+    "league": "SimCFB",
+    "description": "Play a Scrambler QB at RB for a season's worth of snaps.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 144,
+    "title": "David Ross Award",
+    "league": "SimCFB",
+    "description": "Play a Punter at QB for a season's worth of snaps.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 145,
+    "title": "Out of the Pocket",
+    "league": "SimCFB",
+    "description": "Play a Pocket QB at TE for a season's worth of snaps.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 146,
+    "title": "Johnny Football",
+    "league": "SimCFB",
+    "description": "Play a Scrambler QB at QB for a season's worth of snaps and throw for at least 2000 yards.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 147,
+    "title": "Brandon Savage Award",
+    "league": "SimCFB",
+    "description": "Play a Pocket QB at QB for a season's worth of snaps and throw for at least 4000 yards.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 148,
+    "title": "Tide Rolled",
+    "league": "SimCFB",
+    "description": "Beat Alabama in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 149,
+    "title": "Nutcracker",
+    "league": "SimCFB",
+    "description": "Beat Ohio State in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 150,
+    "title": "Caught the Tiger by the Toe",
+    "league": "SimCFB",
+    "description": "Beat LSU in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 151,
+    "title": "Dawg-Pounded",
+    "league": "SimCFB",
+    "description": "Beat Georgia in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 152,
+    "title": "Red Dawn Prevented",
+    "league": "SimCFB",
+    "description": "Beat Michigan in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 153,
+    "title": "Too Soon",
+    "league": "SimCFB",
+    "description": "Beat Oklahoma in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 154,
+    "title": "Unrivaled",
+    "league": "SimCFB",
+    "description": "Beat Penn State in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 155,
+    "title": "Yearned for the Corn",
+    "league": "SimCFB",
+    "description": "Beat Nebraska in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 156,
+    "title": "Vandalized",
+    "league": "SimCFB",
+    "description": "Beat Idaho in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 157,
+    "title": "Spud-Tacular",
+    "league": "SimCFB",
+    "description": "Beat Idaho State in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 158,
+    "title": "Triple-Crown",
+    "league": "SimCFB",
+    "description": "Beat Boise State, Western Michigan, and SMU in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 159,
+    "title": "Unbearable",
+    "league": "SimCFB",
+    "description": "Beat Baylor, California, and UCLA in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 160,
+    "title": "Mad Dog Endemic",
+    "league": "SimCFB",
+    "description": "Beat Florida State in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 161,
+    "title": "Duck Season",
+    "league": "SimCFB",
+    "description": "Beat Oregon in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 162,
+    "title": "Rabbit Season",
+    "league": "SimCFB",
+    "description": "Beat South Dakota State in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 163,
+    "title": "Horns Down",
+    "league": "SimCFB",
+    "description": "Beat Texas in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 164,
+    "title": "Casa Bonita Award",
+    "league": "SimCFB",
+    "description": "Beat Air Force in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 165,
+    "title": "Houston, we have a problem",
+    "league": "SimCFB",
+    "description": "Beat Houston in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 166,
+    "title": "Strike!",
+    "league": "SimCFB",
+    "description": "Beat Bowling Green in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 167,
+    "title": "Boat Capsized",
+    "league": "SimCFB",
+    "description": "Beat Western Michigan in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 168,
+    "title": "Chapel Hell",
+    "league": "SimCFB",
+    "description": "Beat UNC in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 169,
+    "title": "Nice.",
+    "league": "SimCFB",
+    "description": "Score exactly 69 points in a single game.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 170,
+    "title": "Wonderbread",
+    "league": "SimCFB",
+    "description": "Sign more than 11 quarterback recruits in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 171,
+    "title": "DSA Award",
+    "league": "SimCFB",
+    "description": "Play in a playoff game with a Scramber QB playing QB snaps",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 172,
+    "title": "Trojan Horse",
+    "league": "SimCFB",
+    "description": "Beat USC in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 173,
+    "title": "Dr. Pepper Hour",
+    "league": "SimCFB",
+    "description": "Beat Baylor in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 174,
+    "title": "Croaked Over",
+    "league": "SimCFB",
+    "description": "Beat TCU in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 175,
+    "title": "Frogger'd",
+    "league": "SimCFB",
+    "description": "Shut out TCU in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 176,
+    "title": "Chad Henne Award",
+    "league": "SimCFB",
+    "description": "As an FBS school, lose to an FCS school.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 177,
+    "title": "App State Award",
+    "league": "SimCFB",
+    "description": "As an FCS school, beat an FBS school.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 178,
+    "title": "Hoarder",
+    "league": "SimCFB",
+    "description": "Sign more than five 5-star recruits in a single season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 179,
+    "title": "Tane Batauta Award",
+    "league": "SimCFB",
+    "description": "Sign a recruit from Guam.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 180,
+    "title": "Bucked the Bronco",
+    "league": "SimNFL",
+    "description": "Beat the Denver Broncos in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 181,
+    "title": "White House Down",
+    "league": "SimNFL",
+    "description": "Beat the Washington Commanders in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 182,
+    "title": "Lambeau Leap",
+    "league": "SimNFL",
+    "description": "Beat the Green Bay Packers in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 183,
+    "title": "Blunt Arrowhead",
+    "league": "SimNFL",
+    "description": "Beat the Kansas City Chiefs in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 184,
+    "title": "Pool Closed",
+    "league": "SimNFL",
+    "description": "Beat the Philadelphia Eagles in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 185,
+    "title": "Miami Vice",
+    "league": "SimNFL",
+    "description": "Beat the Miami Dolphins in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 186,
+    "title": "Steel Curtain",
+    "league": "SimNFL",
+    "description": "Beat the Pittsburgh Steelers in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 187,
+    "title": "Blackjack",
+    "league": "SimNFL",
+    "description": "Beat the Vegas Raiders in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 188,
+    "title": "Grabbed By the Horns",
+    "league": "SimNFL",
+    "description": "Beat the Los Angeles Rams in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 189,
+    "title": "Squawked",
+    "league": "SimNFL",
+    "description": "Beat the Seattle Seahawks in their home stadium. (Is this really an achievement though?)",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 190,
+    "title": "Gold Rush",
+    "league": "SimNFL",
+    "description": "Beat the San Francisco 49ers in their home stadium. (Is this really an achievement though?)",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 191,
+    "title": "DA BEARS",
+    "league": "SimNFL",
+    "description": "Beat the Chicago Bears in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 192,
+    "title": "Not Their Year",
+    "league": "SimNFL",
+    "description": "Beat the Dallas Cowboys in their home stadium.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 193,
+    "title": "WE FINALLY DID IT!",
+    "league": "SimNFL",
+    "description": "As the Seattle Seahawks, Minnesota Vikings, SF 49ers, Indianapolis Colts, NE Patriots, or Cincinnati Bengals; make the playoffs.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 194,
+    "title": "DSA Award",
+    "league": "SimNFL",
+    "description": "Start a Scrambler at QB in the SimNFL Playoffs.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 195,
+    "title": "Dick Richards Award",
+    "league": "SimCFB",
+    "description": "Sign a recruit from Alaska.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 196,
+    "title": "All-Coast Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games within the ACC.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 197,
+    "title": "All-Coast Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games within the ACC.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 198,
+    "title": "All-Coast Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games within the ACC.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 199,
+    "title": "All-Coast Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games within the ACC.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 200,
+    "title": "All-Coaster",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games within the ACC.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 201,
+    "title": "B1G Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching a B1G team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 202,
+    "title": "B1G Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching a B1G team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 203,
+    "title": "B1G Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching a B1G team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 204,
+    "title": "B1G Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching a B1G team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 205,
+    "title": "B1G Leader",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching a B1G team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 206,
+    "title": "After-Dark Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching a Pac-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 207,
+    "title": "After-Dark Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching a Pac-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 208,
+    "title": "After-Dark Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching a Pac-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 209,
+    "title": "After-Dark Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching a Pac-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 210,
+    "title": "After-Dark Nightmare",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching a Pac-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 211,
+    "title": "Truck-Stop Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching a Big-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 212,
+    "title": "Truck-Stop Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching a Big-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 213,
+    "title": "Truck-Stop Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching a Big-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 214,
+    "title": "Truck-Stop Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching a Big-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 215,
+    "title": "Monster-Energy Truck Stop",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching a Big-12 team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 216,
+    "title": "SEC-SPN Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching an SEC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 217,
+    "title": "SEC-SPN Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching an SEC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 218,
+    "title": "SEC-SPN Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching an SEC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 219,
+    "title": "SEC-SPN Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching an SEC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 220,
+    "title": "Dark Lord Saban",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching an SEC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 221,
+    "title": "American Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching an American team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 222,
+    "title": "American Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching an American team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 223,
+    "title": "American Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching an American team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 224,
+    "title": "American Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching an American team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 225,
+    "title": "Big East Beast",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching an American team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 226,
+    "title": "Fun Belt Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching a Sunbelt team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 227,
+    "title": "Fun Belt Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching a Sunbelt team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 228,
+    "title": "Fun Belt Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching a Sunbelt team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 229,
+    "title": "Fun Belt Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching a Sunbelt team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 230,
+    "title": "F-U-N",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching a Sunbelt team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 231,
+    "title": "Mountain West Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching a Mountain West team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 232,
+    "title": "Mountain West Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching a Mountain West team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 233,
+    "title": "Mountain West Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching a Mountain West team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 234,
+    "title": "Mountain West Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching a Mountain West team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 235,
+    "title": "Mountain Best",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching a Mountain West team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 236,
+    "title": "MACtion Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching a MAC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 237,
+    "title": "MACtion Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching a MAC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 238,
+    "title": "MACtion Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching a MAC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 239,
+    "title": "MACtion Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching a MAC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 240,
+    "title": "It's Magic",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching a MAC team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 241,
+    "title": "Conference-USA Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total conference games coaching a C-USA team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 242,
+    "title": "Conference-USA Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total conference games coaching a C-USA team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 243,
+    "title": "Conference-USA Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total conference games coaching a C-USA team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 244,
+    "title": "Conference-USA Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total conference games coaching a C-USA team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 245,
+    "title": "Revolving-Door-Stopper",
+    "league": "SimCFB",
+    "description": "Win at least 100 total conference games coaching a C-USA team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 246,
+    "title": "Luck of the Irish",
+    "league": "SimCFB",
+    "description": "Win at least 100 total games as Notre Dame.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 247,
+    "title": "FCS Novice",
+    "league": "SimCFB",
+    "description": "Win at least 5 total games coaching an FCS team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 248,
+    "title": "FCS Adept",
+    "league": "SimCFB",
+    "description": "Win at least 15 total games coaching an FCS team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 249,
+    "title": "FCS Veteran",
+    "league": "SimCFB",
+    "description": "Win at least 30 total games coaching an FCS team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 250,
+    "title": "FCS Legend",
+    "league": "SimCFB",
+    "description": "Win at least 50 total games coaching an FCS team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 251,
+    "title": "FCS Myth",
+    "league": "SimCFB",
+    "description": "Win at least 100 total games coaching an FCS team.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 252,
+    "title": "Flawless",
+    "league": "SimCFB",
+    "description": "Go undefeated during a regular season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 253,
+    "title": "Perfectionist",
+    "league": "SimCBB",
+    "description": "Go undefeated during a regular season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 254,
+    "title": "Immaculate",
+    "league": "SimCHL",
+    "description": "Go undefeated during a regular season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 255,
+    "title": "Untouchable",
+    "league": "SimCFB",
+    "description": "Go undefeated during an entire season (regular season and post-season).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 256,
+    "title": "Invincible",
+    "league": "SimCBB",
+    "description": "Go undefeated during an entire season (regular season and post-season).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 257,
+    "title": "Unstoppable",
+    "league": "SimCHL",
+    "description": "Go undefeated during an entire season (regular season and post-season).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 258,
+    "title": "Running Riot",
+    "league": "SimNFL",
+    "description": "Go undefeated during a regular season.",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 259,
+    "title": "Rampage",
+    "league": "SimNFL",
+    "description": "Go undefeated during an entire season (regular season and post-season).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 260,
+    "title": "Winning Spree",
+    "league": "SimCFB",
+    "description": "Win at least 10 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 261,
+    "title": "Winning Frenzy",
+    "league": "SimCFB",
+    "description": "Win at least 20 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 262,
+    "title": "Running Riot",
+    "league": "SimCFB",
+    "description": "Win at least 30 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 263,
+    "title": "Rampage",
+    "league": "SimCFB",
+    "description": "Win at least 40 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 264,
+    "title": "Wintacular",
+    "league": "SimCFB",
+    "description": "Win at least 50 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 265,
+    "title": "Wintrocity",
+    "league": "SimCFB",
+    "description": "Win at least 60 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 266,
+    "title": "Winnimanjaro",
+    "league": "SimCFB",
+    "description": "Win at least 70 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 267,
+    "title": "Wintastrophe",
+    "league": "SimCFB",
+    "description": "Win at least 80 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 268,
+    "title": "Winpocalypse",
+    "league": "SimCFB",
+    "description": "Win at least 90 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 269,
+    "title": "Winfinity",
+    "league": "SimCFB",
+    "description": "Win at least 100 games in a row (can be across seasons).",
+    "seasonal": false,
+    "oneTime": true
+  },
+  {
+    "id": 270,
+    "title": "...and beyond",
+    "league": "SimCFB",
+    "description": "Win at least 101 games in a row (can be across seasons). There's no more after this one. Go outside.",
+    "seasonal": false,
+    "oneTime": true
+  }
+]

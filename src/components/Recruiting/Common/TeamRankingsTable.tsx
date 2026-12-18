@@ -10,11 +10,13 @@ import {
   Team as CBBTeam,
   TeamRecruitingProfile,
 } from "../../../models/basketballModels";
+import { ClickableTeamLabel, ClickableUserLabel } from "../../Common/Labels";
 
 const getRankingsColumns = (league: League, isMobile: boolean) => {
   let columns: { header: string; accessor: string }[] = [
     { header: "Rank", accessor: "RecruitClassRank" },
     { header: "Team", accessor: "TeamName" },
+    { header: "Coach", accessor: "Recruiter" },
     { header: "Conference", accessor: "ConferenceName" },
     { header: "Signees", accessor: "TotalCommitments" },
     { header: "5 ⭐s", accessor: "FiveStars" },
@@ -86,9 +88,23 @@ export const TeamRankingsTable: FC<TeamRankingsTableProps> = ({
         <div className="table-cell px-2 py-1 whitespace-nowrap items-center space-x-2">
           <div className="flex items-center space-x-2">
             <Logo url={logo} variant="xs" containerClass="p-4" />
-            <span className={`text-sm ${textColorClass}`}>
-              {cfbTeam.TeamName}
-            </span>
+            <ClickableTeamLabel
+              label={cfbTeam.TeamName}
+              teamID={cfbTeam.ID}
+              textColorClass={textColorClass}
+              league={league}
+              textVariant="small"
+            />
+          </div>
+        </div>
+        <div className="table-cell px-2 py-1 whitespace-nowrap">
+          <div className="flex items-center space-x-2 h-full">
+            <ClickableUserLabel
+              label={cfbTeam.Coach || "-"}
+              coach={item.IsUserTeam ? cfbTeam.Coach : ""}
+              textColorClass={textColorClass}
+              textVariant="small"
+            />
           </div>
         </div>
         <div className="table-cell px-2 py-1 whitespace-nowrap">
@@ -159,9 +175,23 @@ export const TeamRankingsTable: FC<TeamRankingsTableProps> = ({
         <div className="table-cell px-2 py-1 whitespace-nowrap items-center space-x-2">
           <div className="flex items-center space-x-2">
             <Logo url={logo} variant="xs" containerClass="p-3" />
-            <span className={`text-sm ${textColorClass}`}>
-              {chlTeam.TeamName}
-            </span>
+            <ClickableTeamLabel
+              label={chlTeam.TeamName}
+              teamID={chlTeam.ID}
+              textColorClass={textColorClass}
+              league={league}
+              textVariant="small"
+            />
+          </div>
+        </div>
+        <div className="table-cell px-2 py-1 whitespace-nowrap">
+          <div className="flex items-center space-x-2 h-full">
+            <ClickableUserLabel
+              label={chlTeam.Coach || "-"}
+              coach={item.IsUserTeam ? chlTeam.Coach : ""}
+              textColorClass={textColorClass}
+              textVariant="small"
+            />
           </div>
         </div>
         <div className="table-cell px-2 py-1 whitespace-nowrap">
@@ -229,7 +259,23 @@ export const TeamRankingsTable: FC<TeamRankingsTableProps> = ({
         <div className="table-cell px-2 py-1 whitespace-nowrap items-center space-x-2">
           <div className="flex items-center space-x-2">
             <Logo url={logo} variant="xs" containerClass="p-3" />
-            <span className={`text-sm ${textColorClass}`}>{cbbTeam.Team}</span>
+            <ClickableTeamLabel
+              label={cbbTeam.Team}
+              teamID={cbbTeam.ID}
+              textColorClass={textColorClass}
+              league={league}
+              textVariant="xs"
+            />
+          </div>
+        </div>
+        <div className="table-cell px-2 py-1 whitespace-nowrap">
+          <div className="flex items-center space-x-2 h-full">
+            <ClickableUserLabel
+              label={cbbTeam.Coach || "-"}
+              coach={item.IsUserTeam ? cbbTeam.Coach : ""}
+              textColorClass={textColorClass}
+              textVariant="small"
+            />
           </div>
         </div>
         <div className="table-cell px-2 py-1 whitespace-nowrap">

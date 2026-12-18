@@ -8,7 +8,7 @@ export type LineupPosition = typeof LINEUP_POSITION_ORDER[number];
 export type StartingLineup = Partial<Record<LineupPosition, string>>;
 
 // Maps defense dict / batting line position codes → display positions
-// (same codes used by BaseballBoxScoreModal POS_DISPLAY)
+// (same codes used by BaseballGameView POS_DISPLAY)
 const POS_CODE_MAP: Record<string, LineupPosition> = {
   c: "C", fb: "1B", sb: "2B", tb: "3B", ss: "SS",
   lf: "LF", cf: "CF", rf: "RF", dh: "DH",

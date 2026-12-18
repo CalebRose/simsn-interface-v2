@@ -1,0 +1,115 @@
+id,Title,League,Description,Seasonal?,One Time?
+1,[[Season]] National Champion,SimCFB,Awarded to the user who wins the national champion in the current season,Yes,No
+2,Ate a Sock,Lifetime,Boiled a sock and ate it.,No,Yes
+3,[[Season]] National Champion,SimCBB,Awarded to the user who wins the national champion in the current season,Yes,No
+4,[[Season]] National Champion,SimCHL,Awarded to the user who wins the national champion in the current season,Yes,No
+5,[[Season]] National Champion,SimCBL,Awarded to the user who wins the national champion in the current season,Yes,No
+6,[[Season]] Superb Owl Winner,SimNFL,Awarded to the user who wins the Superb Owl championship in the current season,Yes,No
+7,[[Season]] SimNBA Finals Champion,SimNBA,Awarded to the user who wins the national champion in the current season,Yes,No
+8,[[Season]] SimPHL Stanley Cup Champion,SimPHL,Awarded to the user who wins the national champion in the current season,Yes,No
+9,[[Season]] SimMLB World Series Champion,SimMLB,Awarded to the user who wins the national champion in the current season,Yes,No
+10,[[Season]] [[Bowl Name]] Winner,SimCFB,Awarded to the user who wins the [[Bowl]] Matchup in SimCFB,Yes,No
+11,[[Season]] [[Conference]] Champion,SimCFB,Awarded to the user who wins their conference in SimCFB,Yes,No
+12,[[Season]] [[Conference]] Regular Season Champion,SimCBB,Awarded to the user who wins their conference in SimCBB,Yes,No
+13,[[Season]] [[Conference]] Regular Season Champion,SimCHL,Awarded to the user who wins their conference in SimCHL,Yes,No
+14,[[Season]] [[Conference]] Tournament Champion,SimCBB,Awarded to the user who wins their conference in SimCBB,Yes,No
+15,[[Season]] [[Conference]] Tournament Champion,SimCHL,Awarded to the user who wins their conference in SimCHL,Yes,No
+16,[[Season]] [[Conference]] Champion,SimCBL,Awarded to the user who wins their conference in SimPHL,Yes,No
+17,[[Season]] Heisman Trophy Winner,SimCFB,Awarded to the user who coaches the Heisman Trophy Winner,Yes,No
+18,Avid Poster,Interface,Post at least 50 times on the Forums,No,Yes
+19,Frequent Poster,Interface,Post at least 100 times on the Forums,No,Yes
+20,Serial Poster,Interface,Post at least 250 times on the Forums,No,Yes
+21,Highly-Reactive,Interface,Achieve 100 reactions across all of your posts,No,Yes
+22,SimCFB Reporter,Interface,Earn 10 media points within the SimCFB Forum,No,Yes
+23,SimNFL Reporter,Interface,Earn 10 media points within the SimNFL Forum,No,Yes
+24,SimCBB Reporter,Interface,Earn 10 media points within the SimCBB Forum,No,Yes
+25,SimNBA Reporter,Interface,Earn 10 media points within the SimNBA Forum,No,Yes
+26,SimCHL Reporter,Interface,Earn 10 media points within the SimCHL Forum,No,Yes
+27,SimPHL Reporter,Interface,Earn 10 media points within the SimPHL Forum,No,Yes
+28,SimCBL Reporter,Interface,Earn 10 media points within the SimCBL Forum,No,Yes
+29,SimMLB Reporter,Interface,Earn 10 media points within the SimMLB Forum,No,Yes
+30,NFL Elite,SimNFL,Have a 90+ overall player on your roster,No,Yes
+31,NBA Elite,SimNBA,Have a 45+ overall player on your roster,No,Yes
+32,NHL Elite,SimPHL,Have a 45+ overall player on your roster,No,Yes
+33,MLB Elite,SimMLB,Have a ???+ overall player on your roster,No,Yes
+34,[[Season]] Development-U,SimCFB,Have a player from your team drafted within the first round,Yes,No
+35,[[Season]] Development-U,SimCBB,Have a player from your team drafted within the first ten picks,Yes,No
+36,[[Season]] Development-U,SimCHL,Have a player from your team drafted within the first round,Yes,No
+37,[[Season]] Top of the Class,SimCFB,Recruit a top 25 team,Yes,No
+38,[[Season]] Top of the Class,SimCBB,Recruit a top 25 team,Yes,No
+39,[[Season]] Top of the Class,SimCHL,Recruit a top 20 team,Yes,No
+40,Tank Commander!,SimNFL,Earn the #1 Overall Draft Pick without trading,No,Yes
+41,SimNBA Lottery Winner!,SimNBA,Win the #1 Overall Pick in the SimNBA Lottery,No,Yes
+42,SimPHL Lottery Winner!,SimPHL,Win the #1 Overall Pick in the SimPHL Lottery,No,Yes
+43,Trade-Heavy,SimNFL,Conduct 5 trades in a single SimNFL season,No,Yes
+44,Butcher,SimNFL,Cut at least 15 players in a single SimNFL season,No,Yes
+45,Curious...,Lifetime,You clicked on the Collusion Button.,No,Yes
+46,[[Season]] Invitational Winner,SimCBB,Win an invitational tournament during the regular season.,Yes,No
+47,[[Season]] Invitational Winner,SimCHL,Win an invitational tournament during the regular season.,Yes,No
+48,SimCFB Journeyman,SimCFB,Coach for at least five different teams for a full season during your tenure at SimCFB,No,Yes
+49,SimNFL Journeyman,SimNFL,Participate in at least five different front-offices for at least a full season during your tenure at SimNFL,No,Yes
+50,SimCBB Journeyman,SimCBB,Coach for at least five different teams for a full season during your tenure at SimCBB,No,Yes
+51,SimNBA Journeyman,SimNBA,Participate in at least five different front-offices for at least a full season during your tenure at SimNBA,No,Yes
+52,SimCHL Journeyman,SimCHL,Coach for at least five different teams for a full season during your tenure at SimCHL,No,Yes
+53,SimPHL Journeyman,SimPHL,Participate in at least five different front-offices for at least a full season during your tenure at SimPHL,No,Yes
+54,SimCFB Rebuilder,SimCFB,Take your team to the playoffs after having not made it for at least 3 seasons,No,Yes
+55,SimNFL Rebuilder,SimNFL,Take your team to the playoffs after having not made it for at least 3 seasons,No,Yes
+56,SimCBB Rebuilder,SimCBB,Take your team to the playoffs after having not made it for at least 3 seasons,No,Yes
+57,SimNBA Rebuilder,SimNBA,Take your team to the playoffs after having not made it for at least 3 seasons,No,Yes
+58,SimCHL Rebuilder,SimCHL,Take your team to the playoffs after having not made it for at least 3 seasons,No,Yes
+59,SimPHL Rebuilder,SimPHL,Take your team to the playoffs after having not made it for at least 3 seasons,No,Yes
+60,No Place Like Home,SimCFB,Go undefeated at home but lose all road games in a single season.,No,Yes
+61,No Place Like Home,SimCBB,Go undefeated at home but lose all road games in a single season.,No,Yes
+62,No Place Like Home,SimCHL,Go undefeated at home but lose all road games in a single season.,No,Yes
+63,Started from the bottom...,SimCFB,Lose the Toilet Bowl,No,Yes
+64,...now we here,SimCFB,Earn the #1 Overall ranking at any point in the season,No,Yes
+65,Started from the bottom...,SimCBB,Lose the Toilet Bowl,No,Yes
+66,...now we here,SimCBB,Earn the #1 Overall ranking at any point in the season,No,Yes
+67,Started from the bottom...,SimCHL,Lose the Toilet Bowl,No,Yes
+68,...now we here,SimCHL,Earn the #1 Overall ranking at any point in the season,No,Yes
+69,A Flush Away,SimCFB,Win the Toilet Bowl,No,Yes
+70,Closed Lid,SimCBB,Win the Toilet Bowl,No,Yes
+71,No plunger needed,SimCHL,Win the Toilet Bowl,No,Yes
+72,Codebreaker,Lifetime,"Congratulations, you've cracked the code.",No,Yes
+73,[[Season]] SimCFB Coach of the Year,SimCFB,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+74,[[Season]] SimNFL Coach of the Year,SimNFL,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+75,[[Season]] SimCBB Coach of the Year,SimCBB,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+76,[[Season]] SimNBA Coach of the Year,SimNBA,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+77,[[Season]] SimCHL Coach of the Year,SimCHL,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+78,[[Season]] SimPHL Coach of the Year,SimPHL,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+79,[[Season]] SimCBL Coach of the Year,SimCBL,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+80,[[Season]] SimMLB Coach of the Year,SimMLB,Awarded to the user who wins coach of the year honors for the current season.,Yes,No
+81,Banadu,Lifetime,"Congratulations, you've been banned. And you somehow came back. Please be more careful next time.",No,Yes
+82,Long Distance Travel,SimCFB,Faced Guam on their home turf.,No,Yes
+83,Flyer-Miles-Earner,SimCBB,Faced Guam on their home court.,No,Yes
+84,No pit-stops,SimCFB,Faced American Samoa on their home turf.,No,Yes
+85,To the Bananadome!,SimCBB,Faced American Samoa on their home court.,No,Yes
+86,Safe crossings,SimCBB,Signed a recruit from North Korea,No,Yes
+87,Don't even ask how.,SimCBB,Signed a recruit from Antarctica,No,Yes
+88,Need a whiteboard?,SimCBB,Lose to a 16-seed team as a 1-seed,No,Yes
+89,[[Season]] Frozen Four,SimCHL,Made it to the Frozen Four,Yes,No
+90,[[Season]] Final Four,SimCBB,Made it to the Final Four,Yes,No
+91,[[Season]] Elite 8,SimCBB,Made it to the Elite Eight,Yes,No
+92,[[Season]] Sweet 16,SimCBB,Made it to the Sweet Sixteen,Yes,No
+93,Ba'Rick Wall,SimCFB,Created your first SimCFB custom croot!,No,Yes
+94,Landrover Defender,SimCBB,Created your first SimCBB custom croot!,No,Yes
+95,Hashbrownies for everyone,SimCHL,Created your first SimCHL custom croot!,No,Yes
+96,They had a family!,SimCFB,Scored over 100 points in a single game,No,Yes
+97,Better luck next time!,SimCFB,Your defense allowed over 100 points in a single game,No,Yes
+98,Dude…,SimCBB,Have a 100+ point differential and win the game.,No,Yes
+99,…Let's scratch that one off.,SimCBB,Have a -100 point differential and lose the game.,No,Yes
+100,You can stop now…,SimCHL,Have a 10+ point differential and win the game.,No,Yes
+101,Benny Hill Theme Song,SimCHL,Have a -10 point differential and lose the game.,No,Yes
+102,"Courageous, are we?",SimCFB,Started a Punter at QB for a game,No,Yes
+103,Okay now that's on purpose…,SimCFB,Started a Punter at QB for at least 12 games,No,Yes
+104,You're Toast,Lifetime,Life is full of barley bread man,No,Yes
+105,Heartbreaker,SimCFB,Revoke a Scholarship from a Recruit,No,Yes
+106,Dreambreaker,SimCBB,Revoke a Scholarship from a Recruit,No,Yes
+107,Left on Read,SimCHL,Revoke a Scholarship from a Recruit,No,Yes
+108,Over the border eh?,SimCHL,Played Simon Fraser in their home arena,No,Yes
+109,Ghost Program,SimCHL,Coach a school that is no longer D1 in real life,No,Yes
+110,Trucked the Dev,SimCFB,Beat TuscanSota in SimCFB,No,Yes
+111,Dunked on the Dev,SimCBB,Beat TuscanSota in SimCBB,No,Yes
+112,Pwned the Dev,SimCHL,Beat TuscanSota in SimCHL (fun fact: he built the hockey sim),No,Yes
+113,Voluntold,SimCFB,Beat the Tennessee Volunteers as the underdog.,No,Yes
+114,Spoilermaker,SimCBB,Beat the Purdue Boilermakers as the underdog.,No,Yes

@@ -25,6 +25,7 @@ export const useFilteredHockeyTransferPlayers = ({
   regions,
   stars,
   previousTeams,
+  ages,
 }: {
   portalPlayers: HockeyPlayer[];
   country: string;
@@ -33,6 +34,7 @@ export const useFilteredHockeyTransferPlayers = ({
   regions: string[];
   stars: number[];
   previousTeams: number[];
+  ages: number[];
 }) => {
   // 1) build Sets once per-change
   const positionSet = useMemo(() => new Set(positions), [positions]);
@@ -43,6 +45,7 @@ export const useFilteredHockeyTransferPlayers = ({
     () => new Set(previousTeams),
     [previousTeams],
   );
+  const agesSet = useMemo(() => new Set(ages), [ages]);
   // 2) filter in one pass, rejecting any row that fails an active filter
   return useMemo(
     () => {
@@ -79,6 +82,11 @@ export const useFilteredHockeyTransferPlayers = ({
           return false;
         }
 
+        // ages
+        if (agesSet.size > 0 && !agesSet.has(p.Age)) {
+          return false;
+        }
+
         // passed all active filters
         return true;
       });
@@ -92,6 +100,7 @@ export const useFilteredHockeyTransferPlayers = ({
       regionSet,
       starsSet,
       previousTeamsSet,
+      agesSet,
     ],
   );
 };
@@ -105,6 +114,26 @@ export const getHCKPromiseWeight = (promiseType: string, benchmark: number) => {
   }
   if (promiseType === "Home State Game") {
     return "Medium";
+  }
+  if (promiseType === "Lineup") {
+    if (benchmark < 1 || benchmark > 20) {
+      return "Invalid";
+    }
+    if (benchmark === 4) return "Very Low";
+    if (benchmark === 3) return "Low";
+    if (benchmark === 2) return "Medium";
+    if (benchmark === 1) return "High";
+    return "Very High";
+  }
+  if (promiseType === "Games Played") {
+    if (benchmark === 0) return "Why even try?";
+    if (benchmark <= 2) return "Extremely Low";
+    if (benchmark <= 8) return "Very Low";
+    if (benchmark <= 18) return "Low";
+    if (benchmark <= 24) return "Medium";
+    if (benchmark <= 30) return "High";
+    if (benchmark < 34) return "Very High";
+    return "Extremely High";
   }
   if (promiseType === "Time on Ice") {
     if (benchmark < 1 || benchmark > 20) {

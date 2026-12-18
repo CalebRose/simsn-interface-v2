@@ -28,7 +28,7 @@ import { Logo } from "../../_design/Logo";
 import { useSimHCKStore } from "../../context/SimHockeyContext";
 import { useSimFBAStore } from "../../context/SimFBAContext";
 import {
-  getCBBOverall,
+  getCBBLetterGrade,
   getCFBOverall,
   getHockeyLetterGrade,
 } from "../../_utility/getLetterGrade";
@@ -41,6 +41,7 @@ import {
   getPriorityNBAAttributes,
   getPriorityCBBCrootAttributes,
   getAdditionalBBAPortalAttributes,
+  getShotgunRating,
 } from "../Team/TeamPageUtils";
 import { HeightToFeetAndInches } from "../../_utility/getHeightByFeetAndInches";
 import { getYear } from "../../_utility/getYear";
@@ -58,9 +59,10 @@ import { useSimBBAStore } from "../../context/SimBBAContext";
 import { GetRecruitingTendency } from "../../_utility/getRecruitingTendency";
 import { getDisplayStatus } from "../../_helper/recruitingHelper";
 import { SelectDropdown } from "../../_design/Select";
-import { Tab, TabGroup } from "../../_design/Tabs";
+import { Tab, TabGrid } from "../../_design/Tabs";
 import { getPlayerOverall } from "../Gameplan/FootballGameplan/DepthChart/Modal/DepthChartModalHelper";
 import {
+  BasketballPlayerStatsModalView,
   FootballPlayerStatsModalView,
   HockeyPlayerStatsModalView,
 } from "./PlayerStatsModalView";
@@ -72,7 +74,7 @@ import {
   injuryEffects,
   affectedAttributeKeys,
 } from "../../_utility/injuryUtils";
-import { getClassYear } from "../../_utility/baseballHelpers";
+import { getClassYear, getResultsSeason } from "../../_utility/baseballHelpers";
 import { ratingColor as ovrRatingColor } from "../Team/baseball/baseballColorConfig";
 import { useSimBaseballStore } from "../../context/SimBaseballContext";
 import { displayLevel } from "../../_utility/baseballHelpers";
@@ -148,10 +150,15 @@ export const CHLPlayerInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
   const heightObj = HeightToFeetAndInches(player.Height);
 
   return (
-    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
       <div className="row-span-3 flex flex-col items-center">
         <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-          <PlayerPicture playerID={player.ID} league={SimCHL} team={team} />
+          <PlayerPicture
+            playerID={player.ID}
+            player={player}
+            league={SimCHL}
+            team={team}
+          />
         </div>
         {team && (
           <Logo
@@ -175,7 +182,7 @@ export const CHLPlayerInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
         <Text variant="body" classes="mb-1 whitespace-nowrap font-semibold">
           Youth
         </Text>
-        <Text variant="small" classes="whitespace-nowrap">
+        <Text variant="small" classes="whitespace-wrap">
           {player.HighSchool && player.HighSchool.trim() !== ""
             ? player.HighSchool
             : "Unknown"}
@@ -240,7 +247,7 @@ export const CHLPlayerInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
         </Text>
       </div>
       <div className="flex flex-wrap col-span-4 gap-3 border-t-[0.1em] pt-4">
-        <TabGroup classes="mb-3 w-full">
+        <TabGrid columns={2} classes="mb-3 w-full">
           <Tab
             label="Attributes"
             selected={selectedTab === "Attributes"}
@@ -251,7 +258,7 @@ export const CHLPlayerInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
             selected={selectedTab === "Stats"}
             setSelected={setSelectedTab}
           />
-        </TabGroup>
+        </TabGrid>
         {selectedTab === "Attributes" && (
           <div className="grid w-full grid-cols-4 gap-3">
             <div className="flex flex-col px-1 gap-1">
@@ -478,10 +485,15 @@ export const PHLPlayerInfoModalBody: FC<PHLPlayerInfoModalBodyProps> = ({
   }
 
   return (
-    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
       <div className="row-span-3 flex flex-col items-center">
         <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-          <PlayerPicture playerID={player.ID} league={SimPHL} team={team} />
+          <PlayerPicture
+            playerID={player.ID}
+            player={player}
+            league={SimPHL}
+            team={team}
+          />
         </div>
         {team && (
           <Logo
@@ -633,7 +645,7 @@ export const PHLPlayerInfoModalBody: FC<PHLPlayerInfoModalBodyProps> = ({
         </>
       )}
       <div className="flex flex-wrap col-span-4 gap-3 border-t-[0.1em] pt-4">
-        <TabGroup classes="mb-3 w-full">
+        <TabGrid columns={2} classes="mb-3 w-full">
           <Tab
             label="Attributes"
             selected={selectedTab === "Attributes"}
@@ -644,7 +656,7 @@ export const PHLPlayerInfoModalBody: FC<PHLPlayerInfoModalBodyProps> = ({
             selected={selectedTab === "Stats"}
             setSelected={setSelectedTab}
           />
-        </TabGroup>
+        </TabGrid>
         {selectedTab === "Attributes" && (
           <div className="grid w-full grid-cols-4 gap-3">
             <div className="flex flex-col px-1 gap-1">
@@ -817,16 +829,27 @@ export const CFBPlayerInfoModalBody: FC<CFBPlayerInfoModalBodyProps> = ({
   const { currentUser } = useAuthStore();
   const { cfbTeamMap } = useSimFBAStore();
   const team = cfbTeamMap ? cfbTeamMap[player.TeamID] : null;
+  const previousTeam = cfbTeamMap ? cfbTeamMap[player.PreviousTeamID] : null;
   const teamLogo = getLogo(SimCFB, player.TeamID, currentUser?.IsRetro);
+  const previousTeamLogo = getLogo(
+    SimCFB,
+    player.PreviousTeamID,
+    currentUser?.IsRetro,
+  );
   const heightObj = HeightToFeetAndInches(player.Height);
   const priorityAttributes = setPriorityCFBAttributes(player);
 
   return (
     <div className="flex flex-col w-full">
-      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
         <div className="row-span-3 flex flex-col items-center">
           <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-            <PlayerPicture playerID={player.ID} league={SimCFB} team={team} />
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimCFB}
+              team={team}
+            />
           </div>
           {team && (
             <Logo
@@ -878,14 +901,6 @@ export const CFBPlayerInfoModalBody: FC<CFBPlayerInfoModalBodyProps> = ({
             {player.Weight} lbs
           </Text>
         </div>
-        <div className="flex flex-col items-center">
-          <Text variant="body" classes="mb-1 whitespace-nowrap font-semibold">
-            Personality
-          </Text>
-          <Text variant="small" classes="whitespace-nowrap">
-            {player.Personality}
-          </Text>
-        </div>
         <div className="flex flex-col">
           <Text variant="body" classes="mb-1 whitespace-nowrap font-semibold">
             Overall
@@ -909,15 +924,38 @@ export const CFBPlayerInfoModalBody: FC<CFBPlayerInfoModalBodyProps> = ({
           <Text variant="xs" classes="whitespace-nowrap pt-0.5">
             {player.Stars > 0
               ? Array(player.Stars).fill("⭐").join("")
-              : player.Stars}
+              : "Walk-On"}
           </Text>
         </div>
+        {player.PreviousTeamID > 0 && (
+          <div className="flex flex-col">
+            <Text variant="body" classes="mb-1 whitespace-nowrap font-semibold">
+              Previous Team
+            </Text>
+            <Text variant="xs" classes="whitespace-nowrap pt-0.5">
+              {previousTeam && (
+                <Logo
+                  url={previousTeamLogo}
+                  label={previousTeam.TeamAbbr}
+                  classes="h-4 max-h-4"
+                  containerClass="p-4"
+                  textClass="text-small"
+                />
+              )}
+            </Text>
+          </div>
+        )}
       </div>
       <div className="flex flex-col mt-4 pt-4">
-        <TabGroup classes="mb-3">
+        <TabGrid columns={3} classes="mb-3">
           <Tab
             label="Attributes"
             selected={selectedTab === "Attributes"}
+            setSelected={setSelectedTab}
+          />
+          <Tab
+            label="Biases"
+            selected={selectedTab === "Biases"}
             setSelected={setSelectedTab}
           />
           <Tab
@@ -925,7 +963,7 @@ export const CFBPlayerInfoModalBody: FC<CFBPlayerInfoModalBodyProps> = ({
             selected={selectedTab === "Stats"}
             setSelected={setSelectedTab}
           />
-        </TabGroup>
+        </TabGrid>
         {selectedTab === "Attributes" && (
           <div className="grid w-full grid-cols-4 gap-3">
             {priorityAttributes.map((attr, idx) => (
@@ -939,6 +977,55 @@ export const CFBPlayerInfoModalBody: FC<CFBPlayerInfoModalBodyProps> = ({
                 <Text variant="small">{attr.Letter}</Text>
               </div>
             ))}
+          </div>
+        )}
+        {selectedTab === "Biases" && (
+          <div className="grid w-full grid-cols-2 gap-3">
+            <div className="flex flex-col items-center">
+              <Text
+                variant="body"
+                classes="mb-1 whitespace-nowrap font-semibold"
+              >
+                Personality
+              </Text>
+              <Text variant="small" classes="whitespace-nowrap">
+                {player.Personality}
+              </Text>
+            </div>
+            <div className="flex flex-col items-center">
+              <Text
+                variant="body"
+                classes="mb-1 whitespace-nowrap font-semibold"
+              >
+                Academic Bias
+              </Text>
+              <Text variant="small" classes="whitespace-nowrap">
+                {player.AcademicBias}
+              </Text>
+            </div>
+            <div className="flex flex-col items-center">
+              <Text
+                variant="body"
+                classes="mb-1 whitespace-nowrap font-semibold"
+              >
+                Work Ethic
+              </Text>
+              <Text variant="small" classes="whitespace-nowrap">
+                {player.WorkEthic}
+              </Text>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <Text
+                variant="body"
+                classes="mb-1 whitespace-nowrap font-semibold"
+              >
+                Recruiting Bias
+              </Text>
+              <Text variant="small" classes="whitespace-nowrap">
+                {player.RecruitingBias}
+              </Text>
+            </div>
           </div>
         )}
         {selectedTab === "Stats" && (
@@ -987,10 +1074,15 @@ export const NFLPlayerInfoModalBody: FC<NFLPlayerInfoModalBodyProps> = ({
   const totalValue = `${rawValue.toFixed(2)}`;
   return (
     <div className="flex flex-col w-full">
-      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
         <div className="row-span-3 flex flex-col items-center">
           <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-            <PlayerPicture playerID={player.ID} league={SimNFL} team={team} />
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimNFL}
+              team={team}
+            />
           </div>
           {team && (
             <Logo
@@ -1134,7 +1226,7 @@ export const NFLPlayerInfoModalBody: FC<NFLPlayerInfoModalBodyProps> = ({
         )}
       </div>
       <div className="flex flex-col mt-4 pt-4">
-        <TabGroup classes="mb-3">
+        <TabGrid columns={2} classes="mb-3">
           <Tab
             label="Attributes"
             selected={selectedTab === "Attributes"}
@@ -1145,7 +1237,7 @@ export const NFLPlayerInfoModalBody: FC<NFLPlayerInfoModalBodyProps> = ({
             selected={selectedTab === "Stats"}
             setSelected={setSelectedTab}
           />
-        </TabGroup>
+        </TabGrid>
         {selectedTab === "Attributes" && (
           <div className="grid w-full grid-cols-4 gap-3">
             {priorityAttributes.map((attr, idx) => (
@@ -1190,10 +1282,15 @@ export const NFLDepthChartInfoModalBody: FC<
   );
 
   return (
-    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
       <div className="row-span-3 flex flex-col items-center">
         <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-          <PlayerPicture playerID={player.ID} league={SimNFL} team={team} />
+          <PlayerPicture
+            playerID={player.ID}
+            player={player}
+            league={SimNFL}
+            team={team}
+          />
         </div>
         {team && (
           <Logo
@@ -1350,7 +1447,12 @@ export const CHLCrootInfoModalBody: FC<CHLCrootInfoModalBodyProps> = ({
                          px-3 h-12 min-h-12 sm:w-20 sm:max-w-20 sm:h-20 rounded-lg border-2`}
             style={{ backgroundColor: "white" }}
           >
-            <PlayerPicture playerID={player.ID} league={SimCHL} team={team} />
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimCHL}
+              team={team}
+            />
           </div>
           {team && player.IsSigned && (
             <Logo
@@ -1696,16 +1798,22 @@ export const CFBCrootInfoModalBody: FC<CFBCrootInfoModalBodyProps> = ({
   const tendency = GetRecruitingTendency(player.RecruitModifier);
   const hasSigned = player.TeamID > 0;
 
+  /*
+      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
+        <div className="row-span-3 flex flex-col items-center">
+          <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
+  */
   return (
     <div className="overflow-y-auto">
-      <div className="w-full grid grid-cols-[1fr__3fr] gap-2">
-        <div className="flex flex-col items-center px-1">
-          <div
-            className={`flex my-1 items-center justify-center 
-          px-3 h-12 min-h-12 sm:w-20 sm:max-w-20 sm:h-20 rounded-lg border-2`}
-            style={{ backgroundColor: "white" }}
-          >
-            <PlayerPicture playerID={player.ID} league={SimCFB} team={team} />
+      <div className="w-full grid grid-cols-4 grid-rows-[auto auto auto auto] space-4">
+        <div className="row-span-3 flex flex-col items-center">
+          <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimCFB}
+              team={team}
+            />
           </div>
           {team && player.IsSigned && (
             <Logo
@@ -1717,121 +1825,131 @@ export const CFBCrootInfoModalBody: FC<CFBCrootInfoModalBodyProps> = ({
             />
           )}
         </div>
-        <div className="flex flex-col px-1">
-          <div className="grid grid-cols-3 gap-y-4">
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Youth
-              </Text>
-              <Text variant="body-small" classes="">
-                {player.HighSchool && player.HighSchool.trim() !== ""
-                  ? player.HighSchool
-                  : "Unknown"}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                City
-              </Text>
-              <Text variant="body-small" classes="">
-                {player.City && player.HighSchool.trim() !== ""
-                  ? player.City
-                  : "Unknown"}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="whitespace-nowrap">
-                State
-              </Text>
-              <Text variant="body-small" classes="whitespace-nowrap">
-                {player.State}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Height
-              </Text>
-              <Text variant="body-small" classes="whitespace-nowrap">
-                {heightObj.feet}'{heightObj.inches}"
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Weight
-              </Text>
-              <Text variant="body-small" classes="whitespace-nowrap">
-                {player.Weight} lbs
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text classes="font-semibold mb-1 whitespace-nowrap">
-                Expectation
-              </Text>
-              <Text variant="xs" classes="whitespace-nowrap pt-0.5">
-                {tendency}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Overall
-              </Text>
-              <Text variant="body-small" classes="whitespace-nowrap">
-                {player.OverallGrade}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Potential
-              </Text>
-              <Text variant="body-small" classes="whitespace-nowrap">
-                {player.PotentialGrade}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Stars
-              </Text>
-              <Text variant="xs" classes="whitespace-nowrap pt-0.5">
-                {player.Stars > 0
-                  ? Array(player.Stars).fill("⭐").join("")
-                  : player.Stars}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Personality
-              </Text>
-              <Text variant="body-small" classes="whitespace-nowrap">
-                {player.Personality}
-              </Text>
-            </div>
-            <div className="flex flex-col">
-              <Text variant="h6" classes="mb-1 whitespace-nowrap">
-                Bias
-              </Text>
-              <Text variant="xs" classes="mt-1 whitespace">
-                {player.RecruitingBias}
-              </Text>
-            </div>
-            {player.IsCustomCroot && (
-              <div className="flex flex-col">
-                <Text classes="font-semibold mb-1 whitespace-nowrap">
-                  Croot By
-                </Text>
-                <Text variant="xs" classes="whitespace-nowrap pt-0.5">
-                  {player.CustomCrootFor}
-                </Text>
-              </div>
-            )}
-          </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Youth
+          </Text>
+          <Text variant="body-small" classes="">
+            {player.HighSchool && player.HighSchool.trim() !== ""
+              ? player.HighSchool
+              : "Unknown"}
+          </Text>
         </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            City
+          </Text>
+          <Text variant="body-small" classes="">
+            {player.City && player.HighSchool.trim() !== ""
+              ? player.City
+              : "Unknown"}
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="whitespace-nowrap">
+            State
+          </Text>
+          <Text variant="body-small" classes="whitespace-nowrap">
+            {player.State}
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Height
+          </Text>
+          <Text variant="body-small" classes="whitespace-nowrap">
+            {heightObj.feet}'{heightObj.inches}"
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Weight
+          </Text>
+          <Text variant="body-small" classes="whitespace-nowrap">
+            {player.Weight} lbs
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text classes="font-semibold mb-1 whitespace-nowrap">
+            Expectation
+          </Text>
+          <Text variant="xs" classes="whitespace-nowrap pt-0.5">
+            {tendency}
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Overall
+          </Text>
+          <Text variant="body-small" classes="whitespace-nowrap">
+            {player.OverallGrade}
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Potential
+          </Text>
+          <Text variant="body-small" classes="whitespace-nowrap">
+            {player.PotentialGrade}
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Stars
+          </Text>
+          <Text variant="xs" classes="whitespace-nowrap pt-0.5">
+            {player.Stars > 0
+              ? Array(player.Stars).fill("⭐").join("")
+              : player.Stars}
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Personality
+          </Text>
+          <Text variant="body-small" classes="whitespace-nowrap">
+            {player.Personality}
+          </Text>
+        </div>
+        <div className="flex flex-col">
+          <Text variant="h6" classes="mb-1 whitespace-nowrap">
+            Bias
+          </Text>
+          <Text variant="xs" classes="mt-1 whitespace">
+            {player.RecruitingBias}
+          </Text>
+        </div>
+        {player.IsCustomCroot && (
+          <div className="flex flex-col">
+            <Text classes="font-semibold mb-1 whitespace-nowrap">Croot By</Text>
+            <Text variant="xs" classes="whitespace-nowrap pt-0.5">
+              {player.CustomCrootFor}
+            </Text>
+          </div>
+        )}
+        {(player.Position === "QB" ||
+          (player.Position === "ATH" &&
+            (player.Archetype === "Field General" ||
+              player.Archetype === "Triple-Threat" ||
+              player.Archetype === "Soccer Player"))) && (
+          <div className="flex flex-col">
+            <Text classes="font-semibold mb-1 whitespace-nowrap">
+              Shotgun Rating
+            </Text>
+            <Text variant="xs" classes="whitespace-nowrap pt-0.5">
+              {getShotgunRating(player)}
+            </Text>
+          </div>
+        )}
       </div>
       {player.LeadingTeams && (
         <>
           <div className="w-full mt-2 justify-center border-t-[0.1em]">
             <Text variant="h6">Leading Teams</Text>
           </div>
-          <div className={`w-full grid ${hasSigned ? "grid-cols-4" : "grid-cols-3"}`}>
+          <div
+            className={`w-full grid ${hasSigned ? "grid-cols-4" : "grid-cols-3"}`}
+          >
             <Text variant="body" classes="font-semibold">
               Team
             </Text>
@@ -1927,7 +2045,7 @@ export const CBBCrootInfoModalBody: FC<CBBCrootInfoModalBodyProps> = ({
     if (recruitProfile.InsideShooting) {
       count++;
     }
-    if (recruitProfile.MidRangeShooting) {
+    if (recruitProfile.MidrangeShooting) {
       count++;
     }
     if (recruitProfile.ThreePointShooting) {
@@ -1969,10 +2087,15 @@ export const CBBCrootInfoModalBody: FC<CBBCrootInfoModalBodyProps> = ({
   const hasSigned = player.TeamID > 0;
   return (
     <>
-      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full mb-2">
+      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full mb-2">
         <div className="row-span-3 flex flex-col items-center">
           <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-            <PlayerPicture playerID={player.ID} league={SimCBB} team={team} />
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimCBB}
+              team={team}
+            />
           </div>
           {team && (
             <Logo
@@ -2086,7 +2209,9 @@ export const CBBCrootInfoModalBody: FC<CBBCrootInfoModalBodyProps> = ({
           <div className="w-full mt-2 justify-center border-t-[0.1em]">
             <Text variant="h6">Leading Teams</Text>
           </div>
-          <div className={`w-full grid ${hasSigned ? "grid-cols-4" : "grid-cols-3"}`}>
+          <div
+            className={`w-full grid ${hasSigned ? "grid-cols-4" : "grid-cols-3"}`}
+          >
             <Text variant="body" classes="font-semibold">
               Team
             </Text>
@@ -2149,6 +2274,7 @@ interface CBBPlayerInfoModalBodyProps {
 export const CBBPlayerInfoModalBody: FC<CBBPlayerInfoModalBodyProps> = ({
   player,
 }) => {
+  const [selectedTab, setSelectedTab] = useState<string>("Attributes");
   const { currentUser } = useAuthStore();
   const { cbbTeamMap } = useSimBBAStore();
   const team = cbbTeamMap ? cbbTeamMap[player.TeamID] : null;
@@ -2156,10 +2282,15 @@ export const CBBPlayerInfoModalBody: FC<CBBPlayerInfoModalBodyProps> = ({
   const priorityAttributes = getPriorityCBBAttributes(player);
   const heightObj = HeightToFeetAndInches(player.Height);
   return (
-    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
       <div className="row-span-3 flex flex-col items-center">
         <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-          <PlayerPicture playerID={player.ID} league={SimCBB} team={team} />
+          <PlayerPicture
+            playerID={player.ID}
+            player={player}
+            league={SimCBB}
+            team={team}
+          />
         </div>
         {team && (
           <Logo
@@ -2226,7 +2357,7 @@ export const CBBPlayerInfoModalBody: FC<CBBPlayerInfoModalBodyProps> = ({
           Overall
         </Text>
         <Text variant="small" classes="whitespace-nowrap">
-          {getCBBOverall(player.Overall, player.Year)}
+          {getCBBLetterGrade(player.Overall, player.Year)}
         </Text>
       </div>
       <div className="flex flex-col">
@@ -2248,19 +2379,38 @@ export const CBBPlayerInfoModalBody: FC<CBBPlayerInfoModalBodyProps> = ({
         </Text>
       </div>
       <div className="flex flex-wrap col-span-4 gap-3 border-t-[0.1em] pt-4">
-        <div className="grid w-full grid-cols-4 gap-3">
-          {priorityAttributes.map((attr, idx) => (
-            <div key={idx} className="flex flex-col px-1 gap-1">
-              <Text
-                variant="small"
-                classes="mb-1 whitespace-nowrap font-semibold"
-              >
-                {attr.label}
-              </Text>
-              <Text variant="small">{attr.value}</Text>
-            </div>
-          ))}
-        </div>
+        <TabGrid columns={2} classes="mb-3 w-full">
+          <Tab
+            label="Attributes"
+            selected={selectedTab === "Attributes"}
+            setSelected={setSelectedTab}
+          />
+          <Tab
+            label="Stats"
+            selected={selectedTab === "Stats"}
+            setSelected={setSelectedTab}
+          />
+        </TabGrid>
+        {selectedTab === "Attributes" && (
+          <div className="grid w-full grid-cols-4 gap-3">
+            {priorityAttributes.map((attr, idx) => (
+              <div key={idx} className="flex flex-col px-1 gap-1">
+                <Text
+                  variant="small"
+                  classes="mb-1 whitespace-nowrap font-semibold"
+                >
+                  {attr.label}
+                </Text>
+                <Text variant="small">{attr.value}</Text>
+              </div>
+            ))}
+          </div>
+        )}
+        {selectedTab === "Stats" && (
+          <div className="mt-2 overflow-x-auto w-full">
+            <BasketballPlayerStatsModalView player={player} league={SimCBB} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -2273,6 +2423,7 @@ interface NBAPlayerInfoModalBodyProps {
 export const NBAPlayerInfoModalBody: FC<NBAPlayerInfoModalBodyProps> = ({
   player,
 }) => {
+  const [selectedTab, setSelectedTab] = useState<string>("Attributes");
   const { currentUser } = useAuthStore();
   const { nbaTeamMap, proContractMap, cbbTeamMap } = useSimBBAStore();
   const heightObj = HeightToFeetAndInches(player.Height);
@@ -2319,10 +2470,15 @@ export const NBAPlayerInfoModalBody: FC<NBAPlayerInfoModalBodyProps> = ({
     player.Contract = contract;
   }
   return (
-    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+    <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
       <div className="row-span-3 flex flex-col items-center">
         <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-          <PlayerPicture playerID={player.ID} league={SimNBA} team={team} />
+          <PlayerPicture
+            playerID={player.ID}
+            player={player}
+            league={SimNBA}
+            team={team}
+          />
         </div>
         {team && (
           <Logo
@@ -2448,19 +2604,50 @@ export const NBAPlayerInfoModalBody: FC<NBAPlayerInfoModalBodyProps> = ({
         </>
       )}
       <div className="flex flex-wrap col-span-4 gap-3 border-t-[0.1em] pt-4">
-        <div className="grid w-full grid-cols-4 gap-3">
-          {priorityAttributes.map((attr, idx) => (
-            <div key={idx} className="flex flex-col px-1 gap-1">
-              <Text
-                variant="small"
-                classes="mb-1 whitespace-nowrap font-semibold"
-              >
-                {attr.label}
-              </Text>
-              <Text variant="small">{attr.value}</Text>
-            </div>
-          ))}
-        </div>
+        <TabGrid columns={2} classes="mb-3 w-full">
+          <Tab
+            label="Attributes"
+            selected={selectedTab === "Attributes"}
+            setSelected={setSelectedTab}
+          />
+          <Tab
+            label="Stats"
+            selected={selectedTab === "Stats"}
+            setSelected={setSelectedTab}
+          />
+        </TabGrid>
+        {selectedTab === "Attributes" && (
+          <div className="grid w-full grid-cols-4 gap-3">
+            {priorityAttributes.map((attr, idx) => (
+              <div key={idx} className="flex flex-col px-1 gap-1">
+                <Text
+                  variant="small"
+                  classes="mb-1 whitespace-nowrap font-semibold"
+                >
+                  {attr.label}
+                </Text>
+                <Text variant="small">{attr.value}</Text>
+              </div>
+            ))}
+          </div>
+        )}
+        {selectedTab === "Stats" && (
+          <div className="mt-2 flex flex-col gap-5 w-full">
+            <BasketballPlayerStatsModalView
+              player={player}
+              league={SimCBB}
+              statsPlayerID={player.ID}
+              alternateStatsPlayerID={player.PlayerID}
+              hideWhenEmpty
+              title="College Stats"
+            />
+            <BasketballPlayerStatsModalView
+              player={player}
+              league={SimNBA}
+              title="NBA Stats"
+            />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -2535,10 +2722,15 @@ export const CHLPortalInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
 
   return (
     <>
-      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full space-y-4">
         <div className="row-span-3 flex flex-col items-center">
           <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-            <PlayerPicture playerID={player.ID} league={SimCHL} team={team} />
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimCHL}
+              team={team}
+            />
           </div>
           {team && (
             <Logo
@@ -2548,6 +2740,18 @@ export const CHLPortalInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
               containerClass="p-4"
               textClass="text-small"
             />
+          )}
+          {player.DraftedTeamID > 0 && (
+            <div className="flex flex-row mt-2">
+              <Text variant="xs">
+                <span className="font-semibold text-red-500">WARNING:</span>{" "}
+                <span>
+                  {player.DraftedTeam} owns the draft rights for this player.
+                  There is a possibility they will be called up this offseason.
+                  Recruit with caution.
+                </span>
+              </Text>
+            </div>
           )}
         </div>
         <div className="flex flex-col">
@@ -2626,8 +2830,8 @@ export const CHLPortalInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
               : player.Stars}
           </Text>
         </div>
-        <div className="flex flex-wrap col-span-4 gap-3 border-t-[0.1em] pt-4">
-          <TabGroup classes="mb-3 w-full">
+        <div className="mt-2 flex flex-wrap col-span-4 gap-3 border-t-[0.1em] pt-4">
+          <TabGrid columns={2} classes="mb-3 w-full">
             <Tab
               label="Attributes"
               selected={selectedTab === "Attributes"}
@@ -2638,7 +2842,7 @@ export const CHLPortalInfoModalBody: FC<CHLPlayerInfoModalBodyProps> = ({
               selected={selectedTab === "Stats"}
               setSelected={setSelectedTab}
             />
-          </TabGroup>
+          </TabGrid>
           {selectedTab === "Attributes" && (
             <div className="grid w-full grid-cols-4 gap-3">
               <div className="flex flex-col px-1 gap-1">
@@ -2946,10 +3150,15 @@ export const CBBPortalInfoModalBody: FC<CBBPortalInfoModalBodyProps> = ({
 
   return (
     <>
-      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
         <div className="row-span-3 flex flex-col items-center">
           <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-            <PlayerPicture playerID={player.ID} league={SimCBB} team={team} />
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimCBB}
+              team={team}
+            />
           </div>
           {team && (
             <Logo
@@ -3166,10 +3375,15 @@ export const CFBPortalInfoModalBody: FC<CFBPortalInfoModalBodyProps> = ({
   const priorityAttributes = setPriorityCFBAttributes(player);
   return (
     <>
-      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] gap-4 w-full">
+      <div className="grid grid-cols-4 grid-rows-[auto auto auto auto] space-4 w-full">
         <div className="row-span-3 flex flex-col items-center">
           <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
-            <PlayerPicture playerID={player.ID} league={SimCFB} team={team} />
+            <PlayerPicture
+              playerID={player.ID}
+              player={player}
+              league={SimCFB}
+              team={team}
+            />
           </div>
           {team && (
             <Logo
@@ -3305,7 +3519,7 @@ export const CFBPortalInfoModalBody: FC<CFBPortalInfoModalBodyProps> = ({
         </>
       )}
       <div className="flex flex-col mt-4 pt-4">
-        <TabGroup classes="mb-3">
+        <TabGrid columns={2} classes="mb-3">
           <Tab
             label="Attributes"
             selected={selectedTab === "Attributes"}
@@ -3316,7 +3530,7 @@ export const CFBPortalInfoModalBody: FC<CFBPortalInfoModalBodyProps> = ({
             selected={selectedTab === "Stats"}
             setSelected={setSelectedTab}
           />
-        </TabGroup>
+        </TabGrid>
         {selectedTab === "Attributes" && (
           <div className="grid w-full grid-cols-4 gap-3">
             {priorityAttributes.map((attr, idx) => (
@@ -3559,15 +3773,19 @@ export const BaseballPlayerInfoModalBody: FC<
     };
   }, [selectedTab, player.id]);
 
+  // Season stats, game logs, splits and position usage show the last season
+  // with results (the previous year during the offseason).
+  const resultsLeagueYearId = getResultsSeason(seasonContext).leagueYearId;
+
   useEffect(() => {
     if (selectedTab !== "Positions") return;
-    if (!seasonContext?.current_league_year_id) return;
+    if (!resultsLeagueYearId) return;
     let cancelled = false;
     const load = async () => {
       setPosUsageLoading(true);
       try {
         const data = await BaseballService.GetPositionUsage({
-          league_year_id: seasonContext.current_league_year_id,
+          league_year_id: resultsLeagueYearId,
           player_id: player.id,
         });
         if (!cancelled) setPositionUsage(data.positions);
@@ -3580,7 +3798,7 @@ export const BaseballPlayerInfoModalBody: FC<
     return () => {
       cancelled = true;
     };
-  }, [selectedTab, player.id, seasonContext?.current_league_year_id]);
+  }, [selectedTab, player.id, resultsLeagueYearId]);
 
   useEffect(() => {
     if (selectedTab !== "Statistics") return;
@@ -3589,7 +3807,7 @@ export const BaseballPlayerInfoModalBody: FC<
       setStatsLoading(true);
       try {
         const data = await BaseballService.GetPlayerStats(player.id, {
-          league_year_id: seasonContext?.current_league_year_id,
+          league_year_id: resultsLeagueYearId,
         });
         if (!cancelled) setPlayerStats(data);
       } catch {
@@ -3601,19 +3819,19 @@ export const BaseballPlayerInfoModalBody: FC<
     return () => {
       cancelled = true;
     };
-  }, [selectedTab, player.id, seasonContext?.current_league_year_id]);
+  }, [selectedTab, player.id, resultsLeagueYearId]);
 
   // Game log fetch
   useEffect(() => {
     if (selectedTab !== "Statistics" || statsSubTab !== "Game Log") return;
-    if (!seasonContext?.current_league_year_id) return;
+    if (!resultsLeagueYearId) return;
     let cancelled = false;
     const load = async () => {
       setGamelogLoading(true);
       try {
         const data = await BaseballService.GetPlayerGamelog(
           player.id,
-          seasonContext.current_league_year_id,
+          resultsLeagueYearId,
         );
         if (!cancelled) setGamelog(data);
       } catch {
@@ -3625,12 +3843,7 @@ export const BaseballPlayerInfoModalBody: FC<
     return () => {
       cancelled = true;
     };
-  }, [
-    selectedTab,
-    statsSubTab,
-    player.id,
-    seasonContext?.current_league_year_id,
-  ]);
+  }, [selectedTab, statsSubTab, player.id, resultsLeagueYearId]);
 
   // Career fetch
   useEffect(() => {
@@ -3655,14 +3868,14 @@ export const BaseballPlayerInfoModalBody: FC<
   // Splits fetch
   useEffect(() => {
     if (selectedTab !== "Statistics" || statsSubTab !== "Splits") return;
-    if (!seasonContext?.current_league_year_id) return;
+    if (!resultsLeagueYearId) return;
     let cancelled = false;
     const load = async () => {
       setSplitsLoading(true);
       try {
         const data = await BaseballService.GetPlayerSplits(
           player.id,
-          seasonContext.current_league_year_id,
+          resultsLeagueYearId,
         );
         if (!cancelled) setSplits(data);
       } catch {
@@ -3674,12 +3887,7 @@ export const BaseballPlayerInfoModalBody: FC<
     return () => {
       cancelled = true;
     };
-  }, [
-    selectedTab,
-    statsSubTab,
-    player.id,
-    seasonContext?.current_league_year_id,
-  ]);
+  }, [selectedTab, statsSubTab, player.id, resultsLeagueYearId]);
 
   const heightObj = HeightToFeetAndInches(player.height);
   // Look up the player's team from allTeams (works for ANY org, not just the user's)
@@ -3714,6 +3922,7 @@ export const BaseballPlayerInfoModalBody: FC<
           <div className="flex items-center justify-center h-24 w-24 sm:h-32 sm:w-32 px-5 rounded-lg border-2 bg-white">
             <PlayerPicture
               playerID={player.id}
+              player={player}
               league={league as League}
               team={team}
             />
@@ -3863,7 +4072,7 @@ export const BaseballPlayerInfoModalBody: FC<
 
       {/* Tabs */}
       <div className="flex flex-col mt-4 pt-4 border-t dark:border-gray-600">
-        <TabGroup classes="mb-3">
+        <TabGrid columns={isPitcher ? 6 : 5} classes="mb-3">
           <Tab
             label="Batting"
             selected={selectedTab === "Batting"}
@@ -3896,7 +4105,7 @@ export const BaseballPlayerInfoModalBody: FC<
             selected={selectedTab === "Statistics"}
             setSelected={setSelectedTab}
           />
-        </TabGroup>
+        </TabGrid>
 
         {selectedTab === "Batting" && (
           <div className="grid w-full grid-cols-3 sm:grid-cols-5 gap-3">

@@ -2,6 +2,7 @@ import {
   Contracts,
   FootballArchetypeOptions,
   FootballPositionOptions,
+  FootballAgeOptions,
   FreeAgent,
   Help1,
   Overview,
@@ -56,6 +57,7 @@ export const NFLFreeAgency = () => {
     SelectArchetypeOptions,
     SelectPositionOptions,
     SelectRegionOptions,
+    SelectAgeOptions,
     country,
     regionOptions,
     filteredFA,
@@ -69,6 +71,7 @@ export const NFLFreeAgency = () => {
     setPlayerType,
     offerAction,
     offerModal,
+    proContractMap,
     handleOfferModal,
   } = useNFLFreeAgency();
   const { backgroundColor } = useBackgroundColor();
@@ -80,7 +83,6 @@ export const NFLFreeAgency = () => {
   );
   const helpModal = useModal();
   const aiSettingsModal = useModal();
-
   return (
     <>
       {modalPlayer && (
@@ -91,6 +93,10 @@ export const NFLFreeAgency = () => {
           league={SimNFL}
           player={modalPlayer}
           existingOffer={teamOfferMap[modalPlayer.ID]}
+          existingContract={
+            proContractMap ? proContractMap[modalPlayer.ID] : undefined
+          }
+          playerType={playerType}
           action={offerAction}
           ts={cfb_Timestamp!!}
           confirmOffer={SaveFreeAgencyOffer}
@@ -108,6 +114,7 @@ export const NFLFreeAgency = () => {
           player={modalPlayer}
           offer={teamOfferMap[modalPlayer.ID]}
           cancelFAOffer={CancelFreeAgencyOffer}
+          contract={proContractMap ? proContractMap[modalPlayer.ID] : undefined}
         />
       )}
       <FreeAgencyHelpModal
@@ -231,6 +238,13 @@ export const NFLFreeAgency = () => {
                     isMobile={isMobile}
                   />
                 )}
+                <CategoryDropdown
+                  label="Age"
+                  options={FootballAgeOptions}
+                  change={SelectAgeOptions}
+                  isMulti={true}
+                  isMobile={isMobile}
+                />
               </div>
             </Border>
           )}
@@ -254,6 +268,7 @@ export const NFLFreeAgency = () => {
                 team={nflTeam!!}
                 league={SimNFL}
                 teamMap={proTeamMap}
+                playerType={playerType}
                 openModal={handleFAModal}
                 handleOfferModal={handleOfferModal}
               />

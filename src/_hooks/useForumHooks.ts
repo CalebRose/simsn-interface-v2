@@ -6,7 +6,26 @@ import { Forum, Post, Thread } from "../models/forumModels";
 import {
   buildForumEditorialItems,
   ForumEditorialItem,
+  isSystemGeneratedThread,
 } from "../components/Forum/forumUtils";
+
+// ─────────────────────────────────────────────
+// Module-level caches (survive re-mounts, shared across all instances)
+// ─────────────────────────────────────────────
+
+const LATEST_THREADS_TTL_MS = 2 * 60 * 1000;
+const POSTGAME_THREADS_TTL_MS = 2 * 60 * 1000;
+const EDITORIAL_ITEMS_TTL_MS = 5 * 60 * 1000;
+
+let latestThreadsCache: { threads: Thread[]; cachedAt: number } | null = null;
+const postgameThreadsCache = new Map<
+  string,
+  { threads: Thread[]; cachedAt: number }
+>();
+let editorialItemsCache: {
+  items: ForumEditorialItem[];
+  cachedAt: number;
+} | null = null;
 
 const MEDIA_FORUM_SLUG = "media";
 const EDITORIAL_SPORT_FORUM_KEYS = new Set([
@@ -35,15 +54,29 @@ function selectEditorialThreads(threads: Thread[]): Thread[] {
     }
   }
 
-  return [...threadsById.values()]
-    .sort((a, b) => getLatestActivitySeconds(b) - getLatestActivitySeconds(a))
-    .slice(0, 3);
+  // Keep the 3 most recent per league forum so the league filter can still fill the hero.
+  const byForum = new Map<string, Thread[]>();
+  for (const thread of threadsById.values()) {
+    const list = byForum.get(thread.forumId) ?? [];
+    list.push(thread);
+    byForum.set(thread.forumId, list);
+  }
+
+  return [...byForum.values()]
+    .flatMap((list) =>
+      list
+        .sort(
+          (a, b) => getLatestActivitySeconds(b) - getLatestActivitySeconds(a),
+        )
+        .slice(0, 3),
+    )
+    .sort((a, b) => getLatestActivitySeconds(b) - getLatestActivitySeconds(a));
 }
 
 async function loadPostsById(threads: Thread[]): Promise<Map<string, Post>> {
   const posts = await Promise.all(
     threads.map((thread) =>
-      thread.firstPostId
+      thread.firstPostId && !thread.featureImageUrl
         ? ForumService.GetPostById(thread.firstPostId)
         : Promise.resolve(null),
     ),
@@ -159,6 +192,16 @@ export const useForumEditorialItems = (
 
     if (forumsLoading) return;
 
+    // Serve from cache to avoid re-fetching on every forum navigation
+    if (
+      editorialItemsCache &&
+      Date.now() - editorialItemsCache.cachedAt < EDITORIAL_ITEMS_TTL_MS
+    ) {
+      setEditorialItems(editorialItemsCache.items);
+      setEditorialLoading(false);
+      return;
+    }
+
     let isCancelled = false;
 
     const loadEditorialItems = async () => {
@@ -179,9 +222,13 @@ export const useForumEditorialItems = (
 
         const postsById = await loadPostsById(selectedThreads);
         if (!isCancelled) {
-          setEditorialItems(
-            buildForumEditorialItems(selectedThreads, forumsById, postsById),
+          const items = buildForumEditorialItems(
+            selectedThreads,
+            forumsById,
+            postsById,
           );
+          editorialItemsCache = { items, cachedAt: Date.now() };
+          setEditorialItems(items);
         }
       } catch (err) {
         console.error("useForumEditorialItems:", err);
@@ -321,3 +368,244 @@ export const useCreateThread = () => {
   const { createThread, permissions } = useForumStore();
   return { createThread, canCreate: permissions.canCreateThread };
 };
+
+// ─────────────────────────────────────────────
+// Last Viewed Threads (localStorage-backed, per user)
+// ─────────────────────────────────────────────
+
+const MAX_VIEWED_THREADS = 10;
+
+export interface ViewedThread {
+  threadId: string;
+  title: string;
+  forumPath: string[];
+  viewedAt: number; // epoch ms
+  replyCount: number;
+  latestActivityAt?: { seconds: number } | null;
+  latestActivityBy?: { username: string } | null;
+}
+
+function getViewedThreadsStorageKey(uid: string): string {
+  return `forum_viewed_threads_${uid}`;
+}
+
+export function recordThreadView(
+  uid: string,
+  thread: Pick<
+    Thread,
+    | "id"
+    | "title"
+    | "forumPath"
+    | "replyCount"
+    | "latestActivityAt"
+    | "latestActivityBy"
+  >,
+): void {
+  const key = getViewedThreadsStorageKey(uid);
+  let existing: ViewedThread[] = [];
+  try {
+    existing = JSON.parse(localStorage.getItem(key) ?? "[]");
+  } catch {
+    existing = [];
+  }
+
+  // Move or add the entry to the front
+  existing = existing.filter((t) => t.threadId !== thread.id);
+  existing.unshift({
+    threadId: thread.id,
+    title: thread.title,
+    forumPath: thread.forumPath,
+    viewedAt: Date.now(),
+    replyCount: thread.replyCount,
+    latestActivityAt: thread.latestActivityAt
+      ? { seconds: thread.latestActivityAt.seconds }
+      : null,
+    latestActivityBy: thread.latestActivityBy ?? null,
+  });
+
+  localStorage.setItem(
+    key,
+    JSON.stringify(existing.slice(0, MAX_VIEWED_THREADS)),
+  );
+}
+
+export function useLastViewedThreads(uid: string | undefined): ViewedThread[] {
+  const [threads, setThreads] = useState<ViewedThread[]>([]);
+
+  useEffect(() => {
+    if (!uid) {
+      setThreads([]);
+      return;
+    }
+    const key = getViewedThreadsStorageKey(uid);
+    try {
+      const stored: ViewedThread[] = JSON.parse(
+        localStorage.getItem(key) ?? "[]",
+      );
+      setThreads(stored);
+    } catch {
+      setThreads([]);
+    }
+  }, [uid]);
+
+  return threads;
+}
+
+// ─────────────────────────────────────────────
+// Latest thread for a category card (cached per thread id)
+// ─────────────────────────────────────────────
+
+const threadByIdCache = new Map<string, Thread | null>();
+
+export function useForumLatestThread(
+  candidates: Forum[],
+  enabled = true,
+): Thread | null {
+  const ids = [...candidates]
+    .filter((f) => !!f.latestThreadId)
+    .sort(
+      (a, b) =>
+        (b.latestActivityAt?.seconds ?? 0) - (a.latestActivityAt?.seconds ?? 0),
+    )
+    .slice(0, 4)
+    .map((f) => f.latestThreadId as string);
+  const key = ids.join("|");
+  const [thread, setThread] = useState<Thread | null>(null);
+
+  useEffect(() => {
+    if (!enabled || ids.length === 0) {
+      setThread(null);
+      return;
+    }
+    let cancelled = false;
+    Promise.all(
+      ids.map(async (id) => {
+        if (!threadByIdCache.has(id)) {
+          try {
+            threadByIdCache.set(id, await ForumService.GetThreadById(id));
+          } catch {
+            threadByIdCache.set(id, null);
+          }
+        }
+        return threadByIdCache.get(id) ?? null;
+      }),
+    ).then((threads) => {
+      if (cancelled) return;
+      const live = threads.filter((t): t is Thread => !!t && !t.isDeleted);
+      // Prefer human-written threads so bot posts don't dominate every card.
+      setThread(
+        live.find((t) => !isSystemGeneratedThread(t)) ?? live[0] ?? null,
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, enabled]);
+
+  return thread;
+}
+
+// ─────────────────────────────────────────────
+// Latest Threads (global, ordered by latest activity)
+// ─────────────────────────────────────────────
+
+export function useLatestThreads(enabled: boolean): {
+  threads: Thread[];
+  loading: boolean;
+} {
+  const [threads, setThreads] = useState<Thread[]>(() => {
+    if (
+      latestThreadsCache &&
+      Date.now() - latestThreadsCache.cachedAt < LATEST_THREADS_TTL_MS
+    ) {
+      return latestThreadsCache.threads;
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    if (
+      latestThreadsCache &&
+      Date.now() - latestThreadsCache.cachedAt < LATEST_THREADS_TTL_MS
+    ) {
+      setThreads(latestThreadsCache.threads);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    ForumService.GetLatestThreads(30)
+      .then((result) => {
+        if (!cancelled) {
+          latestThreadsCache = { threads: result, cachedAt: Date.now() };
+          setThreads(result);
+        }
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+
+  return { threads, loading };
+}
+
+// ─────────────────────────────────────────────
+// Latest Postgame Threads (global, ordered by latest activity)
+// ─────────────────────────────────────────────
+
+export function useLatestPostgameThreads(
+  enabled: boolean,
+  isMediaSubforum: boolean,
+  subforumSlug?: string,
+): {
+  threads: Thread[];
+  loading: boolean;
+} {
+  const shouldFetch = enabled && isMediaSubforum && !!subforumSlug;
+
+  const [threads, setThreads] = useState<Thread[]>(() => {
+    if (subforumSlug) {
+      const c = postgameThreadsCache.get(subforumSlug);
+      if (c && Date.now() - c.cachedAt < POSTGAME_THREADS_TTL_MS)
+        return c.threads;
+    }
+    return [];
+  });
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!shouldFetch || !subforumSlug) return;
+    const c = postgameThreadsCache.get(subforumSlug);
+    if (c && Date.now() - c.cachedAt < POSTGAME_THREADS_TTL_MS) {
+      setThreads(c.threads);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    ForumService.GetLatestPostgameThreads(subforumSlug, 10)
+      .then((result) => {
+        if (!cancelled) {
+          postgameThreadsCache.set(subforumSlug, {
+            threads: result,
+            cachedAt: Date.now(),
+          });
+          setThreads(result);
+        }
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldFetch, subforumSlug]);
+
+  return { threads, loading };
+}

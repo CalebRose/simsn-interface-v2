@@ -7,6 +7,18 @@ import {
   useEffect,
 } from "react";
 import { CurrentUser, useCurrentUser } from "../_hooks/useCurrentUser";
+import {
+  SimCBB,
+  SimCFB,
+  SimCHL,
+  SimCollegeBaseball,
+  SimMLB,
+  SimNBA,
+  SimNFL,
+  SimPHL,
+} from "../_constants/constants";
+import { getLogo } from "../_utility/getLogo";
+import { baseUrl } from "../_constants/logos";
 
 // ✅ Define Auth Context Props
 interface AuthContextProps {
@@ -25,6 +37,16 @@ interface AuthContextProps {
   isPHLUser: boolean;
   isDarkMode: boolean;
   isModerator: boolean;
+  isAdmin: boolean;
+  isSubscriber: boolean;
+  defaultLogo: string;
+  cfbLogo: string;
+  nflLogo: string;
+  cbbLogo: string;
+  nbaLogo: string;
+  chlLogo: string;
+  phlLogo: string;
+  mlbLogo: string;
 }
 
 // ✅ Initial Context Values
@@ -43,7 +65,17 @@ const defaultAuthContext: AuthContextProps = {
   isNBAUser: false,
   isPHLUser: false,
   isDarkMode: true,
+  isAdmin: false,
   isModerator: false,
+  isSubscriber: false,
+  defaultLogo: "",
+  cfbLogo: "",
+  nflLogo: "",
+  cbbLogo: "",
+  nbaLogo: "",
+  chlLogo: "",
+  phlLogo: "",
+  mlbLogo: "",
 };
 
 // ✅ Create Auth Context
@@ -192,15 +224,137 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return true;
   }, [viewMode]);
 
+  const isAdmin = useMemo(() => {
+    if (currentUser) {
+      return currentUser.roleID?.toLocaleLowerCase() === "admin";
+    }
+    return false;
+  }, [currentUser]);
+
   const isModerator = useMemo(() => {
     if (currentUser) {
-      const isAdmin = currentUser.roleID?.toLocaleLowerCase() === "admin";
       const isCommissioner =
         typeof currentUser.roleID === "string" &&
         currentUser.roleID.toLocaleLowerCase().includes("commissioner");
       return isAdmin || isCommissioner;
     }
     return false;
+  }, [currentUser, isAdmin]);
+
+  const isSubscriber = useMemo(() => {
+    return currentUser?.IsSubscribed || false;
+  }, [currentUser]);
+
+  const {
+    cfbLogo,
+    nflLogo,
+    cbbLogo,
+    nbaLogo,
+    chlLogo,
+    phlLogo,
+    mlbLogo,
+    defaultLogo,
+  } = useMemo(() => {
+    let cfbLogo = "";
+    let nflLogo = "";
+    let cbbLogo = "";
+    let nbaLogo = "";
+    let chlLogo = "";
+    let phlLogo = "";
+    let mlbLogo = "";
+    let defaultLogo = "";
+
+    if (currentUser) {
+      const {
+        teamId,
+        NFLTeamID,
+        cbb_id,
+        NBATeamID,
+        CHLTeamID,
+        PHLTeamID,
+        CollegeBaseballOrgID,
+        MLBOrgID,
+        IsRetro,
+        DefaultLeague,
+      } = currentUser;
+
+      if (teamId) {
+        cfbLogo = getLogo(SimCFB, teamId, IsRetro);
+      }
+      if (NFLTeamID) {
+        nflLogo = getLogo(SimNFL, NFLTeamID, IsRetro);
+      }
+      if (cbb_id) {
+        cbbLogo = getLogo(SimCBB, cbb_id, IsRetro);
+      }
+      if (NBATeamID) {
+        nbaLogo = getLogo(SimNBA, NBATeamID, IsRetro);
+      }
+      if (CHLTeamID) {
+        chlLogo = getLogo(SimCHL, CHLTeamID, IsRetro);
+      }
+      if (PHLTeamID) {
+        phlLogo = getLogo(SimPHL, PHLTeamID, IsRetro);
+      }
+      // College baseball logos are keyed by team_id, but the user only carries
+      // CollegeBaseballOrgID, so it's resolved in SimBaseballContext instead
+      // (see collegeBaseballLogo there). Leave defaultLogo empty for SimCBL
+      // so consumers fall back to that value.
+      if (MLBOrgID) {
+        mlbLogo = getLogo(SimMLB, MLBOrgID, IsRetro);
+      }
+
+      switch (DefaultLeague) {
+        case SimCFB:
+          defaultLogo = cfbLogo;
+          break;
+        case SimNFL:
+          defaultLogo = nflLogo;
+          break;
+        case SimCBB:
+          defaultLogo = cbbLogo;
+          break;
+        case SimNBA:
+          defaultLogo = nbaLogo;
+          break;
+        case SimCHL:
+          defaultLogo = chlLogo;
+          break;
+        case SimPHL:
+          defaultLogo = phlLogo;
+          break;
+        case SimCollegeBaseball:
+          defaultLogo = "";
+          break;
+        case SimMLB:
+          defaultLogo = mlbLogo;
+          break;
+        default:
+          // Fallback priority if DefaultLeague is not defined.
+          // Empty when only a SimCBL team exists (resolved by consumers).
+          defaultLogo =
+            cfbLogo ||
+            nflLogo ||
+            cbbLogo ||
+            nbaLogo ||
+            chlLogo ||
+            phlLogo ||
+            mlbLogo ||
+            (CollegeBaseballOrgID ? "" : `${baseUrl}/icons/simsn_icon.webp`);
+          break;
+      }
+    }
+
+    return {
+      cfbLogo,
+      nflLogo,
+      cbbLogo,
+      nbaLogo,
+      chlLogo,
+      phlLogo,
+      mlbLogo,
+      defaultLogo,
+    };
   }, [currentUser]);
 
   return (
@@ -220,7 +374,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         isNFLUser,
         isPHLUser,
         isDarkMode,
+        isAdmin,
         isModerator,
+        isSubscriber,
+        defaultLogo,
+        cfbLogo,
+        nflLogo,
+        cbbLogo,
+        nbaLogo,
+        chlLogo,
+        phlLogo,
+        mlbLogo,
       }}
     >
       {children}

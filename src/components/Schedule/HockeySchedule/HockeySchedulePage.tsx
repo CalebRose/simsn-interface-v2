@@ -1,4 +1,4 @@
-import { FC, useMemo, useState } from "react";
+import { FC, useEffect, useMemo, useState } from "react";
 import {
   League,
   Overview,
@@ -10,12 +10,14 @@ import {
   Conferences,
   AdminRole,
   SimCHL,
+  AdvSchedule,
+  AdvStandings,
 } from "../../../_constants/constants";
 import { useAuthStore } from "../../../context/AuthContext";
 import { SelectDropdown } from "../../../_design/Select";
 import { SingleValue } from "react-select";
 import { SelectOption } from "../../../_hooks/useSelectStyles";
-import { Button, ButtonGroup } from "../../../_design/Buttons";
+import { Button, ButtonGrid, ButtonGroup } from "../../../_design/Buttons";
 import { Text } from "../../../_design/Typography";
 import { useTeamColors } from "../../../_hooks/useTeamColors";
 import { useSimHCKStore } from "../../../context/SimHockeyContext";
@@ -34,6 +36,8 @@ import {
   TeamStandings,
   LeagueStandings,
   WeeklySchedule,
+  AdvancedSchedule,
+  AdvancedStandings,
 } from "../Common/SchedulePageComponents";
 import { getTextColorBasedOnBg } from "../../../_utility/getBorderClass";
 import { darkenColor } from "../../../_utility/getDarkerColor";
@@ -44,6 +48,18 @@ import { SubmitPollModal } from "../Common/SubmitPollModal";
 import { CollegePollModal } from "../Common/CollegePollModal";
 import { getHCKWeekID } from "../../../_helper/statsPageHelper";
 import { useBackgroundColor } from "../../../_hooks/useBackgroundColor";
+import { SectionCards } from "../../../_design/SectionCards";
+import { GameRequestModal } from "../Common/GameRequestModal";
+import { Refresh } from "../../../_design/Icons";
+import { PHLPlayoffBracket } from "./PHLPlayoffBracket";
+import {
+  CHLConferenceTournamentBracket,
+  CHLNationalTournamentBracket,
+} from "./CHLPlayoffBrackets";
+
+const ConfTournament = "Conference Tournament";
+const NatTournament = "National Tournament";
+const PHLPlayoffs = "Playoffs";
 
 interface SchedulePageProps {
   league: League;
@@ -52,7 +68,6 @@ interface SchedulePageProps {
 
 export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
   const { currentUser } = useAuthStore();
-  const hkStore = useSimHCKStore();
   const currentWeek = GetCurrentWeek(league, ts);
   const currentSeason = ts.SeasonID;
   const {
@@ -67,7 +82,12 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     collegePollSubmission,
     submitCollegePoll,
     ExportHockeySchedule,
-  } = hkStore;
+    getBootstrapScheduleData,
+  } = useSimHCKStore();
+
+  useEffect(() => {
+    getBootstrapScheduleData();
+  }, []);
 
   const [selectedTeam, setSelectedTeam] = useState(chlTeam);
   const [category, setCategory] = useState(Overview);
@@ -82,6 +102,7 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     value: string;
   }>({ label: ts.Season.toString(), value: ts.SeasonID.toString() });
   const [resultsOverride, setResultsOverride] = useState<boolean>(false);
+  const [isPreseason, setIsPreseason] = useState<boolean>(!!ts.IsPreseason);
   const hckExportOptions = useMemo(() => NonFBAExportOptions(), []);
   const selectedWeekValue = useMemo(() => {
     return Number(selectedWeek.value);
@@ -117,12 +138,27 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     const value = Number(opts?.value);
     const nextTeam = chlTeamMap ? chlTeamMap[value] : null;
     setSelectedTeam(nextTeam);
-    setCategory(Overview);
+    if (category === Standings) {
+      setCategory(Overview);
+    }
+    if (category === AdvStandings) {
+      setCategory(AdvSchedule);
+    }
   };
 
   const collegeGamesBySelectedSeason = useMemo(() => {
-    return collegeGamesMapBySeason[selectedSeasonValue] || [];
-  }, [collegeGamesMapBySeason, selectedSeasonValue]);
+    return (collegeGamesMapBySeason[selectedSeasonValue] || [])
+      .filter((g: any) => g.IsPreseason === isPreseason)
+      .sort((a, b) => {
+        if (a.Week !== b.Week) {
+          return a.Week - b.Week;
+        }
+        if (a.GameDay && b.GameDay) {
+          return a.GameDay.localeCompare(b.GameDay);
+        }
+        return 0;
+      });
+  }, [collegeGamesMapBySeason, selectedSeasonValue, isPreseason]);
 
   const collegeStandingsBySelectedSeason = useMemo(() => {
     return collegeStandingsMapBySeason[selectedSeasonValue] || [];
@@ -145,8 +181,8 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     selectedWeek,
     selectedSeason,
     league,
-    collegeStandingsMapBySeason,
-    collegeGamesMapBySeason,
+    collegeStandingsBySelectedSeason,
+    collegeGamesBySelectedSeason,
     chlTeams,
   ]);
 
@@ -182,7 +218,7 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
 
   const submitPollModal = useModal();
   const collegePollModal = useModal();
-
+  const gameRequestModal = useModal();
   const handleScheduleExport = async (opts: any) => {
     const dto = {
       SeasonID: selectedSeasonValue,
@@ -211,33 +247,56 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
         submitPoll={submitCollegePoll}
         timestamp={ts}
       />
+      <GameRequestModal
+        title="Request a CHL OOC Game"
+        isOpen={gameRequestModal.isModalOpen}
+        onClose={gameRequestModal.handleCloseModal}
+      />
       <div className="flex flex-col w-full">
         <div className="sm:grid sm:grid-cols-6 md:grid-cols-7 lg:grid-cols-6 sm:gap-4 w-full h-[82vh]">
           <div className="flex flex-col w-full sm:col-span-1 md:col-span-2 lg:col-span-1 items-center gap-4 pb-2">
             <div className="flex gap-4 justify-center items-center sm:w-full">
-              <ButtonGroup classes="flex justify-center w-full">
+              <ButtonGrid classes="grid-cols-2 justify-center w-full">
                 <Button
                   size="md"
                   variant="primary"
                   onClick={() => setCategory(Overview)}
                   isSelected={category === Overview}
-                  classes="px-5 py-2 sm:w-[45%] sm:max-w-[175px]"
+                  classes="px-5 py-2"
                 >
-                  <Text variant="small">Overview</Text>
+                  <Text variant="small">Schedule</Text>
                 </Button>
                 <Button
                   size="md"
                   variant="primary"
                   onClick={() => setCategory(Standings)}
                   isSelected={category === Standings}
-                  classes="px-5 py-2 sm:w-[45%] sm:max-w-[175px]"
+                  classes="px-5 py-2"
                 >
                   <Text variant="small">Standings</Text>
                 </Button>
                 <Button
                   size="md"
                   variant="primary"
-                  classes="px-5 py-2 sm:w-[45%] sm:max-w-[175px]"
+                  onClick={() => setCategory(AdvSchedule)}
+                  isSelected={category === AdvSchedule}
+                  classes="px-3 py-2"
+                >
+                  <Text variant="small">Adv. Schedule</Text>
+                </Button>
+                <Button
+                  size="md"
+                  variant="primary"
+                  onClick={() => setCategory(AdvStandings)}
+                  isSelected={category === AdvStandings}
+                  classes="px-3 py-2"
+                >
+                  <Text variant="small">Adv. Standings</Text>
+                </Button>
+                <Button
+                  size="md"
+                  variant="primary"
+                  classes="px-5 py-2"
                   onClick={submitPollModal.handleOpenModal}
                 >
                   <Text variant="small">Submit Poll</Text>
@@ -245,15 +304,51 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
                 <Button
                   size="md"
                   variant="primary"
-                  classes="px-5 py-2 sm:w-[45%] sm:max-w-[175px]"
+                  classes="px-5 py-2"
                   onClick={collegePollModal.handleOpenModal}
                 >
                   <Text variant="small">Official Poll</Text>
                 </Button>
-              </ButtonGroup>
+                <Button
+                  size="md"
+                  variant="primary"
+                  classes="px-5 py-2 justify-center text-center flex"
+                  onClick={getBootstrapScheduleData}
+                  disabled={ts.CollegeWeek > 0}
+                >
+                  <Refresh />
+                </Button>
+                <Button
+                  size="md"
+                  variant="primary"
+                  classes="px-5 py-2"
+                  onClick={gameRequestModal.handleOpenModal}
+                  disabled={ts.CollegeWeek > 0}
+                >
+                  <Text variant="small">Request Game</Text>
+                </Button>
+                <Button
+                  size="md"
+                  variant="primary"
+                  onClick={() => setCategory(ConfTournament)}
+                  isSelected={category === ConfTournament}
+                  classes="px-5 py-2"
+                >
+                  <Text variant="small">Conf. Tourney</Text>
+                </Button>
+                <Button
+                  size="md"
+                  variant="primary"
+                  onClick={() => setCategory(NatTournament)}
+                  isSelected={category === NatTournament}
+                  classes="px-5 py-2"
+                >
+                  <Text variant="small">Natl. Tourney</Text>
+                </Button>
+              </ButtonGrid>
             </div>
             <div className="flex flex-col gap-2 sm:gap-4 items-center">
-              {category === Overview && (
+              {(category === Overview || category === AdvSchedule) && (
                 <>
                   <div className="flex justify-center items-center gap-2">
                     <ToggleSwitch
@@ -278,6 +373,13 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
                   )}
                 </>
               )}
+              <div className="flex justify-center items-center gap-2">
+                <ToggleSwitch
+                  onChange={(checked) => setIsPreseason(checked)}
+                  checked={isPreseason}
+                />
+                <Text variant="small">Preseason</Text>
+              </div>
               <div className="flex items-center gap-2 justify-around sm:flex-col">
                 <div className="flex flex-col items-center gap-2 justify-center">
                   {view === TeamGames ? (
@@ -344,7 +446,7 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
                       <Text variant="body">Week</Text>
                       <SelectDropdown
                         value={selectedWeek}
-                        options={Array.from({ length: 22 }, (_, i) => ({
+                        options={Array.from({ length: 25 }, (_, i) => ({
                           label: `${i + 1}`,
                           value: (i + 1).toString(),
                         }))}
@@ -610,6 +712,62 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
               />
             </div>
           )}
+          {category === ConfTournament && (
+            <CHLConferenceTournamentBracket
+              games={collegeGamesBySelectedSeason}
+              teamMap={chlTeamMap}
+              ts={ts}
+              playerMap={playerMap}
+              backgroundColor={backgroundColor}
+              headerColor={headerColor}
+              borderColor={borderColor}
+              textColorClass={textColorClass}
+            />
+          )}
+          {category === NatTournament && (
+            <CHLNationalTournamentBracket
+              games={collegeGamesBySelectedSeason}
+              teamMap={chlTeamMap}
+              ts={ts}
+              playerMap={playerMap}
+              backgroundColor={backgroundColor}
+              headerColor={headerColor}
+              borderColor={borderColor}
+              textColorClass={textColorClass}
+            />
+          )}
+          {category === AdvSchedule && (
+            <AdvancedSchedule
+              team={selectedTeam}
+              league={league}
+              processedSchedule={collegeGamesBySelectedSeason}
+              currentWeek={selectedWeekValue || 1}
+              backgroundColor={backgroundColor}
+              headerColor={headerColor}
+              borderColor={borderColor}
+              textColorClass={textColorClass}
+              darkerBackgroundColor={darkerBackgroundColor}
+              isLoading={isLoading}
+              view={view}
+              resultsOverride={resultsOverride}
+              currentUser={currentUser}
+            />
+          )}
+          {category === AdvStandings && (
+            <AdvancedStandings
+              team={selectedTeam}
+              league={league}
+              backgroundColor={backgroundColor}
+              headerColor={headerColor}
+              borderColor={borderColor}
+              textColorClass={textColorClass}
+              darkerBackgroundColor={darkerBackgroundColor}
+              isLoading={isLoading}
+              view={view}
+              selectedSeasonID={selectedSeasonValue}
+              currentUser={currentUser}
+            />
+          )}
         </div>
       </div>
     </>
@@ -618,7 +776,6 @@ export const CHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
 
 export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
   const { currentUser } = useAuthStore();
-  const hkStore = useSimHCKStore();
   const currentWeek = GetCurrentWeek(league, ts);
   const currentSeason = ts.Season;
   const {
@@ -631,8 +788,8 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     proGamesMapBySeason,
     isLoading,
     ExportHockeySchedule,
-  } = hkStore;
-
+    getBootstrapScheduleData,
+  } = useSimHCKStore();
   const [selectedTeam, setSelectedTeam] = useState(phlTeam);
   const [category, setCategory] = useState(Overview);
   const [scheduleView, setScheduleView] = useState(TeamGames);
@@ -647,6 +804,7 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
   }>({ label: ts.Season.toString(), value: ts.SeasonID.toString() });
   const [standingsView, setStandingsView] = useState(Conferences);
   const [resultsOverride, setResultsOverride] = useState<boolean>(false);
+  const [isPreseason, setIsPreseason] = useState<boolean>(!!ts.IsPreseason);
   const hckExportOptions = useMemo(() => NonFBAExportOptions(), []);
   const selectedWeekValue = useMemo(() => {
     return Number(selectedWeek.value);
@@ -678,8 +836,10 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
   );
 
   const proGamesBySelectedSeason = useMemo(() => {
-    return proGamesMapBySeason[selectedSeasonValue] || [];
-  }, [proGamesMapBySeason, selectedSeasonValue]);
+    return (proGamesMapBySeason[selectedSeasonValue] || []).filter(
+      (g: any) => !!g.IsPreseason === isPreseason,
+    );
+  }, [proGamesMapBySeason, selectedSeasonValue, isPreseason]);
 
   const proStandingsBySelectedSeason = useMemo(() => {
     return proStandingsMapBySeason[selectedSeasonValue] || [];
@@ -689,7 +849,12 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     const value = Number(opts?.value);
     const nextTeam = phlTeamMap ? phlTeamMap[value] : null;
     setSelectedTeam(nextTeam);
-    setCategory(Overview);
+    if (category === Standings) {
+      setCategory(Overview);
+    }
+    if (category === AdvStandings) {
+      setCategory(AdvSchedule);
+    }
   };
 
   const { teamStandings, teamSchedule, groupedWeeklyGames } = useMemo(() => {
@@ -738,35 +903,73 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
     await ExportHockeySchedule(dto);
   };
 
+  useEffect(() => {
+    getBootstrapScheduleData();
+  }, []);
+
   return (
     <>
       <div className="flex flex-col w-full">
         <div className="sm:grid sm:grid-cols-6 sm:gap-4 w-full h-[82vh]">
           <div className="flex flex-col w-full sm:col-span-1 items-center gap-4 pb-2">
             <div className="flex gap-4 justify-center items-center sm:w-full">
-              <ButtonGroup classes="flex justify-center w-full">
+              <ButtonGrid classes="grid-cols-2">
                 <Button
                   size="md"
                   variant="primary"
                   onClick={() => setCategory(Overview)}
                   isSelected={category === Overview}
-                  classes="px-5 py-2 sm:w-[45%] sm:max-w-[175px]"
+                  classes="px-5 py-2"
                 >
-                  <Text variant="small">Overview</Text>
+                  <Text variant="xs">Overview</Text>
                 </Button>
                 <Button
                   size="md"
                   variant="primary"
                   onClick={() => setCategory(Standings)}
                   isSelected={category === Standings}
-                  classes="px-5 py-2 sm:w-[45%] sm:max-w-[175px]"
+                  classes="px-5 py-2"
                 >
-                  <Text variant="small">Standings</Text>
+                  <Text variant="xs">Standings</Text>
                 </Button>
-              </ButtonGroup>
+                <Button
+                  size="md"
+                  variant="primary"
+                  onClick={() => setCategory(AdvSchedule)}
+                  isSelected={category === AdvSchedule}
+                  classes="px-3 py-2"
+                >
+                  <Text variant="xs">Adv. Schedule</Text>
+                </Button>
+                <Button
+                  size="md"
+                  variant="primary"
+                  onClick={() => setCategory(AdvStandings)}
+                  isSelected={category === AdvStandings}
+                  classes="px-3 py-2"
+                >
+                  <Text variant="xs">Adv. Standings</Text>
+                </Button>
+                <Button
+                  size="md"
+                  variant="primary"
+                  onClick={() => setCategory(PHLPlayoffs)}
+                  isSelected={category === PHLPlayoffs}
+                  classes="px-5 py-2"
+                >
+                  <Text variant="small">Playoffs</Text>
+                </Button>
+              </ButtonGrid>
             </div>
-            {category === Overview && (
+            {(category === Overview || category === AdvSchedule) && (
               <>
+                <div className="flex justify-center items-center gap-2">
+                  <ToggleSwitch
+                    onChange={(checked) => setIsPreseason(checked)}
+                    checked={isPreseason}
+                  />
+                  <Text variant="small">Preseason</Text>
+                </div>
                 <div className="flex justify-center items-center gap-2">
                   <ToggleSwitch
                     onChange={(checked) => {
@@ -1114,6 +1317,50 @@ export const PHLSchedulePage: FC<SchedulePageProps> = ({ league, ts }) => {
                 isLoading={isLoading}
               />
             </div>
+          )}
+          {category === PHLPlayoffs && (
+            <PHLPlayoffBracket
+              games={proGamesBySelectedSeason}
+              teamMap={phlTeamMap}
+              ts={ts}
+              playerMap={playerMap}
+              backgroundColor={backgroundColor}
+              headerColor={headerColor}
+              borderColor={borderColor}
+              textColorClass={textColorClass}
+            />
+          )}
+          {category === AdvSchedule && (
+            <AdvancedSchedule
+              team={selectedTeam}
+              league={league}
+              processedSchedule={proGamesBySelectedSeason}
+              currentWeek={selectedWeekValue || 0}
+              backgroundColor={backgroundColor}
+              headerColor={headerColor}
+              borderColor={borderColor}
+              textColorClass={textColorClass}
+              darkerBackgroundColor={darkerBackgroundColor}
+              isLoading={isLoading}
+              view={scheduleView}
+              resultsOverride={resultsOverride}
+              currentUser={currentUser}
+            />
+          )}
+          {category === AdvStandings && (
+            <AdvancedStandings
+              team={selectedTeam}
+              league={league}
+              backgroundColor={backgroundColor}
+              headerColor={headerColor}
+              borderColor={borderColor}
+              textColorClass={textColorClass}
+              darkerBackgroundColor={darkerBackgroundColor}
+              isLoading={isLoading}
+              view={scheduleView}
+              selectedSeasonID={selectedSeasonValue}
+              currentUser={currentUser}
+            />
           )}
         </div>
       </div>

@@ -33,6 +33,8 @@ import { RecruitProfileTable } from "../Common/RecruitProfileTable";
 import { RecruitTable } from "../Common/RecruitTable";
 import { TeamRankingsTable } from "../Common/TeamRankingsTable";
 import { useCBBRecruiting } from "./useCBBRecruiting";
+import { useAuthStore } from "../../../context/AuthContext";
+import { CustomCrootModal } from "../Common/CustomCrootModal";
 
 export const CBBRecruiting = () => {
   const bbStore = useSimBBAStore();
@@ -86,6 +88,8 @@ export const CBBRecruiting = () => {
     SelectClass,
     country,
     SelectCountryOptions,
+    canCreateCustomCroot,
+    submitCustomCroot,
   } = useCBBRecruiting();
 
   const { isMobile } = useResponsive();
@@ -96,6 +100,8 @@ export const CBBRecruiting = () => {
     cbbTeam?.ColorThree,
   );
   const helpModal = useModal();
+  const customCrootModal = useModal();
+  const { currentUser, setCurrentUser } = useAuthStore();
   const aiSettingsModal = useModal();
   const lockMessage = useLoadMessage(CBBRecruitLockedMessages, 5000);
   const recruitsExport = async () => {
@@ -104,6 +110,14 @@ export const CBBRecruiting = () => {
 
   return (
     <>
+      <CustomCrootModal
+        isOpen={customCrootModal.isModalOpen}
+        onClose={customCrootModal.handleCloseModal}
+        username={currentUser?.username ?? ""}
+        team={cbbTeam}
+        league={SimCBB}
+        onSubmit={submitCustomCroot}
+      />
       {modalPlayer && (
         <ActionModal
           isOpen={isModalOpen}
@@ -268,6 +282,15 @@ export const CBBRecruiting = () => {
                   <Button
                     type="button"
                     variant="primary"
+                    onClick={customCrootModal.handleOpenModal}
+                    size="sm"
+                    disabled={!canCreateCustomCroot}
+                  >
+                    Create
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
                     onClick={helpModal.handleOpenModal}
                     size="sm"
                   >
@@ -298,7 +321,10 @@ export const CBBRecruiting = () => {
                     }
                     size="sm"
                     onClick={SaveRecruitingBoard}
-                    disabled={recruitingLocked}
+                    disabled={
+                      recruitingLocked ||
+                      (teamProfile !== null && teamProfile?.SpentPoints > 50)
+                    }
                   >
                     Save
                   </Button>
@@ -532,16 +558,18 @@ export const CBBRecruiting = () => {
             <>
               <Border
                 direction="col"
-                classes="w-full max-[1024px]:px-2 max-[1024px]:pb-4 p-4 items-center justify-center h-[50vh]"
+                classes="w-full text-wrap max-[1024px]:px-2 max-[1024px]:pb-4 p-4 items-center justify-center h-[50vh]"
                 styles={{
                   borderColor: teamColors.One,
                   backgroundColor: backgroundColor,
                 }}
               >
-                <Text variant="h2" classes="mb-6">
-                  Recruiting Sync is Running!
-                </Text>
-                <Text variant="h5">{lockMessage}</Text>
+                <div className="w-200">
+                  <Text variant="h2" classes="mb-6">
+                    Recruiting Sync is Running!
+                  </Text>
+                  <Text variant="h5">{lockMessage}</Text>
+                </div>
               </Border>
             </>
           )}

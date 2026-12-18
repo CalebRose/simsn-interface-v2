@@ -35,6 +35,7 @@ export const useNFLFreeAgency = () => {
     proPlayerMap,
     freeAgents,
     waiverPlayers,
+    proContractMap,
     getBootstrapFreeAgencyData,
   } = fbStore;
 
@@ -47,6 +48,7 @@ export const useNFLFreeAgency = () => {
   const [modalAction, setModalAction] = useState<ModalAction>(InfoType);
   const [offerAction, setOfferAction] = useState<OfferAction>(FreeAgentOffer);
   const [country, setCountry] = useState<string>("");
+  const [ages, setAges] = useState<string[]>([]);
   const [positions, setPositions] = useState<string[]>([]);
   const [archetype, setArchetype] = useState<string[]>([]);
   const [regions, setRegions] = useState<string[]>([]);
@@ -197,6 +199,7 @@ export const useNFLFreeAgency = () => {
     positions,
     archetype,
     regions,
+    ages,
   });
 
   const {
@@ -206,6 +209,12 @@ export const useNFLFreeAgency = () => {
     goToPreviousPage,
     goToNextPage,
   } = usePagination(filteredFA.length, pageSize);
+
+  const SelectAgeOptions = (opts: any) => {
+    const options = [...opts.map((x: any) => x.value)];
+    setAges(options);
+    setCurrentPage(0);
+  };
 
   const SelectPositionOptions = (opts: any) => {
     const options = [...opts.map((x: any) => x.value)];
@@ -227,7 +236,7 @@ export const useNFLFreeAgency = () => {
 
   const handleFAModal = (
     action: ModalAction,
-    player: ProfessionalPlayer | NFLPlayer | NBAPlayer
+    player: ProfessionalPlayer | NFLPlayer | NBAPlayer,
   ) => {
     setModalPlayer(player);
     setModalAction(action);
@@ -238,7 +247,7 @@ export const useNFLFreeAgency = () => {
 
   const handleOfferModal = (
     action: OfferAction,
-    player: ProfessionalPlayer | NFLPlayer | NBAPlayer
+    player: ProfessionalPlayer | NFLPlayer | NBAPlayer,
   ) => {
     setOfferAction(action);
     setModalPlayer(player);
@@ -270,6 +279,7 @@ export const useNFLFreeAgency = () => {
     SelectArchetypeOptions,
     SelectPositionOptions,
     SelectRegionOptions,
+    SelectAgeOptions,
     country,
     regionOptions,
     filteredFA,
@@ -284,5 +294,6 @@ export const useNFLFreeAgency = () => {
     offerAction,
     offerModal,
     handleOfferModal,
+    proContractMap,
   };
 };

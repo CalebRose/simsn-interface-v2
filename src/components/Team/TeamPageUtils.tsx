@@ -73,8 +73,10 @@ import {
   Croot as BasketballCroot,
   NBAPlayer,
   TransferPlayerResponse,
+  NBADraftee,
 } from "../../models/basketballModels";
 import { TradeBlockRow } from "./TeamPageTypes";
+import { useMemo } from "react";
 
 export const getCHLAttributes = (
   player: CHLPlayer,
@@ -165,6 +167,8 @@ export const getCHLPortalAttributes = (
   const preferenceAttributes =
     !isMobile && !isTablet && category === Preferences
       ? [
+          { label: "Off", value: 0 },
+          { label: "Def", value: 0 },
           { label: "ProgramPref", value: player.ProgramPref },
           { label: "ProfDevPref", value: player.ProfDevPref },
           { label: "TraditionsPref", value: player.TraditionsPref },
@@ -269,9 +273,7 @@ export const getPHLAttributes = (
       : [];
 
   const contractAttributes =
-    !isMobile && category === Contracts && phlContract
-      ? getPHLContracts(phlContract)
-      : [];
+    category === Contracts && phlContract ? getPHLContracts(phlContract) : [];
 
   const potentialAttributes =
     !isMobile && category === Potentials
@@ -856,7 +858,7 @@ export const getNFLAttributes = (
       : [];
 
   const nflContracts =
-    !isMobile && category === Contracts
+    category === Contracts
       ? getNFLContracts(nflContract).map((attr) => ({
           ...attr,
           value: attr.value,
@@ -978,7 +980,6 @@ export const getCFBAttributes = (
           },
           { label: "Personality", value: player.Personality },
           { label: "WorkEthic", value: player.WorkEthic },
-          { label: "AcademicBias", value: player.AcademicBias },
           { label: "Redshirt", value: player.IsRedshirting },
           { label: "TransferStatus", value: player.TransferStatus },
         ]
@@ -2580,6 +2581,70 @@ export const setPriorityDrafteeAttributes = (
   return priorityAttributes;
 };
 
+export const setNBAPriorityDrafteeAttributes = (
+  player: NBADraftee,
+): PriorityAttribute[] => {
+  let priorityAttributes: PriorityAttribute[] = [
+    {
+      Name: "Inside Shooting",
+      Value: player.InsideShooting,
+      Letter: player.InsideShootingGrade,
+    },
+    {
+      Name: "Mid Range Shooting",
+      Value: player.MidRangeShooting,
+      Letter: player.MidrangeShootingGrade,
+    },
+    {
+      Name: "3pt Shooting",
+      Value: player.ThreePointShooting,
+      Letter: player.ThreePointShootingGrade,
+    },
+    {
+      Name: "Free Throw",
+      Value: player.FreeThrow,
+      Letter: player.FreeThrowGrade,
+    },
+    {
+      Name: Agility,
+      Value: player.Agility,
+      Letter: player.AgilityGrade,
+    },
+    {
+      Name: "Ballwork",
+      Value: player.Ballwork,
+      Letter: player.BallworkGrade,
+    },
+    {
+      Name: "Stealing",
+      Value: player.Stealing,
+      Letter: player.StealingGrade,
+    },
+    {
+      Name: "Blocking",
+      Value: player.Blocking,
+      Letter: player.BlockingGrade,
+    },
+    {
+      Name: "Rebounding",
+      Value: player.Rebounding,
+      Letter: player.ReboundingGrade,
+    },
+    {
+      Name: "Int. Defense",
+      Value: player.InteriorDefense,
+      Letter: player.InteriorDefenseGrade,
+    },
+    {
+      Name: "Per. Defense",
+      Value: player.PerimeterDefense,
+      Letter: player.PerimeterDefenseGrade,
+    },
+  ];
+
+  return priorityAttributes;
+};
+
 const headerMap: { [key: string]: string } = {
   Agility: Agility,
   Speed: Speed,
@@ -2730,7 +2795,7 @@ export const setPriorityNFLAttributes = (
 };
 
 export const getShotgunRating = (
-  player: CFBPlayer | NFLPlayer | NFLDraftee,
+  player: CFBPlayer | NFLPlayer | NFLDraftee | FBCroot,
 ) => {
   if (player.Shotgun === 1) {
     return "Shotgun";
@@ -2859,6 +2924,10 @@ export const getAdditionalCBBAttributes = (player: CBBPlayer) => {
       value: getCBBLetterGrade(player.FreeThrow, player.Year),
     },
     {
+      label: "BIQ",
+      value: getCBBLetterGrade(player.BasketballIQ, player.Year),
+    },
+    {
       label: "BW",
       value: getCBBLetterGrade(player.Ballwork, player.Year),
     },
@@ -2912,6 +2981,10 @@ export const getAdditionalBBAPortalAttributes = (
     {
       label: "Free Throw",
       value: player.FreeThrow,
+    },
+    {
+      label: "Basketball IQ",
+      value: player.BasketballIQ,
     },
     {
       label: "Agility",
@@ -3067,6 +3140,8 @@ export const getNBAAttributes = (
   isMobile: boolean,
   category: string,
 ) => {
+  const formatContractAmount = (value: number) =>
+    value === 0 ? "" : value.toFixed(2);
   const attributes = [
     { label: "ID", value: `${player.ID}` },
     { label: "Name", value: `${player.FirstName} ${player.LastName}` },
@@ -3075,8 +3150,7 @@ export const getNBAAttributes = (
       value: `${player.Position}`,
     },
     { label: "Arch", value: `${player.Archetype}` },
-    { label: "Age", value: player.Age },
-    { label: "Yr", value: player.Year },
+    { label: "Experience", value: `${player.Age} / ${player.Year}` },
     { label: "Ovr", value: player.Overall },
   ];
 
@@ -3084,8 +3158,6 @@ export const getNBAAttributes = (
     !isMobile && category === Overview
       ? [
           { label: "Pot", value: player.PotentialGrade },
-          { label: "Y1T", value: player.Contract.Year1Total },
-          { label: "ContractLength", value: player.Contract.YearsRemaining },
           { label: "Health", value: player.IsInjured },
           {
             label: "Injury",
@@ -3095,9 +3167,12 @@ export const getNBAAttributes = (
                 : `None`
               : "None",
           },
+          { label: "Y1T", value: player.Contract.Year1Total.toFixed(2) },
+          { label: "ContractLength", value: player.Contract.YearsRemaining },
+          { label: "Designation", value: "" },
+          { label: "IsOnTradeBlock", value: player.IsOnTradeBlock },
           { label: "Personality", value: player.Personality },
           { label: "WorkEthic", value: player.WorkEthic },
-          { label: "AcademicBias", value: player.AcademicBias },
         ]
       : [];
 
@@ -3106,32 +3181,67 @@ export const getNBAAttributes = (
       ? getAdditionalNBAAttributes(player)
       : [];
 
-  return [...attributes, ...overviewAttributes, ...additionalAttributes];
+  const contractAttributes =
+    !isMobile && category === Contracts
+      ? [
+          { label: "Type", value: player.Contract.ContractType },
+          {
+            label: "Value",
+            value: formatContractAmount(player.Contract.ContractValue),
+          },
+          {
+            label: "Y1",
+            value: formatContractAmount(player.Contract.Year1Total),
+          },
+          {
+            label: "Y2",
+            value: formatContractAmount(player.Contract.Year2Total),
+          },
+          {
+            label: "Y3",
+            value: formatContractAmount(player.Contract.Year3Total),
+          },
+          {
+            label: "Y4",
+            value: formatContractAmount(player.Contract.Year4Total),
+          },
+          {
+            label: "Y5",
+            value: formatContractAmount(player.Contract.Year5Total),
+          },
+          { label: "Yrs", value: player.Contract.YearsRemaining },
+        ]
+      : [];
+
+  return [
+    ...attributes,
+    ...overviewAttributes,
+    ...additionalAttributes,
+    ...contractAttributes,
+  ];
 };
 
 export const getAdditionalNBAAttributes = (player: NBAPlayer) => {
   return [
     { label: "POT", value: player.PotentialGrade },
+    { label: "Agi", value: player.Agility },
     {
-      label: "Agi",
-      value: player.Agility,
-    },
-    {
-      label: "Fin",
+      label: "Ins",
       value: player.InsideShooting,
     },
     {
-      label: "SH2",
+      label: "Mid",
       value: player.MidRangeShooting,
     },
     {
-      label: "SH3",
+      label: "3pt",
       value: player.ThreePointShooting,
     },
     {
       label: "FT",
       value: player.FreeThrow,
     },
+    { label: "BIQ", value: player.BasketballIQ },
     {
       label: "BW",
       value: player.Ballwork,
@@ -3376,4 +3486,37 @@ export const getAdditionalCFBPortalPreferenceAttributes = (
     { label: "CoachPref", value: 0 },
     { label: "SeasonMomentumPref", value: 0 },
   ];
+};
+
+export const useFilteredRoster = ({
+  roster,
+  selectedPositions,
+  selectedClasses,
+}: {
+  roster: any[];
+  selectedPositions: string[];
+  selectedClasses: string[];
+}) => {
+  const positionSet = useMemo(
+    () => new Set(selectedPositions),
+    [selectedPositions],
+  );
+  const yearsSet = useMemo(() => new Set(selectedClasses), [selectedClasses]);
+
+  return useMemo(() => {
+    if (!roster) {
+      return [];
+    }
+    return roster.filter((player) => {
+      const positionMatch =
+        selectedPositions.length === 0 ||
+        positionSet.size === 0 ||
+        positionSet.has(player.Position);
+      const classMatch =
+        selectedClasses.length === 0 ||
+        yearsSet.size === 0 ||
+        yearsSet.has(player.Year.toString());
+      return positionMatch && classMatch;
+    });
+  }, [roster, positionSet, yearsSet]);
 };

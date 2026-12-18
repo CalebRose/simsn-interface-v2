@@ -7,6 +7,7 @@ import {
   FootballStatsType,
   StatsView,
   BASE_FBA_SEASON,
+  BASE_HCK_SEASON,
 } from "../../_constants/constants";
 import { TableCell } from "../../_design/Table";
 import { Text } from "../../_design/Typography";
@@ -18,6 +19,7 @@ import {
   CollegePlayerSeasonStats as CHLPlayerSeasonStats,
   ProfessionalPlayerSeasonStats,
 } from "../../models/hockeyModels";
+import { getBorderColorBasedOnBg } from "../../_utility/getBorderClass";
 
 interface FBPlayerStatsRowProps {
   item: CFBPlayerSeasonStats | NFLPlayerSeasonStats;
@@ -37,11 +39,12 @@ export const FBPlayerStatsRow: React.FC<FBPlayerStatsRowProps> = ({
   statsView,
 }) => {
   const isCareerRow = (item as any).isCareer;
+  const borderColorClass = getBorderColorBasedOnBg(backgroundColor);
 
   return (
     <div
       key={index}
-      className={`table-row border-b dark:border-gray-700 text-left ${
+      className={`table-row border-b  text-left ${borderColorClass} ${
         isCareerRow ? "font-semibold" : ""
       }`}
       style={{ backgroundColor }}
@@ -99,7 +102,7 @@ export const HCKPlayerStatsRow: React.FC<HCKPlayerStatsRowProps> = ({
     >
       <TableCell>
         <Text variant="small">
-          {isCareerRow ? "Career" : BASE_FBA_SEASON + item.SeasonID}
+          {isCareerRow ? "Career" : BASE_HCK_SEASON + item.SeasonID}
         </Text>
       </TableCell>
 

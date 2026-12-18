@@ -37,6 +37,7 @@ import { BigDraftBoard } from "../common/BigBoard";
 import { useModal } from "../../../_hooks/useModal";
 import ProposeDraftTradeModal from "../common/ProposeDraftTradeModal";
 import { ManageDraftTradesModal } from "../common/ManageDraftTradesModal";
+import { ProcessAcceptedTradesModal } from "../common/ProcessAcceptedTradesModal";
 import { getSecondsByRound } from "./utils/draftHelpers";
 import { useSimHCKStore } from "../../../context/SimHockeyContext";
 
@@ -45,7 +46,7 @@ interface PHLDraftPageProps {
 }
 
 export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
-  const { currentUser } = useAuthStore();
+  const { currentUser, isAdmin } = useAuthStore();
   const { exportPHLDraftees } = useSimHCKStore();
   const {
     proDraftablePlayers,
@@ -93,12 +94,10 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
     userTeam,
     tradePartnerTeam,
     selectTradePartner,
-    teamOptions,
     userTradablePlayers,
     userTradablePicks,
     partnerTradablePlayers,
     partnerTradablePicks,
-    userTradeProposals,
     userWarRoomData,
     approvedRequests,
     proposeTrade,
@@ -106,20 +105,18 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
     rejectTrade,
     vetoTrade,
     handleProcessTrade,
+    realignOrder,
   } = usePHLDraft();
 
   const proposeTradeModal = useModal();
   const receiveTradeModal = useModal();
   const adminProposalsModal = useModal();
 
-  const isAdmin = useMemo(() => {
+  const isCommissioner = useMemo(() => {
     if (!currentUser) return false;
     if (!currentUser.roleID) return false;
-    return (
-      currentUser?.roleID === "Admin" ||
-      currentUser?.roleID?.includes("PHL Commissioner")
-    );
-  }, [currentUser]);
+    return isAdmin || currentUser?.roleID?.includes("PHL Commissioner");
+  }, [currentUser, isAdmin]);
 
   const rawTeamColors = useTeamColors(
     selectedTeam?.ColorOne,
@@ -230,7 +227,7 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
         teamOptions={phlTeamOptions}
         selectTradePartner={selectTradePartner}
         userTradablePlayers={userTradablePlayers as ProfessionalPlayer[]}
-        userTradablePicks={teamDraftPicks}
+        userTradablePicks={userTradablePicks as DraftPick[]}
         partnerTradablePlayers={partnerTradablePlayers as ProfessionalPlayer[]}
         partnerTradablePicks={partnerTradablePicks as DraftPick[]}
         proposeTrade={proposeTrade}
@@ -248,6 +245,14 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
         acceptTrade={acceptTrade}
         rejectTrade={rejectTrade}
         backgroundColor={backgroundColor}
+      />
+      <ProcessAcceptedTradesModal
+        isOpen={adminProposalsModal.isModalOpen}
+        onClose={adminProposalsModal.handleCloseModal}
+        league={SimPHL}
+        approvedRequests={approvedRequests}
+        processTrade={handleProcessTrade}
+        vetoTrade={vetoTrade}
       />
       {modalPlayer && (
         <ActionModal
@@ -267,7 +272,7 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
           teamColors={teamColors}
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          isAdmin={isAdmin}
+          isAdmin={isCommissioner}
           offensiveSystem={offensiveSystem}
           defensiveSystem={defensiveSystem}
           teamNeedsList={teamNeedsList}
@@ -308,6 +313,7 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
                 <UpcomingPicks
                   upcomingPicks={upcomingPicks.slice(0, 5)}
                   currentPick={currentPick}
+                  currentRoundPickCount={draftState.allDraftPicks[draftState.currentRound]?.length}
                   userTeamId={selectedTeam?.ID}
                   teamColors={teamColors}
                   backgroundColor={backgroundColor}
@@ -382,6 +388,7 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
                   teamDraftPicks={teamDraftPicks as DraftPick[]}
                   selectedTeam={selectedTeam as PHLTeam | null}
                   draftablePlayerMap={draftablePlayerMap}
+                  canTrade={!!userTeam}
                   handleOpenProposeTradeModal={
                     proposeTradeModal.handleOpenModal
                   }
@@ -401,6 +408,7 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
                   league={SimPHL}
                   backgroundColor={backgroundColor}
                   currentPick={currentPick}
+                  currentRoundPickCount={draftState.allDraftPicks[draftState.currentRound]?.length}
                 />
               </>
             )}
@@ -423,6 +431,8 @@ export const PHLDraftPage: FC<PHLDraftPageProps> = ({ league }) => {
                     adminProposalsModal.handleOpenModal
                   }
                   approvedRequestsCount={approvedRequests?.length ?? 0}
+                  canTrade={isCommissioner}
+                  realignOrder={realignOrder}
                 />
               </>
             )}

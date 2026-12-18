@@ -3,6 +3,7 @@ import {
   SimCBB,
   SimCFB,
   SimCHL,
+  SimCLAX,
   SimNBA,
   SimNFL,
   SimPHL,
@@ -14,18 +15,33 @@ import {
   Match,
   NBAMatch,
 } from "../models/basketballModels";
-import { Timestamp as FBTimestamp } from "../models/footballModels";
+import {
+  Timestamp as FBTimestamp,
+  CollegeGame as CFBGame,
+  NFLGame,
+} from "../models/footballModels";
 import {
   Timestamp as HCKTimestamp,
   CollegeGame as CHLGame,
   ProfessionalGame as PHLGame,
-  CollegeGame,
 } from "../models/hockeyModels";
 
 import { Timestamp as BaseballTimestamp } from "../models/baseball/baseballModels";
 
 export const GetTeamLabel = (league: League, team: any): String => {
-  if (league === SimCFB || league === SimNFL) {
+  if (league === SimCLAX) return `${team.TeamName} ${team.Mascot}`;
+  if (league === "SimCVB" || league === "SimPVB") {
+    // A pro club's name already ends in its nickname.
+    return team.Mascot && !team.TeamName.includes(team.Mascot)
+      ? `${team.TeamName} ${team.Mascot}`
+      : team.TeamName;
+  }
+  if (
+    league === SimCFB ||
+    league === SimNFL ||
+    league === SimCHL ||
+    league === SimPHL
+  ) {
     return `${team.TeamName} ${team.Mascot}`;
   } else if (league === SimCBB || league === SimNBA) {
     return `${team.Team} ${team.Nickname}`;
@@ -108,6 +124,7 @@ export const RevealBBAResults = (
   const currentWeek = timestamp.CollegeWeek;
   if (game.Week < currentWeek || game.SeasonID < timestamp.SeasonID)
     return true;
+  if (game.IsRevealed) return true;
   const { MatchOfWeek, GameComplete } = game;
   if (MatchOfWeek === "A" && timestamp.GamesARan) return GameComplete;
   if (MatchOfWeek === "B" && timestamp.GamesBRan) return GameComplete;
@@ -146,16 +163,21 @@ interface Game {
   RevealGame: boolean;
   Week: number;
   SeasonID: number;
+  ID: number;
+  IsRevealed?: boolean;
+  IsSpringGame?: boolean;
+  IsPreseasonGame?: boolean;
 }
 
-export const RevealResults = (
+export const RevealFBResults = (
   game: Game,
   ts: FBTimestamp | BKTimestamp | HCKTimestamp,
   league: League,
   resultsOverride: boolean,
 ): boolean => {
   if (resultsOverride) return true;
-  const { TimeSlot, Week, SeasonID } = game;
+  const { TimeSlot, Week, SeasonID, IsRevealed } = game;
+  if (IsRevealed) return true;
   let gameDay = "";
   let currentWeek = 0,
     currentSeasonID = 0;
@@ -164,30 +186,84 @@ export const RevealResults = (
     timestamp = timestamp as FBTimestamp;
     currentWeek = timestamp.CollegeWeek;
     currentSeasonID = timestamp.CollegeSeasonID;
+    if (!timestamp.CFBSpringGames && !timestamp.IsOffSeason) {
+      if (game.IsSpringGame) {
+        return true;
+      }
+    }
   } else if (league === SimNFL) {
     timestamp = timestamp as FBTimestamp;
     currentWeek = timestamp.NFLWeek;
     currentSeasonID = timestamp.NFLSeasonID;
+    if (!timestamp.NFLPreseason && !timestamp.IsNFLOffSeason) {
+      if (game.IsPreseasonGame) {
+        return true;
+      }
+    }
   }
 
   if (Week < currentWeek || SeasonID < currentSeasonID) {
     return true;
   }
   timestamp = timestamp as FBTimestamp;
-  if (TimeSlot === "Thursday Night" && timestamp.ThursdayGames) return true;
-  if (TimeSlot === "Thursday Night Football" && timestamp.NFLThursday)
+  if (
+    TimeSlot === "Thursday Night" &&
+    timestamp.ThursdayGames &&
+    game.IsRevealed
+  ) {
     return true;
-  if (TimeSlot === "Friday Night" && timestamp.FridayGames) return true;
-  if (TimeSlot === "Saturday Morning" && timestamp.SaturdayMorning) return true;
-  if (TimeSlot === "Saturday Afternoon" && timestamp.SaturdayNoon) return true;
-  if (TimeSlot === "Saturday Evening" && timestamp.SaturdayEvening) return true;
-  if (TimeSlot === "Saturday Night" && timestamp.SaturdayNight) return true;
-  if (TimeSlot === "Sunday Noon" && timestamp.NFLSundayNoon) return true;
-  if (TimeSlot === "Sunday Afternoon" && timestamp.NFLSundayAfternoon)
+  }
+  if (
+    TimeSlot === "Thursday Night Football" &&
+    timestamp.NFLThursday &&
+    game.IsRevealed
+  )
     return true;
-  if (TimeSlot === "Sunday Night Football" && timestamp.NFLSundayEvening)
+  if (TimeSlot === "Friday Night" && timestamp.FridayGames && game.IsRevealed)
     return true;
-  if (TimeSlot === "Monday Night Football" && timestamp.NFLMondayEvening)
+  if (
+    TimeSlot === "Saturday Morning" &&
+    timestamp.SaturdayMorning &&
+    game.IsRevealed
+  )
+    return true;
+  if (
+    TimeSlot === "Saturday Afternoon" &&
+    timestamp.SaturdayNoon &&
+    game.IsRevealed
+  )
+    return true;
+  if (
+    TimeSlot === "Saturday Evening" &&
+    timestamp.SaturdayEvening &&
+    game.IsRevealed
+  )
+    return true;
+  if (
+    TimeSlot === "Saturday Night" &&
+    timestamp.SaturdayNight &&
+    game.IsRevealed
+  )
+    return true;
+  if (TimeSlot === "Sunday Noon" && timestamp.NFLSundayNoon && game.IsRevealed)
+    return true;
+  if (
+    TimeSlot === "Sunday Afternoon" &&
+    timestamp.NFLSundayAfternoon &&
+    game.IsRevealed
+  )
+    return true;
+  if (
+    TimeSlot === "Sunday Night Football" &&
+    timestamp.NFLSundayEvening &&
+    game.IsRevealed
+  )
+    return true;
+  if (
+    TimeSlot === "Monday Night Football" &&
+    timestamp.NFLMondayEvening &&
+    game.IsRevealed
+  )
     return true;
   return false;
 };
@@ -196,6 +272,7 @@ export const RevealHCKResults = (
   game: CHLGame | PHLGame,
   timestamp: HCKTimestamp,
   resultsOverride: boolean,
+  selectedLeague: League,
 ): boolean => {
   if (resultsOverride) return true;
   const currentWeek = timestamp.Week;
@@ -204,11 +281,11 @@ export const RevealHCKResults = (
   const { GameDay, GameComplete, IsRevealed } = game;
   if (IsRevealed) return true;
   const showResults = GameComplete || IsRevealed;
-  if (CHLGame) {
+  if (selectedLeague === SimCHL) {
     if (GameDay === "A" && timestamp.GamesARan) return showResults;
     if (GameDay === "B" && timestamp.GamesBRan) return showResults;
   }
-  if (PHLGame) {
+  if (selectedLeague === SimPHL) {
     if (GameDay === "A" && timestamp.GamesARan) return showResults;
     if (GameDay === "B" && timestamp.GamesBRan) return showResults;
     if (GameDay === "C" && timestamp.GamesCRan) return showResults;

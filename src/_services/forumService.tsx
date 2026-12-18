@@ -14,12 +14,14 @@ import {
   serverTimestamp,
   DocumentSnapshot,
   QueryDocumentSnapshot,
+  QuerySnapshot,
   writeBatch,
   increment,
   setDoc,
+  deleteDoc,
   Timestamp,
 } from "firebase/firestore";
-import type { PostMention } from "../models/forumModels";
+import type { PostMention, AuthorBadgeInfo } from "../models/forumModels";
 import { firestore } from "../firebase/firebase";
 import { parseForumBody } from "../components/Forum/forumUtils";
 import {
@@ -41,7 +43,39 @@ import {
   ReactionType,
   REACTION_LABELS,
   RichTextDocument,
+  Achievement,
+  ThreadSearchParams,
 } from "../models/forumModels";
+import { CurrentUser } from "../_hooks/useCurrentUser";
+import { logFirestoreRead } from "../_utility/firestoreLogger";
+import type { BaseballOrganization } from "../models/baseball/baseballModels";
+
+// ─────────────────────────────────────────────
+// Rich-text / job-application helpers
+// ─────────────────────────────────────────────
+
+function buildJobApplicationRichBody(paragraphs: string[]): RichTextDocument {
+  return {
+    type: "doc",
+    content: paragraphs.map((text) => ({
+      type: "paragraph",
+      content: [{ type: "text", text }],
+    })),
+  };
+}
+
+function mlbRoleLabel(dto: {
+  IsOwner?: boolean;
+  IsGM?: boolean;
+  IsManager?: boolean;
+  IsScout?: boolean;
+}): string {
+  if (dto.IsOwner) return "Owner";
+  if (dto.IsGM) return "General Manager";
+  if (dto.IsManager) return "Manager";
+  if (dto.IsScout) return "Scout";
+  return "Staff";
+}
 
 // ─────────────────────────────────────────────
 // Collection references
@@ -68,12 +102,14 @@ export const ForumService = {
   GetAllForums: async (): Promise<Forum[]> => {
     const q = query(forumsCol(), orderBy("sortOrder", "asc"));
     const snap = await getDocs(q);
+    logFirestoreRead("GetAllForums", snap.docs.length);
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Forum);
   },
 
   GetForumBySlug: async (slug: string): Promise<Forum | null> => {
     const q = query(forumsCol(), where("slug", "==", slug), limit(1));
     const snap = await getDocs(q);
+    logFirestoreRead("GetForumBySlug", snap.docs.length);
     if (snap.empty) return null;
     const d = snap.docs[0];
     return { id: d.id, ...d.data() } as Forum;
@@ -91,6 +127,7 @@ export const ForumService = {
       limit(1),
     );
     const snap = await getDocs(q);
+    logFirestoreRead("GetForumBySlugAndParent", snap.docs.length);
     if (snap.empty) return null;
     const d = snap.docs[0];
     return { id: d.id, ...d.data() } as Forum;
@@ -99,6 +136,7 @@ export const ForumService = {
   GetForumById: async (id: string): Promise<Forum | null> => {
     const ref = doc(firestore, "forums", id);
     const snap = await getDoc(ref);
+    logFirestoreRead("GetForumById", snap.exists() ? 1 : 0);
     if (!snap.exists()) return null;
     return { id: snap.id, ...snap.data() } as Forum;
   },
@@ -106,6 +144,7 @@ export const ForumService = {
   GetSubforums: async (parentForumId: string): Promise<Forum[]> => {
     const q = query(forumsCol(), where("parentForumId", "==", parentForumId));
     const snap = await getDocs(q);
+    logFirestoreRead("GetSubforums", snap.docs.length);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() }) as Forum)
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
@@ -124,6 +163,7 @@ export const ForumService = {
       orderBy("latestActivityAt", "desc"),
     );
     const snap = await getDocs(q);
+    logFirestoreRead(`GetPinnedThreads [${forumId}]`, snap.docs.length);
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Thread);
   },
 
@@ -154,6 +194,57 @@ export const ForumService = {
     }
 
     const snap = await getDocs(q);
+    logFirestoreRead(`GetThreadsByForum [${forumId}]`, snap.docs.length);
+    const threads = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Thread);
+    const lastDoc =
+      snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
+    return { threads, lastDoc };
+  },
+
+  // Search threads across forums. Only one field (`title` prefix, when
+  // provided) can carry a range filter alongside the equality filters below,
+  // so date-range/subforum-set narrowing beyond `forumIds` happens client-side.
+  SearchThreads: async (
+    params: ThreadSearchParams,
+    cursor?: QueryDocumentSnapshot,
+  ): Promise<{ threads: Thread[]; lastDoc: QueryDocumentSnapshot | null }> => {
+    const { forumIds, authorUid, titlePrefix, pageSize = 25 } = params;
+    const clauses = [where("isDeleted", "==", false)];
+
+    if (forumIds && forumIds.length > 0) {
+      clauses.push(
+        forumIds.length === 1
+          ? where("forumId", "==", forumIds[0])
+          : where("forumId", "in", forumIds.slice(0, 30)),
+      );
+    }
+    if (authorUid) clauses.push(where("author.uid", "==", authorUid));
+
+    const orderField = titlePrefix ? "title" : "latestActivityAt";
+    const orderDirection = titlePrefix ? "asc" : "desc";
+    if (titlePrefix) {
+      clauses.push(where("title", ">=", titlePrefix));
+      clauses.push(where("title", "<", titlePrefix + "\uf8ff"));
+    }
+
+    const buildQuery = () =>
+      cursor
+        ? query(
+            threadsCol(),
+            ...clauses,
+            orderBy(orderField, orderDirection),
+            startAfter(cursor),
+            limit(pageSize),
+          )
+        : query(
+            threadsCol(),
+            ...clauses,
+            orderBy(orderField, orderDirection),
+            limit(pageSize),
+          );
+
+    const snap = await getDocs(buildQuery());
+    logFirestoreRead("SearchThreads", snap.docs.length);
     const threads = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Thread);
     const lastDoc =
       snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
@@ -163,6 +254,7 @@ export const ForumService = {
   GetThreadById: async (threadId: string): Promise<Thread | null> => {
     const ref = doc(firestore, "threads", threadId);
     const snap = await getDoc(ref);
+    logFirestoreRead(`GetThreadById [${threadId}]`, snap.exists() ? 1 : 0);
     if (!snap.exists()) return null;
     return { id: snap.id, ...snap.data() } as Thread;
   },
@@ -172,12 +264,246 @@ export const ForumService = {
     await updateDoc(ref, { viewCount: increment(1) });
   },
 
+  GetLatestThreads: async (count = 10): Promise<Thread[]> => {
+    const q = query(
+      threadsCol(),
+      where("isDeleted", "==", false),
+      where("threadType", "==", "standard"),
+      orderBy("latestActivityAt", "desc"),
+      limit(count),
+    );
+    const snap = await getDocs(q);
+    logFirestoreRead("GetLatestThreads", snap.docs.length);
+    const threads = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Thread);
+    return threads
+      .sort(
+        (a, b) => b.latestActivityAt.toMillis() - a.latestActivityAt.toMillis(),
+      )
+      .slice(0, count);
+  },
+
+  GetLatestPostgameThreads: async (
+    league = "simcfb",
+    count = 10,
+  ): Promise<Thread[]> => {
+    const q = query(
+      threadsCol(),
+      where("isDeleted", "==", false),
+      where("forumId", "==", `postgame-discussions-${league}`),
+      orderBy("latestActivityAt", "desc"),
+      limit(count),
+    );
+    const snap = await getDocs(q);
+    logFirestoreRead(`GetLatestPostgameThreads [${league}]`, snap.docs.length);
+    const threads = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Thread);
+    return threads
+      .sort(
+        (a, b) => b.latestActivityAt.toMillis() - a.latestActivityAt.toMillis(),
+      )
+      .slice(0, count);
+  },
+
+  CreateMLBJobApplicationThreadFromTeamRequest: async (
+    requestDto: {
+      Username: string;
+      OrgID: number;
+      IsOwner?: boolean;
+      IsGM?: boolean;
+      IsManager?: boolean;
+      IsScout?: boolean;
+      DiscordUsername?: string;
+      HowMuchTimeAnswer?: string;
+      HowDidYouHearAboutSimSN?: string;
+      CommunityReference?: string;
+      AboutYourself?: string;
+    },
+    team: BaseballOrganization,
+    uid: string,
+    displayName: string,
+  ): Promise<{ threadId: string; postId: string }> => {
+    const role = mlbRoleLabel(requestDto);
+    const teamName = team.org_abbrev;
+    const title = `MLB Application: ${requestDto.Username} for ${teamName} - ${role}`;
+
+    const paragraphs: string[] = [
+      `${requestDto.Username} has applied for the ${role} position with the ${teamName}. Please review their application below.`,
+    ];
+    if (requestDto.DiscordUsername)
+      paragraphs.push(`Discord: ${requestDto.DiscordUsername}`);
+    if (requestDto.HowMuchTimeAnswer)
+      paragraphs.push(`Time commitment: ${requestDto.HowMuchTimeAnswer}`);
+    if (requestDto.HowDidYouHearAboutSimSN)
+      paragraphs.push(
+        `How they found SimSN: ${requestDto.HowDidYouHearAboutSimSN}`,
+      );
+    if (requestDto.CommunityReference)
+      paragraphs.push(`Community reference: ${requestDto.CommunityReference}`);
+    if (requestDto.AboutYourself)
+      paragraphs.push(
+        `About ${requestDto.Username}: ${requestDto.AboutYourself}`,
+      );
+
+    const body = buildJobApplicationRichBody(paragraphs);
+    const dto: CreateThreadDTO = {
+      forumId: "welcome-job-applications",
+      forumPath: ["welcome", "job-applications"],
+      title,
+      body,
+      bodyText: paragraphs.join("\n\n"),
+      threadType: "standard",
+      referencedLeague: "simmlb",
+    };
+    return ForumService.CreateThread(
+      dto,
+      uid,
+      requestDto.Username,
+      displayName,
+    );
+  },
+
+  CreateSimCollegeBaseballJobApplicationThreadFromTeamRequest: async (
+    requestDto: {
+      Username: string;
+      OrgID: number;
+    },
+    team: BaseballOrganization,
+    uid: string,
+    displayName: string,
+  ): Promise<{ threadId: string; postId: string }> => {
+    const teamName = team.org_abbrev;
+    const title = `College Baseball Application: ${requestDto.Username} for ${teamName}`;
+
+    const paragraphs: string[] = [
+      `${requestDto.Username} has applied to coach the ${teamName}. Please review their application below.`,
+    ];
+
+    const body = buildJobApplicationRichBody(paragraphs);
+    const dto: CreateThreadDTO = {
+      forumId: "welcome-job-applications",
+      forumPath: ["welcome", "job-applications"],
+      title,
+      body,
+      bodyText: paragraphs.join("\n\n"),
+      threadType: "standard",
+      referencedLeague: "simcbl",
+    };
+    return ForumService.CreateThread(
+      dto,
+      uid,
+      requestDto.Username,
+      displayName,
+    );
+  },
+
+  CreateSimCollegeLacrosseJobApplicationThreadFromTeamRequest: async (
+    requestDto: {
+      Username: string;
+      TeamID: number;
+      DiscordUsername?: string;
+      HowMuchTimeAnswer?: string;
+      HowDidYouHearAboutSimSN?: string;
+      CommunityReference?: string;
+      AboutYourself?: string;
+    },
+    teamName: string,
+    uid: string,
+    displayName: string,
+  ): Promise<{ threadId: string; postId: string }> => {
+    const title = `CLAX Application:${requestDto.Username} for ${teamName}`;
+
+    const paragraphs: string[] = [
+      `${requestDto.Username} has applied to coach the ${teamName}. Please review their application below.`,
+    ];
+    if (requestDto.DiscordUsername)
+      paragraphs.push(`Discord: ${requestDto.DiscordUsername}`);
+    if (requestDto.HowMuchTimeAnswer)
+      paragraphs.push(`Time commitment: ${requestDto.HowMuchTimeAnswer}`);
+    if (requestDto.HowDidYouHearAboutSimSN)
+      paragraphs.push(
+        `How they found SimSN: ${requestDto.HowDidYouHearAboutSimSN}`,
+      );
+    if (requestDto.CommunityReference)
+      paragraphs.push(`Community reference: ${requestDto.CommunityReference}`);
+    if (requestDto.AboutYourself)
+      paragraphs.push(
+        `About ${requestDto.Username}: ${requestDto.AboutYourself}`,
+      );
+
+    const body = buildJobApplicationRichBody(paragraphs);
+    const dto: CreateThreadDTO = {
+      forumId: "welcome-job-applications",
+      forumPath: ["welcome", "job-applications"],
+      title,
+      body,
+      bodyText: paragraphs.join("\n\n"),
+      threadType: "standard",
+      referencedLeague: "simclax",
+    };
+    return ForumService.CreateThread(
+      dto,
+      uid,
+      requestDto.Username,
+      displayName,
+    );
+  },
+
+  // Volleyball: one thread per request for a college program or a pro club.
+  CreateSimVolleyballJobApplicationThreadFromTeamRequest: async (
+    kind: "college" | "pro",
+    username: string,
+    teamName: string,
+    uid: string,
+    displayName: string,
+    answers?: {
+      howMuchTimeAnswer?: string;
+      howDidYouHearAboutSimSN?: string;
+      communityReference?: string;
+      aboutYourself?: string;
+      discordUsername?: string;
+    },
+    /** The coach sent with the application, as lines; none for a user who has one. */
+    coachLines: string[] = [],
+  ): Promise<{ threadId: string; postId: string }> => {
+    const title = `${kind === "college" ? "CVB" : "PVB"} Application:${username} for ${teamName}`;
+
+    // The volleyball API keeps the application too; the thread is where the
+    // community sees it.
+    const paragraphs: string[] = [
+      `${username} has applied to coach ${teamName}. Please review their application below.`,
+      ...coachLines,
+      ...(
+        [
+          ["Time available each week", answers?.howMuchTimeAnswer],
+          ["How they found SimSN", answers?.howDidYouHearAboutSimSN],
+          ["Community reference", answers?.communityReference],
+          ["About them", answers?.aboutYourself],
+          ["Discord", answers?.discordUsername],
+        ] as Array<[string, string | undefined]>
+      )
+        .filter(([, answer]) => answer?.trim())
+        .map(([label, answer]) => `${label}: ${answer!.trim()}`),
+    ];
+
+    const body = buildJobApplicationRichBody(paragraphs);
+    const dto: CreateThreadDTO = {
+      forumId: "welcome-job-applications",
+      forumPath: ["welcome", "job-applications"],
+      title,
+      body,
+      bodyText: paragraphs.join("\n\n"),
+      threadType: "standard",
+      referencedLeague: kind === "college" ? "simcvb" : "simpvb",
+    };
+    return ForumService.CreateThread(dto, uid, username, displayName);
+  },
+
   CreateThread: async (
     dto: CreateThreadDTO,
     uid: string,
     username: string,
     displayName: string,
     logoUrl?: string,
+    badge?: AuthorBadgeInfo,
   ): Promise<{ threadId: string; postId: string }> => {
     const now = serverTimestamp();
     const parsedBody = parseForumBody(dto.body);
@@ -192,6 +518,11 @@ export const ForumService = {
       username,
       displayName,
       ...(logoUrl ? { logoUrl } : {}),
+      ...(badge?.role ? { role: badge.role } : {}),
+      ...(badge?.league ? { league: badge.league } : {}),
+      ...(badge?.forumAchievements?.length
+        ? { forumAchievements: badge.forumAchievements.slice(0, 3) }
+        : {}),
     };
 
     // 1. Create the first post
@@ -284,6 +615,10 @@ export const ForumService = {
       latestThreadId: threadRef.id,
     });
 
+    // 6. Increment author's post count
+    const authorRef = doc(firestore, "users", uid);
+    await updateDoc(authorRef, { forumPostCount: increment(1) });
+
     return { threadId: threadRef.id, postId: postRef.id };
   },
 
@@ -301,6 +636,10 @@ export const ForumService = {
       orderBy("createdAt", "asc"),
     );
     return onSnapshot(q, (snap) => {
+      logFirestoreRead(
+        `SubscribeToThreadPosts [${threadId}]`,
+        snap.docs.length,
+      );
       const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Post);
       onUpdate(posts);
     });
@@ -331,6 +670,7 @@ export const ForumService = {
     }
 
     const snap = await getDocs(q);
+    logFirestoreRead(`GetPostsByThread [${threadId}]`, snap.docs.length);
     const posts = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Post);
     const lastDoc =
       snap.docs.length > 0 ? snap.docs[snap.docs.length - 1] : null;
@@ -340,6 +680,7 @@ export const ForumService = {
   GetPostById: async (postId: string): Promise<Post | null> => {
     const ref = doc(firestore, "posts", postId);
     const snap = await getDoc(ref);
+    logFirestoreRead(`GetPostById [${postId}]`, snap.exists() ? 1 : 0);
     if (!snap.exists()) return null;
     return { id: snap.id, ...snap.data() } as Post;
   },
@@ -350,6 +691,7 @@ export const ForumService = {
     username: string,
     displayName: string,
     logoUrl?: string,
+    badge?: AuthorBadgeInfo,
   ): Promise<string> => {
     const now = serverTimestamp();
 
@@ -358,6 +700,11 @@ export const ForumService = {
       username,
       displayName,
       ...(logoUrl ? { logoUrl } : {}),
+      ...(badge?.role ? { role: badge.role } : {}),
+      ...(badge?.league ? { league: badge.league } : {}),
+      ...(badge?.forumAchievements?.length
+        ? { forumAchievements: badge.forumAchievements.slice(0, 3) }
+        : {}),
     };
 
     const postRef = await addDoc(postsCol(), {
@@ -400,6 +747,10 @@ export const ForumService = {
       latestActivityBy: { uid, username },
     });
 
+    // Increment author's post count
+    const authorRef = doc(firestore, "users", uid);
+    await updateDoc(authorRef, { forumPostCount: increment(1) });
+
     return postRef.id;
   },
 
@@ -410,6 +761,10 @@ export const ForumService = {
   ): Promise<void> => {
     const ref = doc(firestore, "posts", postId);
     const snap = await getDoc(ref);
+    logFirestoreRead(
+      `UpdatePost(read post) [${postId}]`,
+      snap.exists() ? 1 : 0,
+    );
     if (!snap.exists()) return;
 
     const existingPost = { id: snap.id, ...snap.data() } as Post;
@@ -418,6 +773,10 @@ export const ForumService = {
     if (existingPost.threadId) {
       const threadRef = doc(firestore, "threads", existingPost.threadId);
       const threadSnap = await getDoc(threadRef);
+      logFirestoreRead(
+        `UpdatePost(read thread) [${existingPost.threadId}]`,
+        threadSnap.exists() ? 1 : 0,
+      );
       if (threadSnap.exists()) {
         const thread = { id: threadSnap.id, ...threadSnap.data() } as Thread;
         if (thread.firstPostId === postId) {
@@ -466,13 +825,18 @@ export const ForumService = {
   ): Promise<void> => {
     const ref = doc(firestore, "posts", postId);
     const snap = await getDoc(ref);
+    logFirestoreRead(
+      `AddReaction(read post) [${postId}]`,
+      snap.exists() ? 1 : 0,
+    );
     if (!snap.exists()) return;
 
     const data = snap.data() as Post;
     const reactions = { ...(data.reactions ?? {}) };
     const existing = reactions[reactionType] ?? [];
+    const isRemoving = existing.includes(uid);
 
-    if (existing.includes(uid)) {
+    if (isRemoving) {
       // Remove reaction (toggle)
       reactions[reactionType] = existing.filter((u) => u !== uid);
     } else {
@@ -480,6 +844,15 @@ export const ForumService = {
     }
 
     await updateDoc(ref, { reactions, updatedAt: serverTimestamp() });
+
+    // Update the post author's reaction count (skip self-reactions)
+    const authorUid = data.author?.uid;
+    if (authorUid && authorUid !== uid) {
+      const authorRef = doc(firestore, "users", authorUid);
+      await updateDoc(authorRef, {
+        forumReactionCount: increment(isRemoving ? -1 : 1),
+      });
+    }
   },
 
   // ─────────────────────────────────────────────
@@ -586,6 +959,10 @@ export const ForumService = {
   ): Promise<void> => {
     const threadRef = doc(firestore, "threads", threadId);
     const threadSnap = await getDoc(threadRef);
+    logFirestoreRead(
+      `MoveThread(read thread) [${threadId}]`,
+      threadSnap.exists() ? 1 : 0,
+    );
     if (!threadSnap.exists()) throw new Error("Thread not found");
 
     const thread = { id: threadSnap.id, ...threadSnap.data() } as unknown as {
@@ -622,6 +999,10 @@ export const ForumService = {
     // Update all posts in the thread
     const postsSnap = await getDocs(
       query(postsCol(), where("threadId", "==", threadId)),
+    );
+    logFirestoreRead(
+      `MoveThread(read posts) [${threadId}]`,
+      postsSnap.docs.length,
     );
     for (const postDoc of postsSnap.docs) {
       batch.update(postDoc.ref, { forumId: newForumId, updatedAt: now });
@@ -679,6 +1060,7 @@ export const ForumService = {
   GetPollByThreadId: async (threadId: string): Promise<Poll | null> => {
     const q = query(pollsCol(), where("threadId", "==", threadId), limit(1));
     const snap = await getDocs(q);
+    logFirestoreRead(`GetPollByThreadId [${threadId}]`, snap.docs.length);
     if (snap.empty) return null;
     const d = snap.docs[0];
     return { id: d.id, ...d.data() } as Poll;
@@ -690,6 +1072,7 @@ export const ForumService = {
   ): Promise<PollVote | null> => {
     const voteRef = doc(firestore, "polls", pollId, "votes", uid);
     const snap = await getDoc(voteRef);
+    logFirestoreRead(`GetPollVoteForUser [${pollId}]`, snap.exists() ? 1 : 0);
     if (!snap.exists()) return null;
     return snap.data() as PollVote;
   },
@@ -702,6 +1085,10 @@ export const ForumService = {
   ): Promise<void> => {
     const pollRef = doc(firestore, "polls", pollId);
     const pollSnap = await getDoc(pollRef);
+    logFirestoreRead(
+      `SubmitPollVote(read poll) [${pollId}]`,
+      pollSnap.exists() ? 1 : 0,
+    );
 
     if (!pollSnap.exists()) throw new Error("Poll not found");
 
@@ -711,6 +1098,10 @@ export const ForumService = {
 
     const existingVoteRef = doc(pollVotesCol(pollId), uid);
     const existing = await getDoc(existingVoteRef);
+    logFirestoreRead(
+      `SubmitPollVote(read existing vote) [${pollId}]`,
+      existing.exists() ? 1 : 0,
+    );
     if (existing.exists()) throw new Error("Already voted");
 
     const batch = writeBatch(firestore);
@@ -760,6 +1151,10 @@ export const ForumService = {
   ): Promise<void> => {
     const pollRef = doc(firestore, "polls", pollId);
     const pollSnap = await getDoc(pollRef);
+    logFirestoreRead(
+      `ChangeVote(read poll) [${pollId}]`,
+      pollSnap.exists() ? 1 : 0,
+    );
     if (!pollSnap.exists()) throw new Error("Poll not found");
     const poll = { id: pollSnap.id, ...pollSnap.data() } as Poll;
     if (!poll.allowVoteChange)
@@ -768,6 +1163,10 @@ export const ForumService = {
 
     const voteRef = doc(pollVotesCol(pollId), uid);
     const existingSnap = await getDoc(voteRef);
+    logFirestoreRead(
+      `ChangeVote(read existing vote) [${pollId}]`,
+      existingSnap.exists() ? 1 : 0,
+    );
     if (!existingSnap.exists()) throw new Error("No existing vote to change");
     const existingVote =
       existingSnap.data() as import("../models/forumModels").PollVote;
@@ -804,6 +1203,7 @@ export const ForumService = {
 
   GetAllPollVotes: async (pollId: string): Promise<PollVote[]> => {
     const snap = await getDocs(pollVotesCol(pollId));
+    logFirestoreRead(`GetAllPollVotes [${pollId}]`, snap.docs.length);
     return snap.docs.map((d) => d.data() as PollVote);
   },
 
@@ -822,6 +1222,7 @@ export const ForumService = {
       limit(pageSize),
     );
     const snap = await getDocs(q);
+    logFirestoreRead(`GetNotificationsForUser [${uid}]`, snap.docs.length);
     return snap.docs.map(
       (d) => ({ id: d.id, ...d.data() }) as ForumNotification,
     );
@@ -839,6 +1240,7 @@ export const ForumService = {
       where("isRead", "==", false),
     );
     const snap = await getDocs(q);
+    logFirestoreRead(`MarkAllNotificationsRead [${uid}]`, snap.docs.length);
     const batch = writeBatch(firestore);
     snap.docs.forEach((d) => batch.update(d.ref, { isRead: true }));
     await batch.commit();
@@ -847,6 +1249,7 @@ export const ForumService = {
   ClearAllNotifications: async (uid: string): Promise<void> => {
     const q = query(notificationsCol(), where("uid", "==", uid));
     const snap = await getDocs(q);
+    logFirestoreRead(`ClearAllNotifications [${uid}]`, snap.docs.length);
     // Firestore batches are capped at 500 writes; chunk if needed
     const chunks: (typeof snap.docs)[] = [];
     for (let i = 0; i < snap.docs.length; i += 500) {
@@ -868,6 +1271,7 @@ export const ForumService = {
   GetGameReferenceById: async (id: string): Promise<GameReference | null> => {
     const ref = doc(firestore, "gameReferences", id);
     const snap = await getDoc(ref);
+    logFirestoreRead(`GetGameReferenceById [${id}]`, snap.exists() ? 1 : 0);
     if (!snap.exists()) return null;
     return { id: snap.id, ...snap.data() } as GameReference;
   },
@@ -877,6 +1281,7 @@ export const ForumService = {
   ): Promise<GameReference[]> => {
     const q = query(gameReferencesCol(), where("league", "==", league));
     const snap = await getDocs(q);
+    logFirestoreRead(`GetGameReferencesByLeague [${league}]`, snap.docs.length);
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as GameReference);
   },
 
@@ -910,6 +1315,7 @@ export const ForumService = {
         )
       : query(postReportsCol(), orderBy("createdAt", "desc"));
     const snap = await getDocs(q);
+    logFirestoreRead("GetPostReports", snap.docs.length);
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as PostReport);
   },
 
@@ -925,6 +1331,33 @@ export const ForumService = {
   // User Search (for @mention autocomplete)
   // ─────────────────────────────────────────────
 
+  FindUsersByUsername: async (
+    username: string,
+  ): Promise<{ uid: string; username: string }[]> => {
+    const usersCol = collection(firestore, "users");
+    const snapshots = await Promise.all([
+      getDocs(
+        query(
+          usersCol,
+          where("usernameLower", "==", username.toLowerCase()),
+          limit(2),
+        ),
+      ),
+      getDocs(query(usersCol, where("username", "==", username), limit(2))),
+    ]);
+    const users = new Map<string, { uid: string; username: string }>();
+    for (const snap of snapshots) {
+      logFirestoreRead("FindUsersByUsername", snap.docs.length);
+      for (const d of snap.docs) {
+        const name = d.data().username;
+        if (typeof name === "string") {
+          users.set(d.id, { uid: d.id, username: name });
+        }
+      }
+    }
+    return [...users.values()];
+  },
+
   SearchUsersByPrefix: async (
     prefix: string,
     maxResults = 8,
@@ -933,30 +1366,37 @@ export const ForumService = {
     const lower = prefix.toLowerCase();
     const capitalized = lower.charAt(0).toUpperCase() + lower.slice(1);
     const usersCol = collection(firestore, "users");
-    const makeRangeQuery = (p: string) =>
+    const makeRangeQuery = (field: string, p: string) =>
       query(
         usersCol,
-        where("username", ">=", p),
-        where("username", "<", p + "\uf8ff"),
+        where(field, ">=", p),
+        where(field, "<", p + "\uf8ff"),
         limit(maxResults),
       );
-    // Run both lowercase and capitalized-first queries in parallel so usernames
-    // stored with any common casing (all-lower or Title-case) are all found.
-    const queryPairs = [getDocs(makeRangeQuery(lower))];
-    if (capitalized !== lower) {
-      queryPairs.push(getDocs(makeRangeQuery(capitalized)));
-    }
-    const snaps = await Promise.all(queryPairs);
     const seen = new Set<string>();
     const results: { uid: string; username: string }[] = [];
-    for (const snap of snaps) {
-      for (const d of snap.docs) {
-        if (!seen.has(d.id)) {
+    const collect = (snaps: QuerySnapshot[]) => {
+      for (const snap of snaps) {
+        logFirestoreRead(`SearchUsersByPrefix [${prefix}]`, snap.docs.length);
+        for (const d of snap.docs) {
+          const username = d.data().username as string | undefined;
+          if (!username || seen.has(d.id)) continue;
           seen.add(d.id);
-          results.push({ uid: d.id, username: d.data().username as string });
+          results.push({ uid: d.id, username });
         }
       }
+    };
+
+    // Case-insensitive search on the normalized usernameLower field.
+    collect([await getDocs(makeRangeQuery("usernameLower", lower))]);
+    if (results.length > 0) return results.slice(0, maxResults);
+
+    // Fallback for users not yet backfilled with usernameLower.
+    const legacy = [getDocs(makeRangeQuery("username", lower))];
+    if (capitalized !== lower) {
+      legacy.push(getDocs(makeRangeQuery("username", capitalized)));
     }
+    collect(await Promise.all(legacy));
     return results.slice(0, maxResults);
   },
 
@@ -1066,7 +1506,12 @@ export const ForumService = {
   ): Promise<void> => {
     if (postAuthorUid === actorUid) return;
     const label = REACTION_LABELS[reactionType];
-    await addDoc(collection(firestore, "notifications"), {
+    // Use a deterministic doc ID so repeated like→unlike→like cycles
+    // only ever upsert a single notification rather than flooding the
+    // recipient's notification bar with duplicates.
+    const notifId = `reaction_${actorUid}_${postId}_${reactionType}`;
+    const notifRef = doc(firestore, "notifications", notifId);
+    await setDoc(notifRef, {
       uid: postAuthorUid,
       type: "reaction",
       domain: "forum",
@@ -1079,6 +1524,16 @@ export const ForumService = {
       isRead: false,
       createdAt: serverTimestamp(),
     });
+  },
+
+  DeleteReactionNotification: async (
+    actorUid: string,
+    postId: string,
+    reactionType: ReactionType,
+  ): Promise<void> => {
+    const notifId = `reaction_${actorUid}_${postId}_${reactionType}`;
+    const notifRef = doc(firestore, "notifications", notifId);
+    await deleteDoc(notifRef);
   },
 
   // ─────────────────────────────────────────────
@@ -1099,6 +1554,7 @@ export const ForumService = {
       limit(maxResults),
     );
     return onSnapshot(q, (snap) => {
+      logFirestoreRead(`SubscribeToNotifications [${uid}]`, snap.docs.length);
       const notifications = snap.docs.map(
         (d) =>
           ({
@@ -1108,5 +1564,53 @@ export const ForumService = {
       );
       onUpdate(notifications);
     });
+  },
+
+  // ─────────────────────────────────────────────
+  // User Profiles
+  // ─────────────────────────────────────────────
+
+  GetThreadsByAuthor: async (uid: string, count = 5): Promise<Thread[]> => {
+    const q = query(
+      threadsCol(),
+      where("author.uid", "==", uid),
+      where("isDeleted", "==", false),
+      orderBy("createdAt", "desc"),
+      limit(count),
+    );
+    const snap = await getDocs(q);
+    logFirestoreRead(`GetThreadsByAuthor [${uid}]`, snap.docs.length);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Thread);
+  },
+
+  GetPostsByAuthor: async (uid: string, count = 5): Promise<Post[]> => {
+    const q = query(
+      postsCol(),
+      where("author.uid", "==", uid),
+      where("isDeleted", "==", false),
+      orderBy("createdAt", "desc"),
+      limit(count),
+    );
+    const snap = await getDocs(q);
+    logFirestoreRead(`GetPostsByAuthor [${uid}]`, snap.docs.length);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Post);
+  },
+
+  GetAchievementsByUser: async (uid: string): Promise<Achievement[]> => {
+    const achievementsRef = collection(firestore, "users", uid, "achievements");
+    const q = query(achievementsRef, orderBy("createdAt", "desc"));
+    const snap = await getDocs(q);
+    logFirestoreRead(`GetAchievementsByUser [${uid}]`, snap.docs.length);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Achievement);
+  },
+
+  GetUserByUsername: async (username: string): Promise<CurrentUser | null> => {
+    const usersRef = collection(firestore, "users");
+    const q = query(usersRef, where("username", "==", username), limit(1));
+    const snap = await getDocs(q);
+    logFirestoreRead(`GetUserByUsername [${username}]`, snap.docs.length);
+    if (snap.empty) return null;
+    const d = snap.docs[0];
+    return { id: d.id, ...d.data() } as CurrentUser;
   },
 };

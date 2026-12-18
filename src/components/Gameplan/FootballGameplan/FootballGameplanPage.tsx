@@ -1,19 +1,11 @@
-import { useCallback, useMemo, useState, useEffect, useRef } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { useSimFBAStore } from "../../../context/SimFBAContext";
 import { useAuthStore } from "../../../context/AuthContext";
-import { DepthChartService } from "../../../_services/depthChartService";
 import {
-  CollegeGameplan as CFBGameplan,
-  CollegePlayer as CFBPlayer,
   CollegeTeamDepthChart as CFBDepthChart,
-  CollegeDepthChartPosition as CFBDepthChartPosition,
-  NFLGameplan,
-  NFLPlayer,
   NFLDepthChart,
-  NFLDepthChartPosition,
 } from "../../../models/footballModels";
-import { Border } from "../../../_design/Borders";
 import { Button, ButtonGroup } from "../../../_design/Buttons";
 import {
   SimCFB,
@@ -23,7 +15,7 @@ import {
   AdminRole,
 } from "../../../_constants/constants";
 import { Text } from "../../../_design/Typography";
-import { Input, ToggleSwitch } from "../../../_design/Inputs";
+import { ToggleSwitch } from "../../../_design/Inputs";
 import { SelectDropdown } from "../../../_design/Select";
 import { SelectOption } from "../../../_hooks/useSelectStyles";
 import { SingleValue } from "react-select";
@@ -58,8 +50,6 @@ export const CFBGameplanPage = () => {
     useState(false);
   const [adminModeEnabled, setAdminModeEnabled] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState(cfbTeam);
-  const [selectedTeamDepthChart, setSelectedTeamDepthChart] =
-    useState<CFBDepthChart | null>(null);
 
   const teamPlayers = useMemo(() => {
     if (selectedTeam && cfbRosterMap) {
@@ -69,13 +59,6 @@ export const CFBGameplanPage = () => {
   }, [cfbRosterMap, selectedTeam]);
 
   const [isLoadingGameplan, setIsLoadingGameplan] = useState(false);
-
-  useEffect(() => {
-    if (selectedTeam && cfbDepthChartMap) {
-      const depthChart = cfbDepthChartMap[selectedTeam.ID];
-      setSelectedTeamDepthChart(depthChart || null);
-    }
-  }, [selectedTeam, cfbDepthChartMap]);
 
   const handleTeamSelection = useCallback(
     (selectedOption: SingleValue<SelectOption>) => {
@@ -89,17 +72,17 @@ export const CFBGameplanPage = () => {
         }
       }
     },
-    [cfbTeamMap]
+    [cfbTeamMap],
   );
 
   const handleDepthChartUpdate = useCallback(
     (updatedDepthChart: CFBDepthChart) => {},
-    []
+    [],
   );
 
   const handleGameplanUpdate = useCallback(
     (updatedGameplan: GameplanData) => {},
-    []
+    [],
   );
 
   const handleCategoryChange = useCallback(
@@ -116,7 +99,7 @@ export const CFBGameplanPage = () => {
         setCategory(newCategory);
       }
     },
-    [category, depthChartHasUnsavedChanges, gameplanHasUnsavedChanges]
+    [category, depthChartHasUnsavedChanges, gameplanHasUnsavedChanges],
   );
 
   const handleConfirmCategoryChange = useCallback(() => {
@@ -137,12 +120,16 @@ export const CFBGameplanPage = () => {
     if (cfbTeam && collegeTeamsGames && collegeGameplanMap) {
       let nextUnplayedGameIdx = collegeTeamsGames.findIndex(
         (game) =>
-          game.WeekID === cfb_Timestamp?.CollegeWeekID && !game.GameComplete
+          game.WeekID === cfb_Timestamp?.CollegeWeekID &&
+          !game.GameComplete &&
+          game.IsSpringGame === cfb_Timestamp?.CFBSpringGames,
       );
       if (nextUnplayedGameIdx < 0) {
         // Check the next week
         const nextWeekIdx = collegeTeamsGames.findIndex(
-          (game) => game.WeekID === (cfb_Timestamp?.CollegeWeekID || 0) + 1
+          (game) =>
+            game.WeekID === (cfb_Timestamp?.CollegeWeekID || 0) + 1 &&
+            game.IsSpringGame === cfb_Timestamp?.CFBSpringGames,
         );
         if (nextWeekIdx < 0) return null;
         nextUnplayedGameIdx = nextWeekIdx;
@@ -171,8 +158,22 @@ export const CFBGameplanPage = () => {
   const borderTextColor = getTextColorBasedOnBg(borderColor);
   const backgroundTextColor = getTextColorBasedOnBg(backgroundColor);
 
+  const selectedTeamGameplan = useMemo(() => {
+    if (selectedTeam && collegeGameplanMap) {
+      return collegeGameplanMap[selectedTeam.ID] || null;
+    }
+    return null;
+  }, [selectedTeam, collegeGameplanMap]);
+
+  const selectedTeamDepthChart = useMemo(() => {
+    if (selectedTeam && cfbDepthChartMap) {
+      return cfbDepthChartMap[selectedTeam.ID] || null;
+    }
+    return null;
+  }, [selectedTeam, cfbDepthChartMap]);
+
   return (
-    <div className="sm:container w-full sm:mx-auto sm:px-4 py-8">
+    <div className="w-full sm:mx-auto sm:px-4 py-8">
       <div className="text-center mb-8">
         <div className="flex flex-col 2xl:flex-row justify-center items-center 2xl:space-x-4 space-y-4 2xl:space-y-0 mb-6">
           <ButtonGroup>
@@ -200,7 +201,7 @@ export const CFBGameplanPage = () => {
                 <SelectDropdown
                   options={cfbTeamOptions}
                   value={cfbTeamOptions.find(
-                    (opt) => opt.value === String(selectedTeam?.ID)
+                    (opt) => opt.value === String(selectedTeam?.ID),
                   )}
                   onChange={handleTeamSelection}
                   placeholder="Select Team"
@@ -239,7 +240,7 @@ export const CFBGameplanPage = () => {
           depthChart={selectedTeamDepthChart || cfbDepthChart}
           team={selectedTeam}
           league={SimCFB}
-          gameplan={cfbGameplan}
+          gameplan={selectedTeamGameplan}
           onDepthChartUpdate={handleDepthChartUpdate}
           canModify={
             selectedTeam?.ID === cfbTeam?.ID ||
@@ -353,7 +354,7 @@ export const NFLGameplanPage = () => {
         }
       }
     },
-    [nflTeamMap]
+    [nflTeamMap],
   );
 
   const borderColor = selectedTeam?.ColorOne;
@@ -364,7 +365,7 @@ export const NFLGameplanPage = () => {
 
   const handleDepthChartUpdate = useCallback(
     (updatedDepthChart: NFLDepthChart) => {},
-    []
+    [],
   );
 
   const handleGameplanUpdate = useCallback((updatedGameplan: GameplanData) => {
@@ -385,7 +386,7 @@ export const NFLGameplanPage = () => {
         setCategory(newCategory);
       }
     },
-    [category, depthChartHasUnsavedChanges, gameplanHasUnsavedChanges]
+    [category, depthChartHasUnsavedChanges, gameplanHasUnsavedChanges],
   );
 
   const handleConfirmCategoryChange = useCallback(() => {
@@ -405,12 +406,17 @@ export const NFLGameplanPage = () => {
     // Get the latest unplayed game (look up game by weekID)
     if (nflTeam && proTeamsGames && nflGameplanMap) {
       let nextUnplayedGameIdx = proTeamsGames.findIndex(
-        (game) => game.WeekID === cfb_Timestamp?.NFLWeekID && !game.GameComplete
+        (game) =>
+          game.WeekID === cfb_Timestamp?.NFLWeekID &&
+          !game.GameComplete &&
+          game.IsPreseasonGame === cfb_Timestamp?.NFLPreseason,
       );
       if (nextUnplayedGameIdx < 0) {
         // Check the next week
         const nextWeekIdx = proTeamsGames.findIndex(
-          (game) => game.WeekID === (cfb_Timestamp?.NFLWeekID || 0) + 1
+          (game) =>
+            game.WeekID === (cfb_Timestamp?.NFLWeekID || 0) + 1 &&
+            game.IsPreseasonGame === cfb_Timestamp?.NFLPreseason,
         );
         if (nextWeekIdx < 0) return null;
         nextUnplayedGameIdx = nextWeekIdx;
@@ -458,7 +464,7 @@ export const NFLGameplanPage = () => {
                   <SelectDropdown
                     options={nflTeamOptions}
                     value={nflTeamOptions.find(
-                      (opt) => opt.value === String(selectedTeam?.ID)
+                      (opt) => opt.value === String(selectedTeam?.ID),
                     )}
                     onChange={handleTeamSelection}
                     placeholder="Select Team"

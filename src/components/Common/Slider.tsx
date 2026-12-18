@@ -215,6 +215,7 @@ export const Slider: React.FC<GameplanSliderProps> = ({
             <div className="flex items-center gap-1">
               <input
                 type="text"
+                aria-label={`${label} value`}
                 value={
                   isEditing
                     ? inputValue
@@ -240,6 +241,7 @@ export const Slider: React.FC<GameplanSliderProps> = ({
         <input
           type="range"
           name={name}
+          aria-label={label}
           value={value}
           onChange={onChange}
           min={min}

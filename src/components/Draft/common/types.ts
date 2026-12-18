@@ -8,17 +8,27 @@ import {
   DraftablePlayer as PHLDraftee,
   ScoutingProfile as PHLScoutingProfile,
 } from "../../../models/hockeyModels";
+import { DraftPick as NBADraftPick } from "../../../models/basketballModels";
 import {
   SimNFL,
   SimPHL,
   SimCFB,
   SimCHL,
   League,
+  SimNBA,
+  SimCBB,
 } from "../../../_constants/constants";
+import {
+  NBADraftee,
+  ScoutingProfile as NBAScoutingProfile,
+} from "../../../models/basketballModels";
 
-export type DraftPick = NFLDraftPick | PHLDraftPick;
-export type Draftee = NFLDraftee | PHLDraftee;
-export type ScoutingProfile = NFLScoutingProfile | PHLScoutingProfile;
+export type DraftPick = NFLDraftPick | PHLDraftPick | NBADraftPick;
+export type Draftee = NFLDraftee | PHLDraftee | NBADraftee;
+export type ScoutingProfile =
+  | NFLScoutingProfile
+  | PHLScoutingProfile
+  | NBAScoutingProfile;
 export type DraftLeague = League;
 
 export const isNFLLeague = (league: DraftLeague | League): boolean => {
@@ -61,15 +71,42 @@ export const PHL_POSITIONS = [
   { value: "G", label: "Goalie" },
 ];
 
+export const NBA_POSITIONS = [
+  { value: "C", label: "Center" },
+  { value: "F", label: "Forward" },
+  { value: "G", label: "Guard" },
+];
+
 export const getPositionsByLeague = (league: DraftLeague) => {
-  return isNFLLeague(league) ? NFL_POSITIONS : PHL_POSITIONS;
+  switch (league) {
+    case SimNFL:
+      return NFL_POSITIONS;
+    case SimPHL:
+      return PHL_POSITIONS;
+    case SimNBA:
+      return NBA_POSITIONS;
+    default:
+      return NBA_POSITIONS;
+  }
 };
 
 export const getLeagueConstant = (league: DraftLeague): DraftLeague => {
+  if (league === SimNBA) {
+    return SimNBA;
+  }
   return isNFLLeague(league) ? SimNFL : SimPHL;
 };
 
 export const getCollegeLeagueConstant = (league: DraftLeague): League => {
+  if (isNFLLeague(league)) {
+    return SimCFB;
+  }
+  if (league === SimPHL) {
+    return SimCHL;
+  }
+  if (league === SimNBA) {
+    return SimCBB;
+  }
   return isNFLLeague(league) ? SimCFB : SimCHL;
 };
 
@@ -95,6 +132,9 @@ export const getPlayerCollege = (
   player: Draftee,
   league: DraftLeague,
 ): string => {
+  if (league === SimNBA) {
+    return (player as NBADraftee).College || "";
+  }
   if (isNFLLeague(league)) {
     return (player as NFLDraftee).College || "";
   }

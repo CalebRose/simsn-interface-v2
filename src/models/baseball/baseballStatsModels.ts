@@ -182,6 +182,98 @@ export interface PlayByPlayResponse {
 }
 
 // ═══════════════════════════════════════════════
+// Play-by-Play v2 (format=v2) — clean, narrative-ready shape
+// See play_by_play_frontend_guide.md for the full contract.
+// ═══════════════════════════════════════════════
+
+export interface PbpV2Player {
+  id: number;
+  name?: string;
+}
+
+export interface PbpV2ResultDetail {
+  batted_ball?: string;
+  air_or_ground?: "air" | "ground" | string;
+  hit_depth?: string;
+  hit_direction?: string;
+  fielder?: PbpV2Player | null;
+  errors: string[];
+}
+
+/** Normalized, closed at-bat result vocabulary. `null` = no plate result. */
+export type PbpV2Result =
+  | "single"
+  | "double"
+  | "triple"
+  | "home_run"
+  | "inside_the_park_hr"
+  | "strikeout"
+  | "groundout"
+  | "flyout"
+  | "out"
+  | "walk"
+  | "hbp"
+  | null;
+
+/**
+ * One action inside an at-bat. `result`/`swing`/`pitch` (pitch kind) are raw
+ * engine display labels — open vocabulary. Baserunning `result` is normalized
+ * (`stolen_base`, `caught_stealing`, `unsuccessful_pickoff`, …).
+ *
+ * NOTE: the live API does not always match the documented flat shape — a pitch
+ * event's `pitch`/`result`/`swing` may arrive nested as an object rather than
+ * flat siblings. EventLine (BaseballGameView) normalizes both at render
+ * time, so these fields are intentionally loose.
+ */
+export interface PbpV2Event {
+  kind: "pitch" | "steal" | "pickoff";
+  balls?: number;
+  strikes?: number;
+  pitch?: string | { pitch?: string; result?: string; swing?: string };
+  swing?: string;
+  result: string | { pitch?: string; result?: string; swing?: string };
+  runner?: PbpV2Player | null;
+}
+
+export interface PbpV2RunnersAfter {
+  "1B": PbpV2Player | null;
+  "2B": PbpV2Player | null;
+  "3B": PbpV2Player | null;
+}
+
+export interface PbpV2AtBat {
+  seq: number;
+  inning: number;
+  half: "top" | "bottom";
+  outs_before: number;
+  outs_after: number;
+  batter: PbpV2Player;
+  pitcher: PbpV2Player;
+  result: PbpV2Result;
+  result_detail: PbpV2ResultDetail | null;
+  rbi: number;
+  runs_scored: PbpV2Player[];
+  runners_after: PbpV2RunnersAfter;
+  score_after: { home: number; away: number };
+  /** Present only when fetched with include_events=1. */
+  events?: PbpV2Event[];
+  description: string;
+}
+
+export interface PbpV2Response {
+  schema_version: 2;
+  game_id: number;
+  teams: { home: string; away: string };
+  at_bats: PbpV2AtBat[];
+}
+
+export interface GetPlayByPlayV2Options {
+  includeEvents?: boolean;
+  inning?: number;
+  half?: "top" | "bottom";
+}
+
+// ═══════════════════════════════════════════════
 // Game Results Models
 // ═══════════════════════════════════════════════
 
@@ -238,8 +330,12 @@ export type FieldingSortField =
   | "dp" | "rf" | "dp_g"
   | "fwar" | "err_runs" | "range_runs" | "dp_runs";
 
+/** Regular-season totals, or the postseason's. */
+export type BaseballStatType = "regular" | "playoff";
+
 export interface BattingLeaderboardParams {
   league_year_id: number;
+  stat_type?: BaseballStatType;
   league_level?: number;
   team_id?: number;
   org_id?: number;
@@ -254,6 +350,7 @@ export interface BattingLeaderboardParams {
 
 export interface PitchingLeaderboardParams {
   league_year_id: number;
+  stat_type?: BaseballStatType;
   league_level?: number;
   team_id?: number;
   org_id?: number;
@@ -267,6 +364,7 @@ export interface PitchingLeaderboardParams {
 
 export interface FieldingLeaderboardParams {
   league_year_id: number;
+  stat_type?: BaseballStatType;
   league_level?: number;
   team_id?: number;
   sort?: FieldingSortField;
@@ -461,6 +559,8 @@ export interface FieldingLeadersResponse {
 export interface TeamStatsParams {
   league_year_id: number;
   league_level?: number;
+  /** Older servers ignore it and answer with the regular season. */
+  stat_type?: BaseballStatType;
 }
 
 export interface TeamBattingRow {
@@ -653,6 +753,211 @@ export interface PlayerStatsResponse {
   fielding: PlayerFieldingSeason[];
   gamelog_batting?: PlayerGamelogBatting[];
   gamelog_pitching?: PlayerGamelogPitching[];
+  /** Postseason totals, in the same row shapes. Absent on older servers. */
+  postseason?: {
+    batting: PlayerStatsSeason[];
+    pitching: PlayerPitchingSeason[];
+    fielding: PlayerFieldingSeason[];
+  };
+  // Awards (additive — present on newer backends; see Awards Models below)
+  awards?: PlayerAward[];
+  award_summary?: Record<string, AwardSummaryEntry>;
+  total_awards?: number;
+}
+
+// ═══════════════════════════════════════════════
+// Awards Models
+// Trophies (MVP, Cy Young, Silver Slugger, …) plus All-Star selections.
+// Awards persist across seasons — one row per win, newest season first.
+// ═══════════════════════════════════════════════
+
+/**
+ * Award grouping. "selection" is All-Star; "championship" is a team honour
+ * (pennant, World Series) given to every rostered player; the rest are trophies.
+ */
+export type AwardCategory =
+  | "major"
+  | "pitching"
+  | "batting"
+  | "fielding"
+  | "championship"
+  | "selection";
+
+export interface PlayerAward {
+  award_id: number;
+  award_code: string;
+  award_name: string;
+  category: AwardCategory | string;
+  league_year_id: number;
+  league_level: number;
+  sub_league: "AL" | "NL" | null;
+  /** Set only for per-position awards (Silver Slugger, Gold Glove); null otherwise. */
+  position_code: string | null;
+  team_id: number;
+  team_abbrev: string;
+  rank: number;
+  is_winner: boolean;
+  vote_points: number | null;
+  /** 0–1, may be null. */
+  vote_share: number | null;
+}
+
+/** One entry in award_summary, keyed by award_code. Career win count. */
+export interface AwardSummaryEntry {
+  name: string;
+  wins: number;
+}
+
+/** Standalone GET /awards/player/<id> — career awards for one player. */
+export interface PlayerAwardsResponse {
+  player_id: number;
+  /** Same award objects, newest season first. */
+  awards: PlayerAward[];
+  summary: Record<string, AwardSummaryEntry>;
+  total_wins: number;
+}
+
+// ── Awards History (GET /awards/history) ─────────────────────
+
+/** Which bucket of a history season holds an award. */
+export type AwardKind = "individual" | "championship" | "selection";
+
+/** One award in the catalog (GET /awards/types; `kind` only on /awards/history). */
+export interface AwardType {
+  code: string;
+  name: string;
+  category: AwardCategory | string;
+  kind?: AwardKind;
+  ptype_scope: "any" | "pitcher" | "hitter" | string;
+  has_league_split: boolean;
+  is_per_position: boolean;
+  allows_multiple: boolean;
+  sort_order: number;
+  description?: string | null;
+}
+
+/** Team snapshot at award time. */
+export interface AwardTeam {
+  team_id: number;
+  team_abbrev: string;
+  team_city?: string | null;
+  team_name?: string | null;
+  color_one?: string | null;
+  color_two?: string | null;
+}
+
+export interface AwardHistoryPlayer {
+  player_id: number;
+  name: string;
+  first_name?: string;
+  last_name?: string;
+  ptype?: "Pitcher" | "Position" | string;
+}
+
+export interface AwardHistoryWinner extends AwardHistoryPlayer {
+  award_id: number;
+  sub_league: "AL" | "NL" | null;
+  position_code: string | null;
+  rank: number;
+  is_winner: boolean;
+  vote_points: number | null;
+  vote_share: number | null;
+  /** Null for a hand-entered award on a player with no active contract. */
+  team: AwardTeam | null;
+}
+
+export interface AwardHistoryChampion {
+  sub_league: "AL" | "NL" | null;
+  roster_size: number;
+  /** Winner's side, e.g. "4-2". Null for a title entered by hand. */
+  series_result: string | null;
+  team: AwardTeam;
+  opponent: AwardTeam | null;
+  /** Only with ?include_rosters=1. */
+  players?: AwardHistoryPlayer[];
+}
+
+export interface AwardHistorySelectionBucket {
+  count: number;
+  /** Only with ?include_selections=1. */
+  players?: (AwardHistoryPlayer & { team?: AwardTeam | null })[];
+}
+
+export interface AwardHistorySeason {
+  league_year_id: number;
+  league_year: number;
+  /** Keyed by award_code. Key order is alphabetical — iterate award_types instead. */
+  individual: Record<string, AwardHistoryWinner[]>;
+  championships: Record<string, AwardHistoryChampion[]>;
+  /** award_code → "AL" | "NL" | "ALL" → bucket. */
+  selections: Record<string, Record<string, AwardHistorySelectionBucket>>;
+}
+
+export interface AwardLeaderPlayer extends AwardHistoryPlayer {
+  trophies: number;
+  selections: number;
+  awards: Record<string, { wins: number; years: number[] }>;
+}
+
+export interface AwardLeaderTeam extends AwardTeam {
+  titles: Record<string, { count: number; years: number[] }>;
+}
+
+export interface AwardsHistoryResponse {
+  league_level: number;
+  /** Display order (sort_order). */
+  award_types: AwardType[];
+  /** Newest season first. */
+  seasons: AwardHistorySeason[];
+  leaders: {
+    players: AwardLeaderPlayer[];
+    teams: AwardLeaderTeam[];
+  };
+}
+
+/** The artwork to draw for the crown: one version per season. */
+export interface ChampionCrownImage {
+  /** The season this version was made for; an earlier one until the new champion's is uploaded. */
+  league_year_id: number;
+  league_year: number;
+  version: string;
+  /** Relative to the baseball API base. */
+  path: string;
+}
+
+/** The reigning World Series champions' crown. */
+export interface ChampionCrown {
+  league_year_id: number;
+  league_year: number;
+  org_id: number;
+  team_id: number;
+  team_abbrev: string | null;
+  team_city: string | null;
+  team_name: string | null;
+  /** The champion club's choice to show the crown on its players. */
+  enabled: boolean;
+  image: ChampionCrownImage | null;
+  /** Players who earned the ring and are still on the club's MLB roster. */
+  player_ids: number[];
+}
+
+export interface ChampionCrownResponse {
+  /** False until the league server has the crown set up. */
+  installed: boolean;
+  crown: ChampionCrown | null;
+}
+
+export interface AwardsHistoryParams {
+  league_level?: number;
+  /** Comma list, e.g. "mvp,cy_young". */
+  award_code?: string;
+  from_year?: number;
+  to_year?: number;
+  include_finalists?: boolean;
+  include_rosters?: boolean;
+  include_selections?: boolean;
+  /** 0 = no cap (default 25). */
+  leaders_limit?: number;
 }
 
 // ═══════════════════════════════════════════════
@@ -839,14 +1144,19 @@ export interface PitchingSplitRow {
 
 export interface PlayerSplitsResponse {
   batting_home_away: {
-    home: BattingSplitRow;
-    away: BattingSplitRow;
+    home?: BattingSplitRow;
+    away?: BattingSplitRow;
   };
   batting_vs_opponent: BattingVsOpponentRow[];
   pitching_home_away: {
-    home: PitchingSplitRow;
-    away: PitchingSplitRow;
+    home?: PitchingSplitRow;
+    away?: PitchingSplitRow;
   };
+  /** By month (13 is the postseason). Absent on older servers. */
+  batting_by_month?: (BattingSplitRow & { month: number; label: string })[];
+  pitching_by_month?: (PitchingSplitRow & { month: number; label: string })[];
+  /** Absent on older servers. */
+  pitching_vs_opponent?: (PitchingSplitRow & { opponent: string })[];
 }
 
 // ═══════════════════════════════════════════════
@@ -873,6 +1183,12 @@ export interface InjuryReportItem {
   weeks_remaining: number;
   weeks_assigned: number;
   status: string;
+  ptype?: "Pitcher" | "Position" | null;
+  source?: "pregame" | "ingame";
+  /** Rating multipliers while he is hurt: { contact: 0.7 } is 30% off. */
+  effects?: Record<string, number>;
+  /** The season he was hurt in; an injury can carry into the next one. */
+  league_year_id?: number | null;
 }
 
 export interface InjuryReportResponse {
@@ -883,7 +1199,13 @@ export interface InjuryReportResponse {
 export interface InjuryHistoryParams {
   league_year_id?: number;
   player_id?: number;
+  // Where the player is now, not where he was hurt.
   org_id?: number;
+  team_id?: number;
+  level?: number;
+  level_min?: number;
+  level_max?: number;
+  status?: "active" | "healed";
   page?: number;
   page_size?: number;
 }
@@ -901,6 +1223,9 @@ export interface InjuryHistoryItem {
   weeks_assigned: number;
   weeks_remaining: number;
   created_at: string;
+  team_id?: number | null;
+  org_id?: number | null;
+  ptype?: "Pitcher" | "Position" | null;
   // Unified injury fields (present on newer endpoints)
   injury_type_id?: number;
   source?: "pregame" | "ingame";
@@ -915,7 +1240,11 @@ export interface InjuryHistoryItem {
 
 export interface InjuryHistoryResponse {
   events: InjuryHistoryItem[];
+  /** Every event matching the filters, not only this page's. */
   total: number;
+  /** Present only when the API served one page; older builds send everything. */
+  page?: number;
+  page_size?: number;
 }
 
 // ═══════════════════════════════════════════════
@@ -1015,4 +1344,215 @@ export interface PositionUsageRow {
 export interface PositionUsageResponse {
   positions: PositionUsageRow[];
   total: number;
+}
+
+// ═══════════════════════════════════════════════
+// Statistics page views (GET stats/leaders, club, splits, highs, qualifying, rankings)
+// ═══════════════════════════════════════════════
+
+/** What every one of these views is asked for. */
+export interface StatViewParams {
+  league_year_id: number;
+  league_level: number;
+  stat_type?: BaseballStatType;
+}
+
+/** A batting line worked out by the server: sums and rates. */
+export interface StatBattingLine {
+  g: number;
+  pa: number;
+  ab: number;
+  r: number;
+  h: number;
+  "2b": number;
+  "3b": number;
+  hr: number;
+  rbi: number;
+  bb: number;
+  so: number;
+  sb: number;
+  cs: number;
+  hbp: number;
+  tb: number;
+  avg: string;
+  obp: string;
+  slg: string;
+  ops: string;
+  iso: string;
+  bb_pct: string;
+  k_pct: string;
+}
+
+export interface StatPitchingLine {
+  g: number;
+  gs: number;
+  w: number;
+  l: number;
+  sv: number;
+  ip: string;
+  /** Outs recorded: innings as a number that sorts. */
+  ipo: number;
+  h: number;
+  r: number;
+  er: number;
+  bb: number;
+  so: number;
+  hr: number;
+  era: string;
+  whip: string;
+  k9: string;
+  bb9: string;
+  hr9: string;
+  k_bb: string;
+}
+
+export type StatLine = StatBattingLine | StatPitchingLine;
+
+export interface StatLeaderEntry {
+  player_id: number;
+  name: string;
+  team_id: number;
+  team_abbrev: string;
+  value: string | number;
+}
+
+export interface StatLeaderCategory {
+  key: string;
+  label: string;
+  category: "batting" | "pitching";
+  /** A rate: only players with qualifying playing time are listed. */
+  qualified: boolean;
+  rows: StatLeaderEntry[];
+}
+
+export interface StatQualifying {
+  team_games: number;
+  min_pa: number;
+  min_ip: number;
+  min_inn: number;
+}
+
+export interface StatLeadersResponse {
+  league_level: number;
+  stat_type: BaseballStatType;
+  qualifying: StatQualifying;
+  categories: StatLeaderCategory[];
+}
+
+/** A club player's line with where each number stands in the league. */
+export type StatClubPlayer = StatLine & {
+  player_id: number;
+  team_id: number;
+  name: string;
+  team_abbrev: string;
+  /** False for a player with too little playing time to be in the pool. */
+  in_pool: boolean;
+  /** 0-100 by stat key: the share of the pool he is at least as good as. */
+  percentiles: Record<string, number>;
+  /** 1 is best, by stat key. */
+  ranks: Record<string, number>;
+};
+
+export interface StatClubResponse {
+  category: "batting" | "pitching";
+  team_id: number;
+  league_level: number;
+  stat_type: BaseballStatType;
+  team_games: number;
+  /** Plate appearances (batting) or innings (pitching) to be in the pool. */
+  pool_minimum: number;
+  pool: number;
+  stats: { key: string; lower_is_better: boolean }[];
+  league: StatLine;
+  players: StatClubPlayer[];
+}
+
+export type StatSplitBy = "month" | "opponent";
+
+export interface StatSplitParams extends StatViewParams {
+  category: "batting" | "pitching";
+  by: StatSplitBy;
+  /** A month number or an opponent's team id: list its players. */
+  slice?: number;
+  team_id?: number;
+  minimum?: number;
+  sort?: string;
+  limit?: number;
+}
+
+/** A month or an opponent (no slice asked), or a player in one (slice asked). */
+export type StatSplitRow = StatLine & {
+  key?: number;
+  label?: string;
+  player_id?: number;
+  team_id?: number;
+  name?: string;
+  team_abbrev?: string;
+};
+
+export interface StatSplitResponse {
+  category: "batting" | "pitching";
+  by: StatSplitBy;
+  slice: number | null;
+  team_id: number | null;
+  rows: StatSplitRow[];
+}
+
+export interface StatHighRow {
+  /** Null for a team's total. */
+  player_id: number | null;
+  team_id: number;
+  name: string;
+  team_abbrev: string;
+  opp_abbrev: string;
+  game_id: number;
+  week: number;
+  subweek: string;
+  value: number;
+  /** Runs the other team scored, for a team's total. */
+  against?: number;
+}
+
+export interface StatHighsResponse {
+  league_level: number;
+  team_id: number | null;
+  categories: { key: string; label: string; rows: StatHighRow[] }[];
+}
+
+export interface StatTeamRanking {
+  team_id: number;
+  team_abbrev?: string;
+  conference?: string | null;
+  division?: string | null;
+  wins?: number;
+  losses?: number;
+  elo?: number;
+  elo_rank?: number;
+  /** Change in Elo over the latest games. */
+  elo_trend?: number;
+  rpi?: number;
+  rpi_rank?: number;
+  /** Strength of schedule: opponents' winning percentage. */
+  sos?: number;
+  runs_scored?: number;
+  runs_allowed?: number;
+  run_diff?: number;
+  r_per_g?: number;
+  ra_per_g?: number;
+  pyth_pct?: number;
+  expected_wins?: number;
+  expected_losses?: number;
+  /** Wins above the record its runs would expect. */
+  luck?: number;
+  power?: number;
+  power_rank?: number;
+  /** Winning percentage over the latest weeks. */
+  recent_pct?: number;
+}
+
+export interface StatRankingsResponse {
+  league_level: number;
+  recent_weeks: number;
+  power_weights: Record<string, number>;
+  teams: StatTeamRanking[];
 }
