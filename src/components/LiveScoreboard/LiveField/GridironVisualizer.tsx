@@ -22,7 +22,9 @@ export interface VisualizerProps {
   homeID: number;
   awayID: number;
   yards?: number;
+  distance?: number;
   isHomeOffense?: boolean;
+  isTouchdown?: boolean;
   selectedLeague: League;
 }
 
@@ -69,7 +71,9 @@ export const GridironVisualizer: React.FC<VisualizerProps> = ({
   homeName,
   awayName,
   yards = 0,
+  distance = 0,
   isHomeOffense = false,
+  isTouchdown = false,
   homeID,
   awayID,
   selectedLeague,
@@ -231,19 +235,48 @@ export const GridironVisualizer: React.FC<VisualizerProps> = ({
   ]);
 
   const badgeConfig = getBadgeConfig(resultCategory);
+  const dir = isHomeOffense ? -1 : 1;
+  const losPct = mapToField(Math.max(0, Math.min(100, ballX)));
+  const firstDownYard = Math.max(0, Math.min(100, ballX + distance * dir));
+  const showFirstDown = distance > 0 && firstDownYard > 0 && firstDownYard < 100;
+  const firstDownPct = mapToField(firstDownYard);
 
   return (
     <div className="relative w-full aspect-[2/1] bg-green-700 border-x-8 border-white shadow-2xl rounded-sm overflow-hidden flex items-center">
+      {isTouchdown && (
+        <div className="absolute inset-0 bg-yellow-500/25 z-40 flex items-center justify-center pointer-events-none">
+          <div className="bg-yellow-500 text-black font-black text-2xl sm:text-4xl px-6 py-2 rounded shadow-2xl uppercase tracking-[0.25em] border-2 border-white animate-bounce">
+            TOUCHDOWN!
+          </div>
+        </div>
+      )}
+
       {/* Away End Zone */}
-      <div className="absolute left-0 h-full w-[10%] bg-green-900 flex items-center justify-center z-10 border-r-4 border-white">
-        <span className="text-white font-black text-2xl -rotate-90 whitespace-nowrap uppercase tracking-widest opacity-80">
+      <div className="absolute left-0 h-full w-[10%] bg-green-900 flex items-center justify-center z-10 border-r-4 border-white overflow-hidden">
+        {awayID > 0 && (
+          <div className="absolute inset-0 flex items-center justify-center opacity-20 pointer-events-none scale-125">
+            <Logo
+              url={getLogo(selectedLeague, awayID, currentUser?.IsRetro)}
+              label=""
+            />
+          </div>
+        )}
+        <span className="relative text-white font-black text-2xl -rotate-90 whitespace-nowrap uppercase tracking-widest opacity-85">
           {awayName || "AWAY"}
         </span>
       </div>
 
       {/* Home End Zone */}
-      <div className="absolute right-0 h-full w-[10%] bg-green-900 flex items-center justify-center z-10 border-l-4 border-white">
-        <span className="text-white font-black text-2xl rotate-90 whitespace-nowrap uppercase tracking-widest opacity-80">
+      <div className="absolute right-0 h-full w-[10%] bg-green-900 flex items-center justify-center z-10 border-l-4 border-white overflow-hidden">
+        {homeID > 0 && (
+          <div className="absolute inset-0 flex items-center justify-center opacity-20 pointer-events-none scale-125">
+            <Logo
+              url={getLogo(selectedLeague, homeID, currentUser?.IsRetro)}
+              label=""
+            />
+          </div>
+        )}
+        <span className="relative text-white font-black text-2xl rotate-90 whitespace-nowrap uppercase tracking-widest opacity-85">
           {homeName || "HOME"}
         </span>
       </div>
@@ -262,14 +295,31 @@ export const GridironVisualizer: React.FC<VisualizerProps> = ({
                 className={`${isGoalLine ? "w-[6px] bg-white" : "w-px bg-white/40"} h-full`}
               />
               {!isGoalLine && (
-                <div className="absolute top-2 text-[10px] text-white font-mono font-bold">
-                  {yardValue}
-                </div>
+                <>
+                  <div className="absolute top-2 text-[10px] text-white font-mono font-bold">
+                    {yardValue}
+                  </div>
+                  <div className="absolute bottom-2 text-[10px] text-white font-mono font-bold">
+                    {yardValue}
+                  </div>
+                </>
               )}
             </div>
           );
         })}
       </div>
+
+      {/* Line of Scrimmage (Blue) & First Down Marker (Yellow) */}
+      <div
+        className="absolute inset-y-0 w-[3px] bg-blue-500/85 z-10 shadow-[0_0_8px_rgba(59,130,246,0.8)] transition-all duration-300"
+        style={{ left: `${losPct}%` }}
+      />
+      {showFirstDown && (
+        <div
+          className="absolute inset-y-0 w-[3px] bg-yellow-400/90 z-10 shadow-[0_0_8px_rgba(250,204,21,0.8)] transition-all duration-300"
+          style={{ left: `${firstDownPct}%` }}
+        />
+      )}
 
       {/* Midfield Hash Marks */}
       <div className="absolute top-1/3 left-[10%] right-[10%] h-px bg-white/30" />
@@ -294,7 +344,27 @@ export const GridironVisualizer: React.FC<VisualizerProps> = ({
         initial={{ left: `${mapToField(ballX)}%`, top: "50%", scale: 1 }}
         style={{ x: "-50%", y: "-50%" }}
       >
-        <div className="w-6 h-4 bg-amber-900 rounded-full border-2 border-black shadow-sm" />
+        {/* SVG Football with laces */}
+        <svg
+          width="28"
+          height="18"
+          viewBox="0 0 28 18"
+          className="drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]"
+        >
+          <ellipse
+            cx="14"
+            cy="9"
+            rx="12"
+            ry="7"
+            fill="#8B4513"
+            stroke="#2a1405"
+            strokeWidth="1.5"
+          />
+          <line x1="9" y1="9" x2="19" y2="9" stroke="#ffffff" strokeWidth="1.2" />
+          <line x1="11" y1="6.8" x2="11" y2="11.2" stroke="#ffffff" strokeWidth="1" />
+          <line x1="14" y1="6.5" x2="14" y2="11.5" stroke="#ffffff" strokeWidth="1" />
+          <line x1="17" y1="6.8" x2="17" y2="11.2" stroke="#ffffff" strokeWidth="1" />
+        </svg>
 
         <motion.div
           className="absolute flex items-center justify-center pointer-events-none w-40"

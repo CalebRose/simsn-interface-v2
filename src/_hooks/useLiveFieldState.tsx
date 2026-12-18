@@ -142,6 +142,8 @@ export const useLiveFieldState = (league: League): UseLiveFieldStateReturn => {
   const fetchedRef = useRef<Set<number>>(new Set());
   /** How many plays were shown last tick — for touchdown detection. */
   const prevShownCountsRef = useRef<Record<number, number>>({});
+  /** Estimated (serverTime - clientTime) in ms to compensate for client clock skew. */
+  const clockOffsetRef = useRef<number>(0);
 
   // ── Reset on league change ──
   useEffect(() => {
@@ -172,23 +174,56 @@ export const useLiveFieldState = (league: League): UseLiveFieldStateReturn => {
     return () => unsubscribe();
   }, [gamesCol]);
 
-  // Fetch for all play by plays on mount
+  // Fetch for all play by plays on mount / when timestamp or unrevealed games update
   useEffect(() => {
     const isCFB = leagueSlug === "cfb";
-    const url = `${fbaUrl}games/plays/bulk/${leagueSlug}?isCollege=${isCFB}&season=${cfb_Timestamp?.CollegeSeasonID}&week=${cfb_Timestamp?.CollegeWeek}&is_spring_game=${cfb_Timestamp?.CFBSpringGames}`;
+    const seasonID = isCFB
+      ? cfb_Timestamp?.CollegeSeasonID
+      : cfb_Timestamp?.NFLSeasonID;
+    const weekID = isCFB
+      ? cfb_Timestamp?.CollegeWeek
+      : cfb_Timestamp?.NFLWeek;
+    const isPreseason = isCFB
+      ? (cfb_Timestamp?.CFBSpringGames ?? false)
+      : (cfb_Timestamp?.NFLPreseason ?? false);
+
+    if (!seasonID || weekID === undefined || weekID === null) return;
+
+    // Skip if all active rawGames already have plays loaded
+    const needsFetch =
+      rawGames.length === 0
+        ? Object.keys(playsRef.current).length === 0
+        : rawGames.some((g) => !playsRef.current[Number(g.id)]);
+    if (!needsFetch) return;
+
+    const url = `${fbaUrl}games/plays/bulk/${leagueSlug}?isCollege=${isCFB}&season=${seasonID}&week=${weekID}&is_spring_game=${isPreseason}`;
     fetch(url)
-      .then((res) => (res.ok ? res.json() : []))
+      .then((res) => {
+        const dateHdr = res.headers.get("date");
+        if (dateHdr) {
+          const serverMs = new Date(dateHdr).getTime();
+          if (!isNaN(serverMs)) {
+            clockOffsetRef.current = serverMs - Date.now();
+          }
+        }
+        return res.ok ? res.json() : null;
+      })
       .then((plays: any) => {
-        playsRef.current = plays.Plays;
-      });
-  }, [cfb_Timestamp, leagueSlug]);
+        if (plays?.Plays) {
+          playsRef.current = plays.Plays;
+        }
+      })
+      .catch((err) =>
+        console.error("useLiveFieldState: failed to fetch bulk plays:", err),
+      );
+  }, [cfb_Timestamp, leagueSlug, rawGames]);
 
   // ── 250 ms tick loop: compute visible plays via StreamStartTime math ──
   useEffect(() => {
     if (rawGames.length === 0) return;
 
     const interval = setInterval(() => {
-      const now = Date.now();
+      const now = Date.now() + clockOffsetRef.current;
       const newStates: Record<number, LiveGameState> = {};
       const newShownPlays: Record<number, LivePlayDoc[]> = {};
       const newTouchdownFlash: number[] = [];
