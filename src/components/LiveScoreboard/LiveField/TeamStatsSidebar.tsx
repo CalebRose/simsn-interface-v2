@@ -1,8 +1,10 @@
 import React from 'react';
+import { LiveFootballTeamStats } from '../scoreboardUtils';
 
 interface TeamStatsSidebarProps {
   title: string;
   teamName: string;
+  liveStats?: LiveFootballTeamStats | null;
   stats: {
     isOffense: boolean;
     formation: string;
@@ -12,7 +14,7 @@ interface TeamStatsSidebarProps {
   } | null;
 }
 
-export const TeamStatsSidebar: React.FC<TeamStatsSidebarProps> = ({ title, teamName, stats }) => {
+export const TeamStatsSidebar: React.FC<TeamStatsSidebarProps> = ({ title, teamName, stats, liveStats }) => {
   return (
     <div className="bg-(--bg-secondary) p-4 rounded border border-white/10 h-full flex flex-col justify-between text-left">
       <div>
@@ -53,6 +55,42 @@ export const TeamStatsSidebar: React.FC<TeamStatsSidebarProps> = ({ title, teamN
           <div className="text-gray-500 italic text-xs mt-4">Awaiting strategy data...</div>
         )}
       </div>
+
+      {liveStats && (
+        <div className="mt-4 pt-3 border-t border-white/10 space-y-1.5 text-[1.15vh]">
+          <div className="text-(--text-muted) text-[1vh] uppercase font-bold tracking-widest mb-1.5">
+            Live Team Stats
+          </div>
+          <div className="flex justify-between">
+            <span className="text-(--text-muted)">Total Yards</span>
+            <span className="font-mono font-bold text-white">{liveStats.totalYards}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-(--text-muted)">Pass / Rush</span>
+            <span className="font-mono font-bold text-white">
+              {liveStats.passingYards} / {liveStats.rushingYards}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-(--text-muted)">Comp / Att</span>
+            <span className="font-mono font-bold text-white">
+              {liveStats.completions}/{liveStats.attempts}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-(--text-muted)">1st Downs</span>
+            <span className="font-mono font-bold text-white">{liveStats.firstDowns}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-(--text-muted)">Turnovers</span>
+            <span className="font-mono font-bold text-white">{liveStats.turnovers}</span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-(--text-muted)">Sacks Taken</span>
+            <span className="font-mono font-bold text-white">{liveStats.sacks}</span>
+          </div>
+        </div>
+      )}
 
       {stats && stats.isOffense && stats.yards !== undefined && (
         <div className="bg-black/30 p-2.5 rounded border border-white/5 mt-auto">

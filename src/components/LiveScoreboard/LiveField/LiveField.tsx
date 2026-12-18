@@ -13,6 +13,9 @@ import { GridironVisualizer } from "./GridironVisualizer";
 import { useSimFBAStore } from "../../../context/SimFBAContext";
 import { Logo } from "../../../_design/Logo";
 import { getLogo } from "../../../_utility/getLogo";
+import { useResponsive } from "../../../_hooks/useMobile";
+import { Text } from "../../../_design/Typography";
+import { computeLiveFootballStats } from "../scoreboardUtils";
 
 // --- HELPERS ---
 const getPeriodName = (p: number) => {
@@ -102,7 +105,7 @@ const parseBallX = (yardLineRaw: any, homeTeamId: any, awayTeamId: any) => {
 
 // --- SUB-COMPONENTS ---
 const GameMiniList = React.memo(
-  ({ title, games, color, onSelect, broadcastState }: any) => (
+  ({ title, games, color, onSelect, broadcastState, userTeamID }: any) => (
     <div className="flex flex-col h-full min-h-0 py-2">
       <h3
         className={`text-[1.8vh] font-black text-white mb-4 uppercase tracking-[0.2em] border-l-4 ${color} pl-3 text-left shrink-0`}
@@ -113,23 +116,76 @@ const GameMiniList = React.memo(
         </span>
       </h3>
       <div className="flex-1 min-h-0 overflow-y-auto pr-2 space-y-3 custom-scrollbar pb-4">
-        {games.map((game: any) => (
-          <button
-            key={game.GameID}
-            disabled={broadcastState !== "BROADCASTING" && title !== "Results"}
-            onClick={() => onSelect(game.GameID)}
-            className="w-full bg-(--bg-secondary) border border-(--border-primary) rounded p-3 shadow-sm hover:border-(--text-muted) hover:bg-white/5 transition-all text-left"
-          >
-            <div className="text-[1.4vh] font-black text-(--text-primary)">
-              {game.AwayTeam} @ {game.HomeTeam}
-            </div>
-            {(game.GameComplete || game.IsRevealed) && (
-              <div className="text-[1.6vh] font-mono font-bold text-(--accent-success)">
-                {game.AwayTeamScore} - {game.HomeTeamScore}
-              </div>
-            )}
-          </button>
-        ))}
+        {games.length === 0 ? (
+          <p className="text-tiny text-(--text-muted) italic text-left opacity-40 px-3">
+            No games found.
+          </p>
+        ) : (
+          games.map((game: any) => {
+            const isMyTeam =
+              userTeamID &&
+              (game.HomeTeamID === userTeamID ||
+                game.AwayTeamID === userTeamID);
+            const isComplete = game.GameComplete || game.IsRevealed || false;
+            const period = game.Quarter || game.Period || 0;
+            return (
+              <button
+                key={game.GameID}
+                disabled={
+                  broadcastState !== "BROADCASTING" && title !== "Results"
+                }
+                onClick={() => onSelect(game.GameID)}
+                className={`w-full bg-(--bg-secondary) border ${isMyTeam ? "border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.15)]" : "border-(--border-primary)"} rounded p-3 shadow-sm hover:border-(--text-muted) hover:bg-white/5 transition-all text-left cursor-pointer shrink-0`}
+              >
+                <div className="flex justify-between text-[1vh] font-bold text-(--text-muted) mb-1 uppercase">
+                  <div className="flex items-center gap-2">
+                    <span>
+                      {isComplete
+                        ? "FINAL"
+                        : period > 0
+                          ? getPeriodName(period)
+                          : "SCHEDULED"}
+                    </span>
+                    {isMyTeam && (
+                      <span className="bg-yellow-500/20 text-yellow-500 px-1 rounded">
+                        MY TEAM
+                      </span>
+                    )}
+                  </div>
+                  <span>ID: {game.GameID}</span>
+                </div>
+                <div className="text-[1.4vh] font-black text-(--text-primary)">
+                  <span
+                    className={
+                      userTeamID && game.AwayTeamID === userTeamID
+                        ? "text-yellow-400"
+                        : ""
+                    }
+                  >
+                    {game.AwayTeam}
+                  </span>{" "}
+                  <span className="text-(--text-muted) font-normal text-[1vh]">
+                    @
+                  </span>{" "}
+                  <span
+                    className={
+                      userTeamID && game.HomeTeamID === userTeamID
+                        ? "text-yellow-400"
+                        : ""
+                    }
+                  >
+                    {game.HomeTeam}
+                  </span>
+                </div>
+                {isComplete && (
+                  <div className="mt-1 text-right text-[1.6vh] font-mono font-bold text-(--accent-success)">
+                    {game.AwayTeamScore} - {game.HomeTeamScore}
+                  </div>
+                )}
+              </button>
+            );
+          })
+        )}
       </div>
     </div>
   ),
@@ -139,7 +195,7 @@ const GameMiniList = React.memo(
 const LiveField = () => {
   const { isModerator, currentUser } = useAuthStore();
   const { ts, selectedLeague, setSelectedLeague } = useLeagueStore();
-  const { cfb_Timestamp } = useSimFBAStore();
+  const { cfb_Timestamp, cfbTeamMap, proTeamMap } = useSimFBAStore();
   const {
     liveGameStates,
     shownPlays,
@@ -155,10 +211,14 @@ const LiveField = () => {
   const [broadcastState, setBroadcastState] = useState<
     "IDLE" | "GENERATING" | "BROADCASTING"
   >("IDLE");
+  const effectiveBroadcastState =
+    isFirebaseMode && !isSpoofing ? ("BROADCASTING" as const) : broadcastState;
 
   const bulkPlaysRef = useRef<Record<number, any[]>>({});
   const currentPlaysRef = useRef<Record<number, any[]>>({});
   const gameCooldowns = useRef<Record<number, number>>({});
+
+  const { isMobile } = useResponsive();
 
   const chlTs = ts as any;
   const rawSeasonID = useMemo(() => {
@@ -167,11 +227,22 @@ const LiveField = () => {
       : chlTs?.NFLSeasonID;
   }, [chlTs, selectedLeague]);
 
+  const currentSeason = useMemo(() => {
+    if (rawSeasonID && rawSeasonID < 100) return 2020 + rawSeasonID;
+    return rawSeasonID || 2026;
+  }, [rawSeasonID]);
+
   const currentWeek = useMemo(() => {
     return selectedLeague === SimCFB
       ? (chlTs?.CollegeWeek ?? 0)
       : (chlTs?.NFLWeek ?? 0);
   }, [chlTs, selectedLeague]);
+
+  const userTeamID = useMemo(() => {
+    return selectedLeague === SimCFB
+      ? currentUser?.teamId
+      : currentUser?.NFLTeamID;
+  }, [selectedLeague, currentUser]);
 
   const isCFB = useMemo(() => selectedLeague === SimCFB, [selectedLeague]);
 
@@ -220,15 +291,61 @@ const LiveField = () => {
 
       if (playsRes.ok) {
         const playData = await playsRes.json();
+        const rawPlays: Record<number, any[]> = playData.Plays || playData || {};
+        bulkPlaysRef.current = rawPlays;
 
-        bulkPlaysRef.current = playData.Plays || playData || {};
+        const seeded: Record<number, any> = {};
+        Object.keys(rawPlays).forEach((idStr) => {
+          const gid = Number(idStr);
+          const list = rawPlays[gid];
+          if (!Array.isArray(list) || list.length === 0) return;
 
-        Object.keys(bulkPlaysRef.current).forEach((id) => {
-          if (Array.isArray(bulkPlaysRef.current[Number(id)])) {
-            bulkPlaysRef.current[Number(id)].reverse();
+          const firstPlay = list[0];
+          const playWeek = firstPlay?.Week ?? firstPlay?.WeekID;
+          if (playWeek !== undefined && currentWeek && Number(playWeek) !== Number(currentWeek)) {
+            return;
           }
+          const existing = games[gid];
+          const homeId = existing?.HomeTeamID ?? firstPlay.HomeTeamID ?? 0;
+          const awayId = existing?.AwayTeamID ?? firstPlay.AwayTeamID ?? 0;
+          const teamMap = isCFB ? cfbTeamMap : proTeamMap;
+          const homeObj = teamMap?.[homeId] as any;
+          const awayObj = teamMap?.[awayId] as any;
+          seeded[gid] = {
+            ...(existing || {}),
+            GameID: gid,
+            HomeTeamID: homeId,
+            AwayTeamID: awayId,
+            HomeTeam:
+              existing?.HomeTeam ??
+              firstPlay.HomeTeam ??
+              homeObj?.TeamAbbr ??
+              homeObj?.TeamName ??
+              `HOME ${homeId || gid}`,
+            AwayTeam:
+              existing?.AwayTeam ??
+              firstPlay.AwayTeam ??
+              awayObj?.TeamAbbr ??
+              awayObj?.TeamName ??
+              `AWAY ${awayId || gid}`,
+            HomeTeamScore: 0,
+            AwayTeamScore: 0,
+            Period: 1,
+            Quarter: 1,
+            TimeOnClock: "15:00",
+            GameComplete: false,
+            IsRevealed: false,
+            Zone: "50",
+            Possession: firstPlay.Possession ?? null,
+            Down: firstPlay.Down ?? 1,
+            Distance: firstPlay.Distance ?? 10,
+          };
+          list.reverse();
+          currentPlaysRef.current[gid] = [];
+          gameCooldowns.current[gid] = 0;
         });
 
+        setGames(seeded);
         setIsSpoofing(true);
         setBroadcastState("BROADCASTING");
       } else {
@@ -457,42 +574,71 @@ const LiveField = () => {
             </button>
           </div>
         )}
-        <div className="flex gap-4 shrink-0">
-          <ButtonGrid>
-            <PillButton
-              isSelected={selectedLeague === SimCFB}
-              onClick={() => setSelectedLeague(SimCFB)}
-            >
-              CFB
-            </PillButton>
-            <PillButton
-              isSelected={selectedLeague === SimNFL}
-              onClick={() => setSelectedLeague(SimNFL)}
-            >
-              NFL
-            </PillButton>
-          </ButtonGrid>
+        <div className="flex justify-between items-center mb-2 shrink-0">
+          <h1 className="text-[1.4vh] sm:text-[2.5vh] font-black text-white uppercase tracking-[0.4em] flex items-center gap-3">
+            Live Field Hub{" "}
+            <span className="text-(--text-muted) text-[1.1vh] sm:text-[1.5vh] tracking-widest ml-2">
+              {currentSeason} - Week {currentWeek}
+            </span>
+          </h1>
+          <div className="flex gap-4 shrink-0">
+            <ButtonGrid>
+              <PillButton
+                isSelected={selectedLeague === SimCFB}
+                onClick={() => setSelectedLeague(SimCFB)}
+              >
+                CFB
+              </PillButton>
+              <PillButton
+                isSelected={selectedLeague === SimNFL}
+                onClick={() => setSelectedLeague(SimNFL)}
+              >
+                NFL
+              </PillButton>
+            </ButtonGrid>
+          </div>
         </div>
 
-        <div className="grid grid-cols-12 gap-4 flex-1 min-h-0 mt-4">
-          <div className="col-span-2 border-r border-white/10 flex flex-col min-h-0">
-            <GameMiniList
-              title="Upcoming"
-              games={upcomingGames}
-              color="border-blue-500"
-              onSelect={setSelectedGameId}
-              broadcastState={broadcastState}
-            />
-          </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-0 mt-4">
+          {!isMobile && (
+            <div className="lg:col-span-2 border-r border-white/10 pr-2 flex flex-col min-h-0">
+              <GameMiniList
+                title="Upcoming"
+                games={upcomingGames}
+                color="border-blue-500"
+                onSelect={setSelectedGameId}
+                broadcastState={effectiveBroadcastState}
+                userTeamID={userTeamID}
+              />
+            </div>
+          )}
 
-          <div className="col-span-8 overflow-y-auto custom-scrollbar flex flex-col min-h-0 pb-4">
-            <div className="grid grid-cols-2 gap-6 p-2">
-              {liveGames.map((g: any) => (
-                <div
-                  key={g.GameID}
-                  onClick={() => setSelectedGameId(g.GameID)}
-                  className="bg-(--bg-secondary) p-6 border border-white/10 cursor-pointer hover:border-white/20 transition-all"
-                >
+          <div className="lg:col-span-8 overflow-y-auto custom-scrollbar flex flex-col min-h-0 pb-4">
+            {liveGames.length === 0 && (
+              <div className="flex justify-center items-center h-50 w-full">
+                <Text variant="h3">
+                  No live games are scheduled at the current time.
+                </Text>
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 p-2">
+              {liveGames.map((g: any) => {
+                const isTDFlash = touchdownFlashGames.has(g.GameID);
+                const isMyTeam =
+                  userTeamID &&
+                  (g.HomeTeamID === userTeamID || g.AwayTeamID === userTeamID);
+                return (
+                  <div
+                    key={g.GameID}
+                    onClick={() => setSelectedGameId(g.GameID)}
+                    className={`p-6 border rounded-lg cursor-pointer transition-all ${
+                      isTDFlash
+                        ? "bg-amber-900/60 border-yellow-400 animate-pulse"
+                        : isMyTeam
+                          ? "bg-(--bg-secondary) border-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.15)]"
+                          : "bg-(--bg-secondary) border-white/10 hover:border-white/20"
+                    }`}
+                  >
                   <div className="text-[1.1vh] text-(--text-muted) font-bold mb-3 uppercase flex justify-between">
                     <span>
                       {getPeriodName(g.Quarter)} | {formatClock(g.TimeOnClock)}
@@ -541,18 +687,20 @@ const LiveField = () => {
                       )}
                     </span>
                   </div>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          <div className="col-span-2 border-l border-white/10 flex flex-col min-h-0">
+          <div className="lg:col-span-2 border-l border-white/10 pl-2 flex flex-col min-h-0">
             <GameMiniList
               title="Results"
               games={resultsGames}
               color="border-green-500"
               onSelect={setSelectedGameId}
-              broadcastState={broadcastState}
+              broadcastState={effectiveBroadcastState}
+              userTeamID={userTeamID}
             />
           </div>
         </div>
@@ -576,6 +724,18 @@ const LiveField = () => {
       )
     : false;
 
+  const liveFootballStats = activeGame
+    ? computeLiveFootballStats(
+        isFirebaseMode && !isSpoofing
+          ? (shownPlays[activeGame.GameID] ?? [])
+          : [...(currentPlaysRef.current[activeGame.GameID] ?? [])].reverse(),
+        activeGame.HomeTeamID,
+        activeGame.AwayTeamID,
+        activeGame.HomeTeam,
+        activeGame.AwayTeam,
+      )
+    : null;
+
   return (
     <div className="h-screen w-full bg-(--bg-primary) pt-[calc(8vh+10px)] flex flex-col p-8 overflow-hidden">
       <button
@@ -585,8 +745,16 @@ const LiveField = () => {
         ← BACK
       </button>
       <div className="grid grid-cols-12 gap-6 flex-1 min-h-0">
-        <div className="col-span-10 flex flex-col min-h-0">
-          <div className="bg-(--bg-secondary) border border-white/10 p-6 flex justify-between items-center text-white shrink-0 shadow-lg z-10">
+        <div
+          className={`${isMobile ? "col-span-12" : "col-span-10"} flex flex-col min-h-0`}
+        >
+          <div
+            className={`border p-6 flex justify-between items-center text-white shrink-0 shadow-lg z-10 transition-colors ${
+              touchdownFlashGames.has(selectedGameId)
+                ? "bg-amber-900/70 border-yellow-400"
+                : "bg-(--bg-secondary) border-white/10"
+            }`}
+          >
             <h2 className="flex items-center gap-4 text-2xl font-bold">
               {awayIsOffense && <span className="text-yellow-400">🏈</span>}
               <Logo
@@ -632,7 +800,7 @@ const LiveField = () => {
 
           {/* Animated Visualizer passing the Combined Result string */}
           <div className="shrink-0 mt-6 flex justify-center w-full">
-            <div className="w-2/3 max-w-3xl">
+            <div className="w-full sm:w-4/5 lg:w-2/3 max-w-3xl">
               <GridironVisualizer
                 ballX={parseBallX(
                   activeGame.Zone,
@@ -647,7 +815,9 @@ const LiveField = () => {
                 homeID={activeGame.HomeTeamID}
                 awayID={activeGame.AwayTeamID}
                 yards={activeYards}
+                distance={activeGame.Distance}
                 isHomeOffense={homeIsOffense}
+                isTouchdown={touchdownFlashGames.has(selectedGameId)}
                 selectedLeague={selectedLeague as League}
               />
             </div>
@@ -720,11 +890,13 @@ const LiveField = () => {
           </div>
         </div>
 
-        <div className="col-span-2 flex flex-col gap-4 min-h-0">
+        {!isMobile && (
+          <div className="col-span-2 flex flex-col gap-4 min-h-0">
           <div className="flex-1 min-h-0 overflow-hidden">
             <TeamStatsSidebar
               title="Away Team"
               teamName={activeGame.AwayTeam}
+              liveStats={liveFootballStats?.away}
               stats={{
                 isOffense: awayIsOffense,
                 formation: awayIsOffense
@@ -742,6 +914,7 @@ const LiveField = () => {
             <TeamStatsSidebar
               title="Home Team"
               teamName={activeGame.HomeTeam}
+              liveStats={liveFootballStats?.home}
               stats={{
                 isOffense: homeIsOffense,
                 formation: homeIsOffense
@@ -756,6 +929,7 @@ const LiveField = () => {
             />
           </div>
         </div>
+        )}
       </div>
     </div>
   );

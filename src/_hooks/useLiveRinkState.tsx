@@ -144,6 +144,8 @@ export const useLiveRinkState = (league: League): UseLiveRinkStateReturn => {
   const fetchedRef = useRef<Set<number>>(new Set());
   /** How many plays were shown last tick — for goal detection. */
   const prevShownCountsRef = useRef<Record<number, number>>({});
+  /** Estimated (serverTime - clientTime) in ms to compensate for client clock skew. */
+  const clockOffsetRef = useRef<number>(0);
 
   // ── Reset on league change ──
   useEffect(() => {
@@ -181,7 +183,16 @@ export const useLiveRinkState = (league: League): UseLiveRinkStateReturn => {
       fetchedRef.current.add(game.GameID);
 
       fetch(`${hckUrl}games/live-plays/${leagueSlug}/${game.GameID}`)
-        .then((res) => (res.ok ? res.json() : []))
+        .then((res) => {
+          const dateHdr = res.headers.get("date");
+          if (dateHdr) {
+            const serverMs = new Date(dateHdr).getTime();
+            if (!isNaN(serverMs)) {
+              clockOffsetRef.current = serverMs - Date.now();
+            }
+          }
+          return res.ok ? res.json() : [];
+        })
         .then((plays: LivePlayDoc[]) => {
           if (Array.isArray(plays) && plays.length > 0) {
             playsRef.current[game.GameID] = plays;
@@ -199,7 +210,7 @@ export const useLiveRinkState = (league: League): UseLiveRinkStateReturn => {
     if (rawGames.length === 0) return;
 
     const interval = setInterval(() => {
-      const now = Date.now();
+      const now = Date.now() + clockOffsetRef.current;
       const newStates: Record<number, LiveGameState> = {};
       const newShownPlays: Record<number, LivePlayDoc[]> = {};
       const newGoalFlash: number[] = [];
@@ -254,16 +265,12 @@ export const useLiveRinkState = (league: League): UseLiveRinkStateReturn => {
         const shown = plays.slice(0, visibleCount);
         newShownPlays[gameID] = shown;
 
-        // Goal detection.
+        // Goal detection (SimHockey records Outcome === "Shot on Goal" on the scoring play).
         const prevCount = prevShownCountsRef.current[gameID] ?? 0;
         if (visibleCount > prevCount && shown.length > 0) {
           for (let i = prevCount; i < visibleCount; i++) {
             const cur = plays[i];
-            const prev = i > 0 ? plays[i - 1] : null;
-            if (
-              cur.HomeTeamScore > (prev?.HomeTeamScore ?? 0) ||
-              cur.AwayTeamScore > (prev?.AwayTeamScore ?? 0)
-            ) {
+            if (cur.Outcome === "Shot on Goal") {
               newGoalFlash.push(gameID);
               break;
             }
