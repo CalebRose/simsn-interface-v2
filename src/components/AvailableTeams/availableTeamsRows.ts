@@ -16,6 +16,7 @@ import { getPrimaryBaseballTeam } from "../../_utility/baseballHelpers";
 
 export type AvailableTeamRow = {
   logoId: number;
+  logoUrl?: string;
   teamName: string;
   teamAbbr: string;
   conference: string;
@@ -32,8 +33,8 @@ export type AvailableTeamsData = {
   chlTeams: any[];
   phlTeams: any[];
   organizations?: any[] | null;
-  claxTeams: any[];
-  vbTeams: any[];
+  claxTeams?: any[];
+  vbTeams?: any[];
 };
 
 export const availableTeamLeagues: League[] = [
@@ -220,10 +221,11 @@ export const buildAvailableTeamRows = (
   }
 
   if (selectedLeague === SimCLAX) {
-    return [...data.claxTeams]
+    return [...(data.claxTeams ?? [])]
       .sort((a, b) => a.ConferenceID - b.ConferenceID)
       .map((team) => ({
         logoId: team.ID,
+        logoUrl: team.LogoURL,
         teamName: `${team.TeamName} ${team.Mascot}`,
         teamAbbr: team.Abbreviation || team.TeamName,
         conference: team.Conference,
@@ -232,7 +234,7 @@ export const buildAvailableTeamRows = (
   }
 
   if (selectedLeague === SimCVB || selectedLeague === SimPVB) {
-    return [...data.vbTeams]
+    return [...(data.vbTeams ?? [])]
       .sort((a, b) => a.ConferenceID - b.ConferenceID)
       .map((team) => ({
         logoId: team.ID,

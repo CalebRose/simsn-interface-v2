@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../_design/Buttons";
 import { Logo } from "../../_design/Logo";
 import { Text } from "../../_design/Typography";
-import { League, SimCFB } from "../../_constants/constants";
+import { League, SimCFB, SimCLAX } from "../../_constants/constants";
 import { useSimFBAStore } from "../../context/SimFBAContext";
 import { useSimBBAStore } from "../../context/SimBBAContext";
 import { useSimHCKStore } from "../../context/SimHockeyContext";
@@ -11,6 +11,7 @@ import { useSimLAXStore } from "../../context/SimLAXContext";
 import { useSimVBStore } from "../../context/SimVBContext";
 
 import { getLogo } from "../../_utility/getLogo";
+import { getLaxLogoUrl } from "../../_services/lacrosseService";
 import {
   availableTeamLeagues,
   buildAvailableTeamRows,
@@ -29,6 +30,22 @@ export const PublicAvailableTeamsCard = () => {
     claxTeamsError: claxLoadError,
     refreshClaxTeams,
   } = useSimLAXStore();
+  // Adapt LaxTeam to the row shape shared with the other leagues.
+  const claxRowTeams = useMemo(
+    () =>
+      claxTeams.map((team) => ({
+        ID: team.id,
+        TeamName: team.name,
+        Mascot: team.nickname,
+        Abbreviation: team.abbreviation,
+        Coach: team.coach || "None",
+        LogoURL: getLaxLogoUrl(team.logoFileName),
+        ConferenceID: team.conference?.id ?? 0,
+        Conference: team.conference?.name ?? "Independent",
+        IsUserCoached: team.isUserControlled,
+      })),
+    [claxTeams],
+  );
   const { vbLeagues } = useSimVBStore();
   const cvbTeamList = useVbTeams("college");
   const pvbTeamList = useVbTeams("pro");
@@ -58,7 +75,7 @@ export const PublicAvailableTeamsCard = () => {
       chlTeams,
       phlTeams,
       organizations,
-      claxTeams,
+      claxTeams: claxRowTeams,
       vbTeams,
     });
   }, [
@@ -70,7 +87,7 @@ export const PublicAvailableTeamsCard = () => {
     chlTeams,
     phlTeams,
     organizations,
-    claxTeams,
+    claxRowTeams,
     vbTeams,
   ]);
 
@@ -145,7 +162,7 @@ export const PublicAvailableTeamsCard = () => {
                   key={`${selectedLeague}${team.logoId}${team.teamName}${team.conference}`}
                 >
                   <Logo
-                    url={getLogo(selectedLeague, team.logoId, false)}
+                    url={team.logoUrl ?? getLogo(selectedLeague, team.logoId, false)}
                     variant="tiny"
                     containerClass="items-start"
                   />
@@ -175,7 +192,9 @@ export const PublicAvailableTeamsCard = () => {
           ) : (
             <div className="px-3 py-6 text-center">
               <Text variant="small" classes="text-gray-300">
-                Loading teams...
+                {selectedLeague === SimCLAX && claxLoadError
+                  ? "SimCLAX teams are unavailable right now."
+                  : "Loading teams..."}
               </Text>
             </div>
           )}

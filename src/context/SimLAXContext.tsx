@@ -310,11 +310,11 @@ export const SimLAXProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  // The team directory is public and not user-specific, so identity changes leave claxTeams alone.
   useEffect(() => {
     ++identityRequest.current;
     ++adminRequest.current;
     ++newsRequest.current;
-    ++teamsRequest.current;
     ++scheduleEpoch.current;
     scheduleRequests.current = {};
     rosterRequests.current = {};
@@ -325,7 +325,6 @@ export const SimLAXProvider = ({ children }: { children: ReactNode }) => {
     setClaxTeam(null);
     setLaxAdminStatus(null);
     setClaxNews(null);
-    setClaxTeams([]);
     setClaxSchedules({});
     setClaxRosters({});
     setClaxGameplans({});
@@ -336,7 +335,6 @@ export const SimLAXProvider = ({ children }: { children: ReactNode }) => {
     setClaxStatistics({});
     setClaxPlayerCareerStatistics({});
     setClaxNewsError("");
-    setClaxTeamsError("");
     setClaxTeamLoading(Boolean(userId));
     setLaxAdminChecked(false);
     void refreshClaxTeam();
@@ -345,7 +343,6 @@ export const SimLAXProvider = ({ children }: { children: ReactNode }) => {
       ++identityRequest.current;
       ++adminRequest.current;
       ++newsRequest.current;
-      ++teamsRequest.current;
       ++scheduleEpoch.current;
       scheduleRequests.current = {};
       rosterRequests.current = {};
