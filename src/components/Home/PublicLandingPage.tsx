@@ -7,12 +7,15 @@ import { PublicAvailableTeamsCard } from "./PublicAvailableTeamsCard";
 import {
   SimCFB,
   SimNFL,
+  SimCVB,
+  SimPVB,
   SimCBB,
   SimNBA,
   SimCHL,
   SimPHL,
   SimCBL,
   SimMLB,
+  SimCLAX,
 } from "../../_constants/constants";
 
 const leagueLogos = [
@@ -24,6 +27,9 @@ const leagueLogos = [
   [SimPHL, simLogos.SimPHL],
   [SimCBL, simLogos.SimCBL],
   [SimMLB, simLogos.SimMLB],
+  [SimCLAX, simLogos.SimCLAX],
+  [SimCVB, simLogos.SimCVB],
+  [SimPVB, simLogos.SimPVB],
 ];
 
 export const PublicLandingPage = () => {
@@ -45,28 +51,27 @@ export const PublicLandingPage = () => {
             className="h-24 object-contain sm:h-32 lg:h-40"
             alt="SimSNLogo"
           />
-
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <Text variant="h2">
+            <b>Simulation Sports Network</b>
+          </Text>
+          <div className="mt-5 grid grid-cols-6 items-center justify-center gap-2">
             {leagueLogos.map(([key, logo]) => (
               <img
                 key={key}
                 src={logo}
-                className="h-10 object-contain opacity-75 sm:h-14 lg:h-16"
+                className="h-10 object-contain opacity-75 sm:h-14 lg:h-20"
                 alt={`${key} logo`}
               />
             ))}
           </div>
-
-          <Text variant="h2">
-            <b>Sim Sports Network</b>
-          </Text>
           <Text variant="body">
             An online multiplayer sports simulation community for college and
-            professional football, basketball, hockey, and baseball.
+            professional football, basketball, hockey, baseball, lacrosse, and
+            volleyball.
           </Text>
 
           <Text variant="body-small">
-            Build a roster, manage a program, follow league news, and compete
+            Build a roster, manage a program, follow league media, and compete
             with other coaches, owners, and general managers across the SimSN
             universe. All directly from the web browser of your choice.
           </Text>

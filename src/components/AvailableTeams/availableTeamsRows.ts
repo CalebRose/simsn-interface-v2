@@ -8,11 +8,15 @@ import {
   SimNBA,
   SimNFL,
   SimPHL,
+  SimCLAX,
+  SimCVB,
+  SimPVB,
 } from "../../_constants/constants";
 import { getPrimaryBaseballTeam } from "../../_utility/baseballHelpers";
 
 export type AvailableTeamRow = {
   logoId: number;
+  logoUrl?: string;
   teamName: string;
   teamAbbr: string;
   conference: string;
@@ -29,6 +33,8 @@ export type AvailableTeamsData = {
   chlTeams: any[];
   phlTeams: any[];
   organizations?: any[] | null;
+  claxTeams?: any[];
+  vbTeams?: any[];
 };
 
 export const availableTeamLeagues: League[] = [
@@ -40,6 +46,9 @@ export const availableTeamLeagues: League[] = [
   SimPHL,
   SimCollegeBaseball,
   SimMLB,
+  SimCLAX,
+  SimCVB,
+  SimPVB,
 ];
 
 export const getAvailableTeamLeagueLabel = (league: League) =>
@@ -209,6 +218,31 @@ export const buildAvailableTeamRows = (
           ...assignedStatus,
         };
       });
+  }
+
+  if (selectedLeague === SimCLAX) {
+    return [...(data.claxTeams ?? [])]
+      .sort((a, b) => a.ConferenceID - b.ConferenceID)
+      .map((team) => ({
+        logoId: team.ID,
+        logoUrl: team.LogoURL,
+        teamName: `${team.TeamName} ${team.Mascot}`,
+        teamAbbr: team.Abbreviation || team.TeamName,
+        conference: team.Conference,
+        ...getCoachStatus(team.Coach, team.IsUserCoached),
+      }));
+  }
+
+  if (selectedLeague === SimCVB || selectedLeague === SimPVB) {
+    return [...(data.vbTeams ?? [])]
+      .sort((a, b) => a.ConferenceID - b.ConferenceID)
+      .map((team) => ({
+        logoId: team.ID,
+        teamName: `${team.TeamName} ${team.Mascot}`,
+        teamAbbr: team.Abbreviation || team.TeamName,
+        conference: team.Conference,
+        ...getCoachStatus(team.Coach, team.IsUserCoached),
+      }));
   }
 
   return [];

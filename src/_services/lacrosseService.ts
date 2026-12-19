@@ -42,7 +42,7 @@ export interface LaxGamePlayByPlay { gameId:number;seasonId:number;seasonYear:nu
 export interface LaxWeeklyGame { id:number;season:number;week:number;gameContext:LaxGameContext;status:string;homeTeam:LaxTeam;awayTeam:LaxTeam;homeScore?:number;awayScore?:number;gameName?:string;isNeutral:boolean;isConferenceGame:boolean;isCt:boolean;isNt:boolean;streamChannel?:string|null }
 export interface LaxWeeklyScheduleResponse { season:number;week:number;games:LaxWeeklyGame[] }
 export const LacrosseService={
- getTeams:()=>GetCall<{teams:LaxTeam[]}>(`${base}/teams?league=college`),
+ getTeams:()=>GetCall<{teams:LaxTeam[]}>(`${base}/teams/public?league=college`),
  getPreview:(id:number)=>GetCall<LaxTeamPreview>(`${base}/teams/${id}/preview?league=college`),
  getRoster:(id:number)=>GetCall<LaxRosterResponse>(`${base}/teams/${id}/roster?league=college`),
  saveLineup:(id:number,assignments:LaxLineupAssignment[],adminMode=false)=>PostCall<{assignments:LaxLineupAssignment[]},LaxRosterResponse>(`${base}/teams/${id}/lineup?admin_mode=${adminMode}`,{assignments}),

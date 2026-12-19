@@ -27,7 +27,7 @@ const asVbError = (reason: unknown) =>
  * key to wait (for example until a league id is known). The key must name
  * everything the fetcher depends on.
  */
-export const useVbResource = <T,>(
+export const useVbResource = <T>(
   key: string | null,
   fetcher: () => Promise<T>,
   options: {
@@ -134,6 +134,7 @@ export const useVbTeams = (kind: VbLeagueKind): VbTeam[] | null => {
   const { vbLeagues, vbTeams, refreshVbTeams } = useSimVBStore();
   const leagueId = vbLeagues[kind]?.LeagueID;
   const teams = vbTeams[kind];
+  console.log({ kind, leagueId, teams });
 
   useEffect(() => {
     if (!leagueId || teams) return;
@@ -201,7 +202,9 @@ export const useVbRequestKind = () => {
 export const useVbLevelRequests = (kind: VbLeagueKind) => {
   const { vbRequests } = useSimVBStore();
   const requestKind = useVbRequestKind();
-  const requests = vbRequests.filter((request) => requestKind(request) === kind);
+  const requests = vbRequests.filter(
+    (request) => requestKind(request) === kind,
+  );
   return {
     requests,
     pending: requests.find((request) => request.Status === "pending"),
