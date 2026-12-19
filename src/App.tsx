@@ -12,6 +12,7 @@ import { ForumProvider } from "./context/ForumContext";
 import { DMProvider } from "./context/DMContext";
 import AppRoutes from "./routes/AppRoutes";
 
+
 function App() {
   return (
     <AuthProvider>

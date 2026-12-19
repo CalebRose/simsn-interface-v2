@@ -244,12 +244,10 @@ export const HockeyStatsTable: FC<HockeyStatsTableProps> = ({
           <Text variant="small">{player.Archetype}</Text>
         </TableCell>
         <TableCell>
-          <Text variant="small">{getYear(player.Year, player.IsRedshirt)}</Text>
+          <Text variant="small">{player.Year}</Text>
         </TableCell>
         <TableCell>
-          <Text variant="small">
-            {getHockeyLetterGrade(player.Overall, player.Year)}
-          </Text>
+          <Text variant="small">{player.Overall}</Text>
         </TableCell>
         {values.map((stat: any, idx) => {
           return (

@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { useLeagueStore } from "../../../context/LeagueContext";
 import { useAuthStore } from "../../../context/AuthContext";
+import { useSimHCKStore } from "../../../context/SimHockeyContext";
 import { SimCHL, SimPHL, League } from "../../../_constants/constants";
 import { PillButton, ButtonGroup, ButtonGrid } from "../../../_design/Buttons";
 import { hckUrl } from "../../../_constants/urls";
@@ -20,6 +21,7 @@ import { Logo } from "../../../_design/Logo";
 import { getLogo } from "../../../_utility/getLogo";
 import { useResponsive } from "../../../_hooks/useMobile";
 import { Text } from "../../../_design/Typography";
+import { computeLiveHockeyStats } from "../scoreboardUtils";
 
 // --- HELPER FUNCTIONS ---
 const getPeriodName = (p: number, isSO: boolean = false) => {
@@ -204,6 +206,44 @@ const TeamStatsSidebar = React.memo(
                 name="Powerplay Goals"
                 value={stats.PowerplayGoals || 0}
               />
+              {Array.isArray(stats.Players) && stats.Players.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-(--border-primary)/40 px-3">
+                  <div className="text-[1vh] font-black text-(--text-muted) uppercase tracking-widest mb-2 text-left">
+                    Player Stats
+                  </div>
+                  <div className="grid grid-cols-12 text-[0.95vh] font-bold text-(--text-muted) uppercase pb-1 border-b border-white/10">
+                    <span className="col-span-6 text-left">Player</span>
+                    <span className="col-span-1 text-right">G</span>
+                    <span className="col-span-1 text-right">A</span>
+                    <span className="col-span-2 text-right">SOG</span>
+                    <span className="col-span-2 text-right">PIM</span>
+                  </div>
+                  <div className="divide-y divide-white/5">
+                    {stats.Players.map((p: any) => (
+                      <div
+                        key={p.playerId}
+                        className="grid grid-cols-12 py-1.5 text-[1.05vh] items-center"
+                      >
+                        <span className="col-span-6 text-left text-white font-medium truncate pr-1">
+                          {p.name}
+                        </span>
+                        <span className="col-span-1 text-right font-mono font-bold text-white">
+                          {p.goals}
+                        </span>
+                        <span className="col-span-1 text-right font-mono text-(--text-muted)">
+                          {p.assists}
+                        </span>
+                        <span className="col-span-2 text-right font-mono text-(--text-muted)">
+                          {p.shots}
+                        </span>
+                        <span className="col-span-2 text-right font-mono text-(--text-muted)">
+                          {p.pim}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -216,47 +256,91 @@ const RinkVisualizer = React.memo(
   ({
     currentZone,
     goalScored,
+    lastPlayText,
+    playCount = 0,
   }: {
     currentZone: string;
     goalScored: boolean;
+    lastPlayText?: string;
+    playCount?: number;
   }) => {
     let puckPosition = "50%";
-    if (currentZone && currentZone.toLowerCase().includes("home") && goalScored)
-      puckPosition = "98%";
-    if (currentZone && currentZone.toLowerCase().includes("home zone"))
-      puckPosition = "80%";
-    if (currentZone && currentZone.toLowerCase().includes("home goal"))
-      puckPosition = "90%";
-    if (currentZone && currentZone.toLowerCase().includes("away zone"))
-      puckPosition = "20%";
-    if (currentZone && currentZone.toLowerCase().includes("away goal"))
-      puckPosition = "10%";
-    if (currentZone && currentZone.toLowerCase().includes("away") && goalScored)
-      puckPosition = "2%";
+    const zoneLower = (currentZone || "").toLowerCase();
+    const isHomeGoal = zoneLower.includes("home") && goalScored;
+    const isAwayGoal = zoneLower.includes("away") && goalScored;
+
+    if (isHomeGoal) puckPosition = "96%";
+    else if (zoneLower.includes("home goal")) puckPosition = "90%";
+    else if (zoneLower.includes("home zone")) puckPosition = "80%";
+    else if (isAwayGoal) puckPosition = "4%";
+    else if (zoneLower.includes("away goal")) puckPosition = "10%";
+    else if (zoneLower.includes("away zone")) puckPosition = "20%";
+
+    let puckTop = "50%";
+    if (!goalScored && lastPlayText) {
+      const textLower = lastPlayText.toLowerCase();
+      if (textLower.includes("shot") || textLower.includes("save")) {
+        puckTop = playCount % 2 === 0 ? "40%" : "60%";
+      } else if (textLower.includes("hit") || textLower.includes("board")) {
+        puckTop = playCount % 2 === 0 ? "18%" : "82%";
+      } else if (textLower.includes("pass")) {
+        puckTop = playCount % 2 === 0 ? "32%" : "68%";
+      }
+    }
 
     return (
       <div className="bg-(--bg-surface) p-2 border-x border-b border-(--border-primary) shrink-0 relative overflow-hidden">
         {goalScored && (
-          <div className="absolute inset-0 bg-red-600/50 z-50 animate-ping flex items-center justify-center">
-            <span className="text-white font-black text-4xl uppercase tracking-widest drop-shadow-lg">
+          <div className="absolute inset-0 bg-red-600/20 z-50 flex items-center justify-center pointer-events-none">
+            <span className="bg-red-600 text-white font-black text-2xl sm:text-4xl px-6 py-2 rounded uppercase tracking-widest shadow-2xl border-2 border-white animate-bounce">
               GOAL!
             </span>
           </div>
         )}
-        <div className="flex w-full h-[18vh] bg-blue-50/10 border-4 border-blue-900 rounded-[60px] overflow-hidden relative shadow-inner">
+        <div className="flex w-full aspect-[2.35/1] max-h-[30vh] min-h-[190px] bg-blue-50/10 border-4 border-blue-900 rounded-[60px] overflow-hidden relative shadow-inner">
+          {/* Goal lines */}
+          <div className="absolute left-[7%] top-0 bottom-0 w-[2px] bg-red-500/60 z-10" />
+          <div className="absolute right-[7%] top-0 bottom-0 w-[2px] bg-red-500/60 z-10" />
+
+          {/* Center red line & faceoff circle */}
           <div className="absolute left-1/2 top-0 bottom-0 w-1 bg-red-600 -ml-0.5 z-10" />
           <div className="absolute left-1/2 top-1/2 w-12 h-12 border-2 border-blue-500 rounded-full -ml-6 -mt-6 z-10" />
+          <div className="absolute left-1/2 top-1/2 w-2 h-2 bg-blue-500 rounded-full -ml-1 -mt-1 z-10" />
+
+          {/* Blue lines */}
           <div className="absolute left-[35%] top-0 bottom-0 w-1 bg-blue-600 z-10" />
           <div className="absolute right-[35%] top-0 bottom-0 w-1 bg-blue-600 z-10" />
-          <div className="absolute left-0 top-1/2 w-8 h-12 bg-blue-500/30 border-2 border-red-500 rounded-r-full -mt-6 z-10" />
-          <div className="absolute right-0 top-1/2 w-8 h-12 bg-blue-500/30 border-2 border-red-500 rounded-l-full -mt-6 z-10" />
+
+          {/* 4 Zone Faceoff Circles */}
+          <div className="absolute left-[18%] top-[24%] w-10 h-10 border border-red-500/50 rounded-full -ml-5 -mt-5 z-10 flex items-center justify-center">
+            <div className="w-1.5 h-1.5 bg-red-500/70 rounded-full" />
+          </div>
+          <div className="absolute left-[18%] bottom-[24%] w-10 h-10 border border-red-500/50 rounded-full -ml-5 -mb-5 z-10 flex items-center justify-center">
+            <div className="w-1.5 h-1.5 bg-red-500/70 rounded-full" />
+          </div>
+          <div className="absolute right-[18%] top-[24%] w-10 h-10 border border-red-500/50 rounded-full -mr-5 -mt-5 z-10 flex items-center justify-center">
+            <div className="w-1.5 h-1.5 bg-red-500/70 rounded-full" />
+          </div>
+          <div className="absolute right-[18%] bottom-[24%] w-10 h-10 border border-red-500/50 rounded-full -mr-5 -mb-5 z-10 flex items-center justify-center">
+            <div className="w-1.5 h-1.5 bg-red-500/70 rounded-full" />
+          </div>
+
+          {/* Goal creases + goal light glow */}
           <div
-            className="absolute top-1/2 -mt-2 w-4 h-4 bg-black rounded-full shadow-[0_0_10px_rgba(0,0,0,0.8)] z-20 transition-all duration-700 ease-in-out"
-            style={{ left: puckPosition, marginLeft: "-0.5rem" }}
+            className={`absolute left-[7%] top-1/2 w-6 h-12 border-2 border-red-500 rounded-r-full -mt-6 z-10 transition-colors ${isAwayGoal ? "bg-red-500/70 shadow-[0_0_24px_rgba(239,68,68,0.9)]" : "bg-blue-500/30"}`}
+          />
+          <div
+            className={`absolute right-[7%] top-1/2 w-6 h-12 border-2 border-red-500 rounded-l-full -mt-6 z-10 transition-colors ${isHomeGoal ? "bg-red-500/70 shadow-[0_0_24px_rgba(239,68,68,0.9)]" : "bg-blue-500/30"}`}
+          />
+
+          {/* Puck */}
+          <div
+            className="absolute -mt-2 w-4 h-4 bg-black rounded-full shadow-[0_0_10px_rgba(0,0,0,0.8)] z-20 transition-all duration-700 ease-in-out"
+            style={{ left: puckPosition, top: puckTop, marginLeft: "-0.5rem" }}
           >
             <div className="absolute inset-1 bg-gray-800 rounded-full" />
           </div>
-          <div className="absolute bottom-2 left-1/2 -ml-12 bg-black/70 text-white px-3 py-1 rounded text-[1vh] font-bold uppercase tracking-wider z-10 border border-white/20">
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/70 text-white px-3 py-1 rounded text-[1vh] font-bold uppercase tracking-wider z-10 border border-white/20 whitespace-nowrap">
             {currentZone || "Neutral Zone"}
           </div>
         </div>
@@ -269,6 +353,15 @@ const RinkVisualizer = React.memo(
 const LiveRink = () => {
   const { currentUser, isModerator } = useAuthStore();
   const { ts } = useLeagueStore();
+  const {
+    chlTeamMap,
+    phlTeamMap,
+    chlPlayerMap,
+    proPlayerMap,
+    hck_Timestamp,
+    currentCollegeSeasonGames,
+    currentProSeasonGames,
+  } = useSimHCKStore();
   const [selectedLeague, setSelectedLeague] = useState<League>(SimCHL);
   const [games, setGames] = useState<Record<number, any>>({});
   const [gameDetails, setGameDetails] = useState<any>(null);
@@ -420,7 +513,6 @@ const LiveRink = () => {
   };
 
   const triggerEngineAndBroadcast = async () => {
-    if (Object.keys(games).length === 0) return;
     setBroadcastState("GENERATING");
     const isCHL = selectedLeague === SimCHL;
 
@@ -432,7 +524,7 @@ const LiveRink = () => {
       let playData: any = null;
       try {
         const res = await fetch(
-          `${hckUrl}games/plays/bulk/chl?isCollege=${isCHL}&season=${rawSeasonID}&week=${currentWeek}`,
+          `${hckUrl}games/plays/bulk/${isCHL ? "chl" : "phl"}?isCollege=${isCHL}&season=${rawSeasonID}&week=${currentWeek}`,
         );
         if (res.ok) playData = await res.json();
       } catch (e) {
@@ -513,7 +605,74 @@ const LiveRink = () => {
       }
 
       const resetGames: Record<number, any> = {};
-      Object.values(games).forEach((g: any, i: number) => {
+      const teamMap = isCHL ? chlTeamMap : phlTeamMap;
+      const scheduleGames = isCHL
+        ? currentCollegeSeasonGames
+        : currentProSeasonGames;
+      const hckTs = (hck_Timestamp || ts) as Timestamp;
+      const validWeekGames =
+        scheduleGames.length > 0 && hckTs?.WeekID
+          ? new Map(
+              scheduleGames
+                .filter(
+                  (sg: any) =>
+                    sg.WeekID === hckTs.WeekID &&
+                    Boolean(sg.IsPreseason) === Boolean(hckTs.IsPreseason),
+                )
+                .map((sg: any) => [sg.ID, sg]),
+            )
+          : null;
+      console.log("[LiveRink Spoof]", {
+        weekID: hckTs?.WeekID,
+        isPreseason: hckTs?.IsPreseason,
+        scheduleGamesCount: scheduleGames.length,
+        filteredWeekGamesCount: validWeekGames?.size ?? null,
+        bulkPlayKeys: Object.keys(bulkPlaysRef.current).length,
+      });
+
+      const sourceGames = Object.entries(bulkPlaysRef.current)
+        .filter(([idStr, plays]) => {
+          if (!Array.isArray(plays) || plays.length === 0) return false;
+          if (validWeekGames && !validWeekGames.has(Number(idStr))) return false;
+          return true;
+        })
+        .map(([idStr, plays]) => {
+          const gid = Number(idStr);
+          const existing = games[gid];
+          const sched = validWeekGames?.get(gid) as any;
+          const sample = plays[plays.length - 1] || plays[0] || {};
+          const homeId =
+            existing?.HomeTeamID ?? sched?.HomeTeamID ?? sample.HomeTeamID ?? 0;
+          const awayId =
+            existing?.AwayTeamID ?? sched?.AwayTeamID ?? sample.AwayTeamID ?? 0;
+          const homeObj = teamMap?.[homeId] as any;
+          const awayObj = teamMap?.[awayId] as any;
+          return {
+            ...(existing || {}),
+            GameID: gid,
+            HomeTeamID: homeId,
+            AwayTeamID: awayId,
+            HomeTeam:
+              existing?.HomeTeam ??
+              sample.HomeTeam ??
+              homeObj?.Abbreviation ??
+              homeObj?.TeamName ??
+              `HOME ${homeId || idStr}`,
+            AwayTeam:
+              existing?.AwayTeam ??
+              sample.AwayTeam ??
+              awayObj?.Abbreviation ??
+              awayObj?.TeamName ??
+              `AWAY ${awayId || idStr}`,
+            Arena: existing?.Arena ?? sample.Arena ?? homeObj?.Arena ?? "",
+            City: existing?.City ?? sample.City ?? homeObj?.City ?? "",
+            State: existing?.State ?? sample.State ?? homeObj?.State ?? "",
+            Country:
+              existing?.Country ?? sample.Country ?? homeObj?.Country ?? "",
+          };
+        });
+
+      sourceGames.forEach((g: any, i: number) => {
         resetGames[g.GameID] = {
           ...g,
           HomeTeamScore: 0,
@@ -574,7 +733,7 @@ const LiveRink = () => {
           }
 
           const play = plays.pop()!;
-          const isGoal = play.PlayText && play.PlayText.includes("GOAL");
+          const isGoal = play.Outcome === "Shot on Goal";
 
           if (isGoal) triggerScore(g.GameID);
 
@@ -623,25 +782,28 @@ const LiveRink = () => {
   );
 
   const allGames = useMemo(() => Object.values(games), [games]);
-  const upcomingGames = useMemo(
-    () =>
-      allGames.filter(
-        (g) => !g.GameComplete && effectiveGames[g.GameID] === undefined,
-      ),
-    [allGames, effectiveGames],
-  );
-  const liveGames = useMemo(
-    () =>
-      Object.values(liveGameStates).filter(
+  const upcomingGames = useMemo(() => {
+    if (isFirebaseMode) {
+      return allGames.filter(
+        (g) => !g.GameComplete && liveGameStates[g.GameID] === undefined,
+      );
+    }
+    return allGames.filter((g) => !g.GameComplete && (g.Period || 0) === 0);
+  }, [allGames, isFirebaseMode, liveGameStates]);
+
+  const liveGames = useMemo(() => {
+    if (isFirebaseMode) {
+      return Object.values(liveGameStates).filter(
         (g) =>
           g.IsRevealed === undefined ||
           g.IsRevealed === false ||
           (effectiveGames[g.GameID] !== undefined &&
             effectiveGames[g.GameID].IsRevealed === false &&
             effectiveGames[g.GameID].StreamEndTime.toMillis() <= Date.now()),
-      ),
-    [liveGameStates],
-  );
+      );
+    }
+    return allGames.filter((g) => !g.GameComplete && (g.Period || 0) > 0);
+  }, [isFirebaseMode, liveGameStates, effectiveGames, allGames]);
   const resultsGames = useMemo(() => {
     return allGames.filter(
       (g) =>
@@ -787,11 +949,33 @@ const LiveRink = () => {
   }
 
   const activeGame = effectiveGames[selectedGameId];
-  const statsSource = getStatsForGame(selectedGameId);
+  const activePlayerMap =
+    selectedLeague === SimCHL ? chlPlayerMap : proPlayerMap;
   // Plays to render in the feed, newest first.
   const activePlays: any[] = isFirebaseMode
     ? [...(shownPlays[selectedGameId] ?? [])].reverse()
     : (currentPlaysRef.current[selectedGameId] ?? []);
+  const computedLiveStats = activeGame
+    ? computeLiveHockeyStats(
+        isFirebaseMode
+          ? (shownPlays[selectedGameId] ?? [])
+          : [...(currentPlaysRef.current[selectedGameId] ?? [])].reverse(),
+        activeGame.HomeTeamID,
+        activeGame.AwayTeamID,
+        activePlayerMap,
+      )
+    : null;
+  const statsSource =
+    computedLiveStats ?? liveBoxScores[selectedGameId] ?? gameDetails;
+  const activePP = computedLiveStats?.activePowerPlay;
+  const arenaLine = [
+    activeGame?.Arena,
+    !isMobile ? activeGame?.City : null,
+    !isMobile ? activeGame?.State : null,
+    !isMobile ? activeGame?.Country : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <div className="h-screen w-full bg-(--bg-primary) pt-[calc(8vh+10px)] flex flex-col overflow-hidden">
       <div className="flex-1 px-8 pb-4 flex flex-col min-h-0">
@@ -830,19 +1014,26 @@ const LiveRink = () => {
                   {activeGame.HomeTeamScore}
                 </p>
               </div>
-              <div className="text-center border-x px-2 sm:px-8 border-white/10 w-1/3 flex flex-col">
-                <span className="text-[1vh] uppercase block text-white">
-                  {activeGame.Arena}
-                  {!isMobile
-                    ? `, ${activeGame.City}, ${activeGame.State}, ${activeGame.Country}`
-                    : ""}
-                </span>
+              <div className="text-center border-x px-2 sm:px-8 border-white/10 w-1/3 flex flex-col items-center">
+                {arenaLine && (
+                  <span className="text-[1vh] uppercase block text-white">
+                    {arenaLine}
+                  </span>
+                )}
                 <span className="text-[1vh] sm:text-[1.2vh] font-bold uppercase block text-white">
                   {getPeriodName(activeGame.Period)}
                 </span>
                 <span className="text-[2vh] sm:text-[4.5vh] font-mono font-bold text-white leading-none">
                   {formatClock(activeGame.TimeOnClock)}
                 </span>
+                {activePP?.team && (
+                  <span className="mt-1.5 bg-amber-500 text-black text-[1vh] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider animate-pulse">
+                    {activePP.team === "home"
+                      ? activeGame.HomeTeam
+                      : activeGame.AwayTeam}{" "}
+                    {activePP.label}
+                  </span>
+                )}
               </div>
               <div className="text-center w-1/3 flex justify-around items-center">
                 <p className="text-[3vh] sm:text-[5.5vh] font-black text-white">
@@ -863,23 +1054,57 @@ const LiveRink = () => {
             <RinkVisualizer
               currentZone={activeGame.Zone}
               goalScored={effectiveGoalFlash(selectedGameId)}
+              lastPlayText={
+                activePlays[0]
+                  ? getPlayText(activePlays[0] as LivePlayDoc) ||
+                    activePlays[0].PlayText
+                  : undefined
+              }
+              playCount={activePlays.length}
             />
             <div className="bg-(--bg-secondary) rounded-b-lg p-5 flex-1 overflow-y-auto max-h-[50vh] custom-scrollbar">
-              {activePlays.map((play: any, idx: number) => (
-                <div
-                  key={idx}
-                  className="border-b border-white/5 py-2 text-[1.4vh] flex gap-4 text-left"
-                >
-                  <span className="text-red-500 font-mono shrink-0">
-                    [{formatClock(play.TimeOnClock)}]
-                  </span>
-                  <span className="text-white">
-                    {isFirebaseMode
-                      ? getPlayText(play as LivePlayDoc)
-                      : play.PlayText}
-                  </span>
-                </div>
-              ))}
+              {activePlays.map((play: any, idx: number) => {
+                const text =
+                  getPlayText(play as LivePlayDoc) || play.PlayText || "";
+                const lower = text.toLowerCase();
+                const isGoalPlay = play.Outcome === "Shot on Goal";
+                const isPenaltyPlay =
+                  Boolean(play.Severity) || lower.includes("penalty");
+                const isSavePlay =
+                  play.Outcome === "Goalie Save" || lower.includes("save");
+                return (
+                  <div
+                    key={idx}
+                    className={`border-b border-white/5 py-2 px-2 text-[1.4vh] flex gap-3 items-start text-left rounded ${
+                      isGoalPlay
+                        ? "border-l-4 border-l-red-500 bg-red-950/30"
+                        : isPenaltyPlay
+                          ? "border-l-4 border-l-yellow-500 bg-yellow-950/20"
+                          : ""
+                    }`}
+                  >
+                    <span className="text-red-500 font-mono shrink-0">
+                      [{formatClock(play.TimeOnClock)}]
+                    </span>
+                    {isGoalPlay && (
+                      <span className="bg-red-600 text-white text-[1vh] font-black px-1.5 py-0.5 rounded uppercase shrink-0">
+                        GOAL
+                      </span>
+                    )}
+                    {isPenaltyPlay && (
+                      <span className="bg-yellow-600 text-black text-[1vh] font-black px-1.5 py-0.5 rounded uppercase shrink-0">
+                        PEN
+                      </span>
+                    )}
+                    {!isGoalPlay && !isPenaltyPlay && isSavePlay && (
+                      <span className="bg-blue-600/80 text-white text-[1vh] font-black px-1.5 py-0.5 rounded uppercase shrink-0">
+                        SAVE
+                      </span>
+                    )}
+                    <span className="text-white">{text}</span>
+                  </div>
+                );
+              })}
             </div>
           </div>
           {!isMobile && (
