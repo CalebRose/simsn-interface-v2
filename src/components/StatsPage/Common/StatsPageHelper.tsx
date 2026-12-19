@@ -1000,7 +1000,6 @@ export const GetBasketballPlayerStatsValues = (
         { label: "Blk", value: seasonStats.Blocks },
         { label: "TO", value: seasonStats.Turnovers },
         { label: "Fouls", value: seasonStats.Fouls },
-        { label: "FO", value: seasonStats.FoulOuts },
         { label: "FGM", value: seasonStats.FGM },
         { label: "FGA", value: seasonStats.FGA },
         { label: "FG%", value: (seasonStats.FGPercent * 100).toFixed(1) },
@@ -1013,6 +1012,7 @@ export const GetBasketballPlayerStatsValues = (
         { label: "FTM", value: seasonStats.FTM },
         { label: "FTA", value: seasonStats.FTA },
         { label: "FT%", value: (seasonStats.FTPercent * 100).toFixed(1) },
+        { label: "FO", value: seasonStats.FoulOuts },
       );
     }
   } else {
