@@ -20,6 +20,7 @@ import { useSimFBAStore } from "../../context/SimFBAContext";
 import { useSimHCKStore } from "../../context/SimHockeyContext";
 import { useSimBBAStore } from "../../context/SimBBAContext";
 import { phaseCountByLeague, weekByPhase } from "./helper/adminHelper";
+import { Timestamp as FBATimestamp } from "../../models/footballModels";
 
 type ToggleDef = { key: string; label: string };
 
@@ -144,6 +145,7 @@ export const AdminStatesTab = () => {
   const [draft, setDraft] = useState<TimestampDraft | null>(initial);
   const [isSaving, setIsSaving] = useState(false);
   const [isRunningGames, setIsRunningGames] = useState(false);
+  const [isPopulatingPreseason, setIsPopulatingPreseason] = useState(false);
   const [runGamesTriggered, setRunGamesTriggered] = useState(
     Boolean(cfb_Timestamp?.RunGames),
   );
@@ -288,6 +290,43 @@ export const AdminStatesTab = () => {
     }
   };
 
+  const canPopulatePreseasonTestGames = Boolean(
+    isFootball(league) &&
+      cfb_Timestamp &&
+      cfb_Timestamp.CollegeWeek === 0 &&
+      cfb_Timestamp.NFLWeek === 0 &&
+      !cfb_Timestamp.CollegeSeasonOver &&
+      !cfb_Timestamp.NFLSeasonOver,
+  );
+
+  const populatePreseasonTestGames = async () => {
+    setIsPopulatingPreseason(true);
+    setMessage(null);
+    try {
+      const res = await AdminService.FBAPopulatePreseasonTestGames();
+      if (setCFB_Timestamp && cfb_Timestamp) {
+        setCFB_Timestamp(
+          new FBATimestamp({
+            ...cfb_Timestamp,
+            CFBSpringGames: true,
+            NFLPreseason: true,
+          }),
+        );
+      }
+      setMessage({
+        type: "success",
+        text: res.Message,
+      });
+    } catch (e) {
+      setMessage({
+        type: "error",
+        text: `Failed to populate pre-season test games: ${e instanceof Error ? e.message : e}`,
+      });
+    } finally {
+      setIsPopulatingPreseason(false);
+    }
+  };
+
   const nextGameSlot = useMemo(() => {
     if (!draft?.toggles) return null;
     if (!draft.toggles.GamesARan) return "A";
@@ -420,17 +459,33 @@ export const AdminStatesTab = () => {
             Reset
           </Button>
           {isFootball(league) ? (
-            <Button
-              variant="primary"
-              onClick={runThisWeeksGames}
-              disabled={isRunningGames || runGamesTriggered}
-            >
-              {isRunningGames
-                ? "Starting Games..."
-                : runGamesTriggered
-                  ? "This Week's Games Running / Queued"
-                  : "Run This Weeks Games"}
-            </Button>
+            <>
+              <Button
+                variant="primary"
+                onClick={runThisWeeksGames}
+                disabled={isRunningGames || runGamesTriggered}
+              >
+                {isRunningGames
+                  ? "Starting Games..."
+                  : runGamesTriggered
+                    ? "This Week's Games Running / Queued"
+                    : "Run This Weeks Games"}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={populatePreseasonTestGames}
+                disabled={!canPopulatePreseasonTestGames || isPopulatingPreseason}
+                title={
+                  canPopulatePreseasonTestGames
+                    ? "Populate 3-game Pre-Season Test schedule for CFB (16-team OVR pods) and NFL"
+                    : "Available only at Week 0 after Season Flip"
+                }
+              >
+                {isPopulatingPreseason
+                  ? "Populating Test Games..."
+                  : "Populate Pre-Season Test Games"}
+              </Button>
+            </>
           ) : (
             <Button
               variant="primary"

@@ -4,6 +4,20 @@ import { CollegeGame, NFLGame, Timestamp as FBA_Timestamp } from "../models/foot
 import { Match, NBAMatch } from "../models/basketballModels";
 import { CollegeGame as HCKCollegeGame } from "../models/hockeyModels";
 
+export interface PopulatePreseasonTestGamesResponse {
+  Season: number;
+  CollegeSeasonID: number;
+  NFLSeasonID: number;
+  CFBGamesCreated: number;
+  CFBTeamsCount: number;
+  CFBPods: number;
+  FCSTeamsInvited: string[];
+  NFLGamesCreated: number;
+  NFLTeamsCount: number;
+  NFLTopFourTeams: string[];
+  Message: string;
+}
+
 export interface FBAUpdateTimestampDTO {
   WeekID: number;
   Week: number;
@@ -206,6 +220,12 @@ export const AdminService = {
   FBARunTheGames: async (): Promise<FBA_Timestamp> => {
     return await PostCall<Record<string, never>, FBA_Timestamp>(
       `${fbaUrl}admin/run/the/games/`,
+      {},
+    );
+  },
+  FBAPopulatePreseasonTestGames: async (): Promise<PopulatePreseasonTestGamesResponse> => {
+    return await PostCall<Record<string, never>, PopulatePreseasonTestGamesResponse>(
+      `${fbaUrl}admin/preseason/populate`,
       {},
     );
   },
