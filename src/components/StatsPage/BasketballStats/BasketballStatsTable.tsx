@@ -33,7 +33,7 @@ import { Text } from "../../../_design/Typography";
 import { Logo } from "../../../_design/Logo";
 import { getLogo } from "../../../_utility/getLogo";
 import { getYear } from "../../../_utility/getYear";
-import { getCBBOverall } from "../../../_utility/getLetterGrade";
+import { getCBBLetterGrade } from "../../../_utility/getLetterGrade";
 
 interface BasketballStatsTableProps {
   teamColors: any;
@@ -132,11 +132,11 @@ export const BasketballStatsTable: FC<BasketballStatsTableProps> = ({
           <Text variant="small">{player.Archetype}</Text>
         </TableCell>
         <TableCell>
-          <Text variant="small">{getYear(item.Year, player.IsRedshirt)}</Text>
+          <Text variant="small">{getYear(player.Year, player.IsRedshirt)}</Text>
         </TableCell>
         <TableCell>
           <Text variant="small">
-            {getCBBOverall(player.Overall, player.Year)}
+            {getCBBLetterGrade(player.Overall, player.Year)}
           </Text>
         </TableCell>
         {values!.map((stat: any, idx: number) => {
@@ -255,7 +255,7 @@ export const BasketballStatsTable: FC<BasketballStatsTableProps> = ({
           <Text variant="small">{player.Archetype}</Text>
         </TableCell>
         <TableCell>
-          <Text variant="small">{item.Year}</Text>
+          <Text variant="small">{player.Year}</Text>
         </TableCell>
         <TableCell>
           <Text variant="small">{player.Overall}</Text>
