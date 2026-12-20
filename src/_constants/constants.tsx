@@ -13,6 +13,7 @@ export const SimMLB = "SimMLB";
 export const SimCBL = "SimCBL";
 export const SimCVB = "SimCVB";
 export const SimPVB = "SimPVB";
+export const SimF1 = "SimF1";
 export const AdminRole = "Admin";
 export type League =
   | typeof SimCFB
@@ -25,7 +26,8 @@ export type League =
   | typeof SimCollegeBaseball
   | typeof SimMLB
   | typeof SimCVB
-  | typeof SimPVB;
+  | typeof SimPVB
+  | typeof SimF1;
 
 export const CollegeRequests = "College Requests";
 export const ProRequests = "Pro Requests";

@@ -15,6 +15,7 @@ export const simLogos = {
   SimMiLB: `${baseUrl}/icons/simmilb.png`,
   SimCVB: `${baseUrl}/icons/simcvb.png`,
   SimPVB: `${baseUrl}/icons/simpvb.png`,
+  SimF1: `${baseUrl}/icons/simsn_icon.webp`,
 };
 
 export const logos = {

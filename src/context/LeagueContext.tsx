@@ -17,6 +17,7 @@ import {
   SimMLB,
   SimCollegeBaseball,
   SimCLAX,
+  SimF1,
 } from "../_constants/constants";
 import { GetLeagueTS } from "../_helper/teamHelper";
 import { Timestamp as FBTimeStamp } from "../models/footballModels";
@@ -29,6 +30,7 @@ import { useSimFBAStore } from "./SimFBAContext";
 import { useSimBBAStore } from "./SimBBAContext";
 import { useSimBaseballStore } from "./SimBaseballContext";
 import { useSimLAXStore } from "./SimLAXContext";
+import { useSimF1Store } from "./SimF1Context";
 import { teamByLeague } from "../_utility/useLeagueSelector";
 
 interface LeagueContextProps {
@@ -80,6 +82,7 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
     isLoading: baseballLoading,
   } = useSimBaseballStore();
   const { claxTeam } = useSimLAXStore();
+  const { activeTeam: f1Team } = useSimF1Store();
 
   const [selectedTeam, setSelectedTeam] = useState<any>(null);
   const [selectedLeague, setSelectedLeague] = useState<League>(() => {
@@ -149,8 +152,14 @@ export const LeagueProvider = ({ children }: LeagueProviderProps) => {
       SimCollegeBaseball,
       SimMLB,
       SimCLAX,
+      SimF1,
     ];
     for (let league of priority) {
+      if (league === SimF1 && f1Team) {
+        setSelectedLeague(SimF1);
+        setSelectedTeam(f1Team);
+        break;
+      }
       const team = teamByLeague({
         league,
         cfbTeam,

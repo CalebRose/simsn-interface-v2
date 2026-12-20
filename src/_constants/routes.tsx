@@ -1,6 +1,11 @@
 export default {
   HOME: "/",
   ADMIN: "/admin",
+  F1_HOME: "/f1",
+  F1_CAR_DEV: "/f1/car-dev",
+  F1_WEEKEND: "/f1/weekend",
+  F1_MARKET: "/f1/market",
+  F1_ADMIN: "/f1/admin",
   USER: "/user/:username",
   USERS: "/users",
   LOGIN: "/login",

@@ -55,3 +55,11 @@ export const baseball_ws = baseballWSURL;
 const vbApiOrigin = "https://vb-api.afwh.app";
 export const vbOrigin = vbApiOrigin;
 export const vbUrl = `${vbApiOrigin}/api/v1`;
+
+/*
+  SimF1 (ProjectScuderia) URLs
+*/
+const f1Local = "http://localhost:8080/api/";
+export const f1Url = import.meta.env.VITE_SIMF1_API_URL || f1Local;
+const f1LocalWS = "ws://localhost:8080/ws/f1";
+export const f1_ws = import.meta.env.VITE_SIMF1_WS_URL || f1LocalWS;

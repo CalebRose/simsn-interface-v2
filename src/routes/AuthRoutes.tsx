@@ -68,6 +68,11 @@ import LiveRink from "../components/LiveScoreboard/LiveRink/LiveRink";
 import LiveField from "../components/LiveScoreboard/LiveField/LiveField";
 import { DocumentationMain } from "../components/Documentation/DocumentationMain";
 import { LacrossePlaceholderPage } from "../components/Lacrosse/LacrossePlaceholderPage";
+import { SimF1Dashboard } from "../components/SimF1/SimF1Dashboard";
+import { SimF1CarDevPage } from "../components/SimF1/SimF1CarDevPage";
+import { SimF1WeekendPage } from "../components/SimF1/SimF1WeekendPage";
+import { SimF1MarketFinancesPage } from "../components/SimF1/SimF1MarketFinancesPage";
+import { SimF1AdminPage } from "../components/SimF1/SimF1AdminPage";
 import { CollegeLacrosseRosterPage } from "../components/Lacrosse/CollegeLacrosseRosterPage";
 import { CollegeLacrosseLineupsPage } from "../components/Lacrosse/CollegeLacrosseLineupsPage";
 import { CollegeLacrosseAdminPage } from "../components/Lacrosse/CollegeLacrosseAdminPage";
@@ -1185,6 +1190,51 @@ export const AuthRoutes = [
     element={
       <AuthGuard>
         <DocumentationMain />
+      </AuthGuard>
+    }
+  />,
+  <Route
+    key="SimF1 Dashboard"
+    path={routes.F1_HOME}
+    element={
+      <AuthGuard>
+        <SimF1Dashboard />
+      </AuthGuard>
+    }
+  />,
+  <Route
+    key="SimF1 Car Dev"
+    path={routes.F1_CAR_DEV}
+    element={
+      <AuthGuard>
+        <SimF1CarDevPage />
+      </AuthGuard>
+    }
+  />,
+  <Route
+    key="SimF1 Weekend"
+    path={routes.F1_WEEKEND}
+    element={
+      <AuthGuard>
+        <SimF1WeekendPage />
+      </AuthGuard>
+    }
+  />,
+  <Route
+    key="SimF1 Market"
+    path={routes.F1_MARKET}
+    element={
+      <AuthGuard>
+        <SimF1MarketFinancesPage />
+      </AuthGuard>
+    }
+  />,
+  <Route
+    key="SimF1 Admin"
+    path={routes.F1_ADMIN}
+    element={
+      <AuthGuard>
+        <SimF1AdminPage />
       </AuthGuard>
     }
   />,

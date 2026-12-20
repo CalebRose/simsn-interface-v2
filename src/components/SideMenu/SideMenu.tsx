@@ -24,6 +24,7 @@ import {
   SimNFL,
   SimPHL,
   SimPVB,
+  SimF1,
 } from "../../_constants/constants";
 import { SideMenuItem } from "../../_design/SideMenuItem";
 import { NavDropdown, NavDropdownItem } from "../../_design/DropdownList";
@@ -526,6 +527,14 @@ export const SideMenu = ({}) => {
                 isTop
               />
             )}
+            <SideMenuItem
+              label={SimF1}
+              logo={simLogos.SimF1}
+              dropdown={dropdowns.SimF1}
+              league={SimF1}
+              toggle={toggleMenu}
+              isTop
+            />
             <SideMenuItem
               click={navigateToAvailableTeams}
               label="Available Teams"

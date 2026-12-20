@@ -8,6 +8,7 @@ import { SimFBAProvider } from "./context/SimFBAContext";
 import { SimHCKProvider } from "./context/SimHockeyContext";
 import { SimLAXProvider } from "./context/SimLAXContext";
 import { SimVBProvider } from "./context/SimVBContext";
+import { SimF1Provider } from "./context/SimF1Context";
 import { ForumProvider } from "./context/ForumContext";
 import { DMProvider } from "./context/DMContext";
 import AppRoutes from "./routes/AppRoutes";
@@ -33,7 +34,8 @@ const InnerApp = () => {
   if (isLoading) return null;
   return (
     <div className={overallTheme}>
-      <SimLAXProvider>
+      <SimF1Provider>
+        <SimLAXProvider>
         <SimVBProvider>
           <SimFBAProvider>
             <SimBBAProvider>
@@ -54,6 +56,7 @@ const InnerApp = () => {
           </SimFBAProvider>
         </SimVBProvider>
       </SimLAXProvider>
+      </SimF1Provider>
     </div>
   );
 };

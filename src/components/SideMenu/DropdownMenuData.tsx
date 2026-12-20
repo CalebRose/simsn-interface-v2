@@ -12,6 +12,7 @@ import {
   SimNFL,
   SimPHL,
   SimPVB,
+  SimF1,
 } from "../../_constants/constants";
 import routes from "../../_constants/routes";
 import { useNavigate } from "react-router-dom";
@@ -702,6 +703,48 @@ export const useSideMenu = () => {
       ["History", routes.PVB_HISTORY],
       ["Coach", routes.PVB_COACH],
     ]),
+    SimF1: [
+      {
+        label: "Paddock Hub",
+        isRoute: true,
+        route: routes.F1_HOME,
+        league: SimF1,
+        click: () => navigate(routes.F1_HOME),
+        toggle: () => toggleMenu(),
+      },
+      {
+        label: "Car & PU Dev",
+        isRoute: true,
+        route: routes.F1_CAR_DEV,
+        league: SimF1,
+        click: () => navigate(routes.F1_CAR_DEV),
+        toggle: () => toggleMenu(),
+      },
+      {
+        label: "Race Weekend",
+        isRoute: true,
+        route: routes.F1_WEEKEND,
+        league: SimF1,
+        click: () => navigate(routes.F1_WEEKEND),
+        toggle: () => toggleMenu(),
+      },
+      {
+        label: "Market & Finances",
+        isRoute: true,
+        route: routes.F1_MARKET,
+        league: SimF1,
+        click: () => navigate(routes.F1_MARKET),
+        toggle: () => toggleMenu(),
+      },
+      {
+        label: "Commissioner",
+        isRoute: true,
+        route: routes.F1_ADMIN,
+        league: SimF1,
+        click: () => navigate(routes.F1_ADMIN),
+        toggle: () => toggleMenu(),
+      },
+    ],
   };
 
   return {
