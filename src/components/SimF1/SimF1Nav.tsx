@@ -1,15 +1,28 @@
-import React from "react";
+import React, { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import routes from "../../_constants/routes";
 import { useSimF1Store } from "../../context/SimF1Context";
 
 const navItems = [
   { label: "Paddock Hub", to: routes.F1_HOME },
+  { label: "Drivers", to: routes.F1_DRIVERS },
   { label: "Car & PU Dev", to: routes.F1_CAR_DEV },
   { label: "Race Weekend", to: routes.F1_WEEKEND },
   { label: "Market & Finances", to: routes.F1_MARKET },
-  { label: "Commissioner", to: routes.F1_ADMIN },
 ];
+
+export const SimF1PageShell: React.FC<{ children: ReactNode }> = ({
+  children,
+}) => {
+  return (
+    <div className="min-h-screen w-full overflow-y-scroll px-4 pt-20 pb-8 text-slate-100">
+      <div className="mx-auto w-full max-w-7xl">
+        <SimF1Nav />
+        {children}
+      </div>
+    </div>
+  );
+};
 
 export const SimF1Nav: React.FC = () => {
   const { pathname } = useLocation();

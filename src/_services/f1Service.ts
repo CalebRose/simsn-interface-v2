@@ -9,6 +9,7 @@ import {
   DevelopmentProject,
   DiscordStreamPayload,
   DriverContract,
+  DynoResult,
   F1BootstrapPayload,
   F1Driver,
   F1Timestamp,
@@ -127,6 +128,26 @@ export const f1Service = {
       firebaseUid,
     ),
 
+  submitInitialBuild: (
+    payload: {
+      F1TeamID: number;
+      Season: number;
+      ChassisRating: number;
+      SuspensionRating: number;
+      AeroRating: number;
+      GearboxRating: number;
+      BrakesRating: number;
+      EngineRating: number;
+      BalanceShift: number;
+    },
+    firebaseUid?: string,
+  ) =>
+    f1Fetch<CarSpec>(
+      "f1/car-dev/initial-build",
+      { method: "POST", body: JSON.stringify(payload) },
+      firebaseUid,
+    ),
+
   submitCarDev: (
     payload: {
       F1TeamID: number;
@@ -172,6 +193,7 @@ export const f1Service = {
       driverId: number;
       season: number;
       componentType: string;
+      unitNumber: number;
     },
     firebaseUid?: string,
   ) =>
@@ -180,6 +202,24 @@ export const f1Service = {
       { method: "POST", body: JSON.stringify(payload) },
       firebaseUid,
     ),
+
+  buyPUComponent: (
+    payload: {
+      f1TeamId: number;
+      driverId: number;
+      season: number;
+      componentType: string;
+    },
+    firebaseUid?: string,
+  ) =>
+    f1Fetch<{ component: PUComponentPool }>(
+      "f1/power-unit/buy",
+      { method: "POST", body: JSON.stringify(payload) },
+      firebaseUid,
+    ),
+
+  runPUDyno: (teamId: number, driverId: number) =>
+    f1Fetch<DynoResult>(`f1/power-unit/dyno/${teamId}/${driverId}`),
 
   getSponsorOffers: (teamId: number) =>
     f1Fetch<SponsorOffer[]>(`f1/sponsors/offers/${teamId}`),

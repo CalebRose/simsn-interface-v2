@@ -4,9 +4,10 @@ import { useSimF1Store } from "../../context/SimF1Context";
 import { DiscordStreamPayload } from "../../models/f1Models";
 import { SimF1Nav } from "./SimF1Nav";
 
-export const SimF1AdminPage: React.FC = () => {
+export const SimF1AdminPage: React.FC<{ embedded?: boolean }> = ({
+  embedded = false,
+}) => {
   const { f1Timestamp, firebaseUid, refreshBootstrap } = useSimF1Store();
-  const [adminKey, setAdminKey] = useState("");
   const [isMajorReset, setIsMajorReset] = useState(false);
   const [lastStream, setLastStream] = useState<DiscordStreamPayload | null>(
     null,
@@ -16,7 +17,7 @@ export const SimF1AdminPage: React.FC = () => {
   const handleAdvancePhase = async () => {
     setStatus("");
     try {
-      const res = await f1Service.advancePhase(firebaseUid, adminKey);
+      const res = await f1Service.advancePhase(firebaseUid);
       setLastStream(res.discordStream || null);
       setStatus(
         `Advanced to ${res.timestamp.Phase} Week ${res.timestamp.Week} ${res.timestamp.WeekendPhase || ""}`,
@@ -34,7 +35,6 @@ export const SimF1AdminPage: React.FC = () => {
       const regs = await f1Service.endSeason(
         { season: f1Timestamp.Season, isMajorReset },
         firebaseUid,
-        adminKey,
       );
       setStatus(`Rolled over to Season ${regs.Season}!`);
       await refreshBootstrap();
@@ -44,8 +44,14 @@ export const SimF1AdminPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-5xl p-4 text-slate-100">
-      <SimF1Nav />
+    <div
+      className={
+        embedded
+          ? "w-full text-slate-100"
+          : "mx-auto max-w-5xl p-4 pt-20 text-slate-100"
+      }
+    >
+      {!embedded && <SimF1Nav />}
 
       <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
         <h2 className="mb-2 text-lg font-semibold">
@@ -58,13 +64,6 @@ export const SimF1AdminPage: React.FC = () => {
         </p>
 
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <input
-            type="password"
-            placeholder="Commissioner Admin Key (X-Admin-Key)"
-            value={adminKey}
-            onChange={(e) => setAdminKey(e.target.value)}
-            className="w-72 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm"
-          />
           <button
             type="button"
             onClick={handleAdvancePhase}

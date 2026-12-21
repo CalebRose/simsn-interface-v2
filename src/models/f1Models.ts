@@ -57,6 +57,7 @@ export interface F1Team {
   PowerUnitBrand: string;
   PrevSeasonRank: number;
   ConstructorsPts: number;
+  Reputation: number;
   NonCapCash: number;
   CostCapRemaining: number;
   ScoutingPointsRemaining: number;
@@ -134,6 +135,8 @@ export interface CarSpec {
   EngineRating: number;
   CompatibilityScore: number;
   BalanceCharacteristic: number;
+  BuildProgressPct: number;
+  InitialBuildLocked: boolean;
   OverheatWarning: boolean;
   OverheatReason: string;
   LowSpeedDownforce: number;
@@ -167,6 +170,15 @@ export interface PUComponentPool {
   WearPercent: number;
   IsDestroyed: boolean;
   IsActive: boolean;
+}
+
+export interface DynoResult {
+  driverId: number;
+  nominalBhp: number;
+  currentBhp: number;
+  wearLossBhp: number;
+  wearLossPct: number;
+  lapTimeDeltaMs: number;
 }
 
 export interface DevelopmentProject {
@@ -298,6 +310,8 @@ export interface PracticeTrimSubmission {
   DriverID: number;
   TrimCategory: "Qualifying" | "Race";
   SlotNumber: number;
+  FrontWingAngle: number;
+  RearWingAngle: number;
   AeroBalance: number;
   SuspensionStiff: number;
   GearRatioBias: number;
@@ -324,6 +338,7 @@ export interface RaceStrategy {
   Stint3Compound: "Soft" | "Medium" | "Hard";
   PitWindowLap1: number;
   PitWindowLap2: number;
+  SafetyCarWearThreshold: number;
   Aggression: number;
 }
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { f1Service } from "../../_services/f1Service";
 import { useSimF1Store } from "../../context/SimF1Context";
 import {
@@ -7,23 +7,11 @@ import {
   ScoutedDriverView,
   SponsorOffer,
 } from "../../models/f1Models";
-import { SimF1Nav } from "./SimF1Nav";
-
-const FOCUSES = [
-  "Balanced",
-  "Pace",
-  "QualifyingSkill",
-  "Racecraft",
-  "TyreManagement",
-  "WetWeather",
-  "Consistency",
-  "Feedback",
-];
+import { SimF1PageShell } from "./SimF1Nav";
 
 export const SimF1MarketFinancesPage: React.FC = () => {
   const {
     activeTeam,
-    drivers,
     f1Timestamp,
     isTeamPrincipal,
     firebaseUid,
@@ -35,14 +23,6 @@ export const SimF1MarketFinancesPage: React.FC = () => {
   const [capLedger, setCapLedger] = useState<CostCapLedger[]>([]);
   const [cashLedger, setCashLedger] = useState<CashLedger[]>([]);
   const [msg, setMsg] = useState("");
-
-  const teamRoster = useMemo(
-    () =>
-      drivers.filter(
-        (d) => d.CurrentTeamID === activeTeam?.ID && !d.IsRetired,
-      ),
-    [drivers, activeTeam],
-  );
 
   const loadData = async () => {
     if (!activeTeam) return;
@@ -91,20 +71,6 @@ export const SimF1MarketFinancesPage: React.FC = () => {
     }
   };
 
-  const handleFocus = async (driverId: number, focus: string) => {
-    if (!activeTeam) return;
-    try {
-      await f1Service.setTrainingFocus(
-        { f1TeamId: activeTeam.ID, driverId, focus },
-        firebaseUid,
-      );
-      setMsg(`Updated training focus to ${focus}.`);
-      await refreshBootstrap();
-    } catch (err: any) {
-      setMsg(err.message);
-    }
-  };
-
   const handleSignFA = async (driverId: number, salary: number) => {
     if (!activeTeam || !f1Timestamp) return;
     setMsg("");
@@ -129,9 +95,7 @@ export const SimF1MarketFinancesPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl p-4 text-slate-100">
-      <SimF1Nav />
-
+    <SimF1PageShell>
       {msg && (
         <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-950/60 px-4 py-2 text-sm text-amber-200">
           {msg}
@@ -139,98 +103,79 @@ export const SimF1MarketFinancesPage: React.FC = () => {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Roster & Training Focus */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <h2 className="mb-3 text-lg font-semibold">
-            {activeTeam?.ShortName} Drivers &amp; Training Focus
-          </h2>
-          <div className="space-y-3 text-xs">
-            {teamRoster.map((d) => (
-              <div
-                key={d.ID}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-800/70 p-3"
-              >
-                <div>
-                  <div className="text-sm font-semibold">
-                    {d.FirstName} {d.LastName}{" "}
-                    {d.IsReserve ? "(Reserve)" : "(Main)"}
-                  </div>
-                  <div className="text-slate-400">
-                    Age {d.Age} (Prime {d.PrimeStartAge}-{d.PrimeEndAge}) • Pace{" "}
-                    {d.Pace} • Morale {d.Morale} • {d.HandlingStyle}
-                  </div>
-                </div>
-                <select
-                  disabled={!isTeamPrincipal}
-                  value={d.TrainingFocus || "Balanced"}
-                  onChange={(e) => handleFocus(d.ID, e.target.value)}
-                  className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs"
-                >
-                  {FOCUSES.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
-          </div>
-        </div>
-
         {/* Finances & Sponsors */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <div className="mb-3 flex justify-between">
-            <h2 className="text-lg font-semibold">Finances &amp; Sponsors</h2>
-            <span className="text-xs text-emerald-400">
-              Non-Cap Cash: $
-              {((activeTeam?.NonCapCash || 0) / 1_000_000).toFixed(2)}M
-            </span>
+        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 lg:col-span-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">
+              Finances, Team Reputation &amp; Sponsors
+            </h2>
+            <div className="flex gap-3 text-xs">
+              <span className="rounded bg-slate-800 px-2.5 py-1 text-sky-300">
+                Reputation: {activeTeam?.Reputation ?? 70}/100
+              </span>
+              <span className="rounded bg-slate-800 px-2.5 py-1 text-emerald-400">
+                Non-Cap Cash: $
+                {((activeTeam?.NonCapCash || 0) / 1_000_000).toFixed(2)}M
+              </span>
+            </div>
           </div>
-          <div className="space-y-2 text-xs">
+
+          <p className="mb-3 text-xs text-slate-400">
+            Meeting a sponsor&apos;s Constructors&apos; target pays the
+            season-end bonus and boosts Reputation (+5). Failing the objective
+            forfeits the bonus and drops Reputation (-8), reducing next
+            season&apos;s sponsor offers.
+          </p>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {offers.map((o, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between rounded-lg bg-slate-800/70 p-3"
+                className="flex flex-col justify-between rounded-lg bg-slate-800/70 p-3 text-xs"
               >
                 <div>
                   <div className="font-semibold text-white">
                     {o.SponsorName}
                   </div>
-                  <div className="text-slate-400">
+                  <div className="mt-1 text-slate-400">
                     Upfront: ${(o.UpfrontPayment / 1_000_000).toFixed(1)}M • $
-                    {(o.BonusPerPoint / 1000).toFixed(0)}k/pt • Win: $
-                    {(o.WinBonus / 1_000_000).toFixed(1)}M
+                    {(o.BonusPerPoint / 1000).toFixed(0)}k/pt
+                  </div>
+                  <div className="text-slate-400">
+                    Win: ${(o.WinBonus / 1_000_000).toFixed(1)}M • Target: Top{" "}
+                    {o.ConstructorsMin} (+$
+                    {(o.SeasonEndBonus / 1_000_000).toFixed(1)}M)
                   </div>
                 </div>
                 <button
                   type="button"
                   disabled={!isTeamPrincipal}
                   onClick={() => handleSignSponsor(o)}
-                  className="rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+                  className="mt-3 rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
                 >
-                  Sign
+                  Sign Sponsor
                 </button>
               </div>
             ))}
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 text-[11px]">
-            <div className="max-h-36 overflow-y-auto rounded bg-slate-800/50 p-2">
+          <div className="mt-4 grid grid-cols-1 gap-3 text-[11px] sm:grid-cols-2">
+            <div className="max-h-40 overflow-y-auto rounded bg-slate-800/50 p-2.5">
               <div className="mb-1 font-semibold text-slate-300">
-                Recent Cap Ledger
+                Recent Cost Cap Ledger
               </div>
-              {capLedger.slice(0, 8).map((c) => (
+              {capLedger.slice(0, 10).map((c) => (
                 <div key={c.ID} className="flex justify-between py-0.5">
                   <span className="truncate">{c.Description}</span>
                   <span>-${(c.Amount / 1_000_000).toFixed(2)}M</span>
                 </div>
               ))}
             </div>
-            <div className="max-h-36 overflow-y-auto rounded bg-slate-800/50 p-2">
+            <div className="max-h-40 overflow-y-auto rounded bg-slate-800/50 p-2.5">
               <div className="mb-1 font-semibold text-slate-300">
-                Recent Cash Ledger
+                Recent Non-Cap Cash Ledger
               </div>
-              {cashLedger.slice(0, 8).map((c) => (
+              {cashLedger.slice(0, 10).map((c) => (
                 <div key={c.ID} className="flex justify-between py-0.5">
                   <span className="truncate">{c.Description}</span>
                   <span>${(c.Amount / 1_000_000).toFixed(2)}M</span>
@@ -291,6 +236,6 @@ export const SimF1MarketFinancesPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </SimF1PageShell>
   );
 };

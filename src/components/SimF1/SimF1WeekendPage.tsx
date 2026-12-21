@@ -9,7 +9,7 @@ import {
   RaceResult,
   RaceStrategy,
 } from "../../models/f1Models";
-import { SimF1Nav } from "./SimF1Nav";
+import { SimF1PageShell } from "./SimF1Nav";
 
 const makeDefaultTrims = (
   weekendId: number,
@@ -27,12 +27,14 @@ const makeDefaultTrims = (
         DriverID: driverId,
         TrimCategory: cat,
         SlotNumber: s,
-        AeroBalance: s === 1 ? -3 : s === 2 ? 0 : 3,
-        SuspensionStiff: s === 1 ? -2 : s === 2 ? 1 : 3,
-        GearRatioBias: 0,
-        TyrePressure: 0,
+        FrontWingAngle: s === 1 ? 26 : s === 2 ? 24 : 21,
+        RearWingAngle: s === 1 ? 24 : s === 2 ? 24 : 25,
+        AeroBalance: 0,
+        SuspensionStiff: s === 1 ? 4 : s === 2 ? 6 : 8,
+        GearRatioBias: 5,
+        TyrePressure: 22,
         FuelSaveMode: cat === "Race" ? 2 : 0,
-        EnginePushMode: cat === "Qualifying" ? 9 : 5,
+        EnginePushMode: cat === "Qualifying" ? 9 : 6,
       });
     }
   }
@@ -60,8 +62,9 @@ export const SimF1WeekendPage: React.FC = () => {
     PlannedStops: 1,
     Stint2Compound: "Hard",
     Stint3Compound: "Medium",
-    PitWindowLap1: 0,
+    PitWindowLap1: 28,
     PitWindowLap2: 0,
+    SafetyCarWearThreshold: 50,
     Aggression: 5,
   });
 
@@ -89,6 +92,15 @@ export const SimF1WeekendPage: React.FC = () => {
     () => calendar.find((w) => w.ID === selectedWeekendId) || calendar[0] || null,
     [calendar, selectedWeekendId],
   );
+
+  const tyreLife = useMemo(() => {
+    const stress = selectedWeekend?.TyreStress || 1.0;
+    return {
+      Soft: Math.round(24 / stress),
+      Medium: Math.round(34 / stress),
+      Hard: Math.round(46 / stress),
+    };
+  }, [selectedWeekend]);
 
   useEffect(() => {
     if (!selectedWeekendId && calendar.length > 0) {
@@ -120,6 +132,8 @@ export const SimF1WeekendPage: React.FC = () => {
       RaceWeekendID: selectedWeekend.ID,
       F1TeamID: activeTeam.ID,
       DriverID: selectedDriverId,
+      PitWindowLap1: Math.round(selectedWeekend.Laps / 2),
+      PitWindowLap2: Math.round((selectedWeekend.Laps * 2) / 3),
     }));
 
     f1Service
@@ -187,9 +201,7 @@ export const SimF1WeekendPage: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto max-w-7xl p-4 text-slate-100">
-      <SimF1Nav />
-
+    <SimF1PageShell>
       {msg && (
         <div className="mb-4 rounded-lg border border-sky-500/40 bg-sky-950/60 px-4 py-2 text-sm text-sky-200">
           {msg}
@@ -221,7 +233,7 @@ export const SimF1WeekendPage: React.FC = () => {
           >
             {teamDrivers.map((d) => (
               <option key={d.ID} value={d.ID}>
-                {d.FirstName} {d.LastName} ({d.HandlingStyle || "Neutral"})
+                {d.FirstName} {d.LastName}
               </option>
             ))}
           </select>
@@ -230,8 +242,8 @@ export const SimF1WeekendPage: React.FC = () => {
         {selectedWeekend && (
           <div className="text-xs text-slate-300">
             {selectedWeekend.CircuitName} • {selectedWeekend.Laps} laps •{" "}
-            {selectedWeekend.BaseWeather} • Tyre Stress{" "}
-            {selectedWeekend.TyreStress.toFixed(2)}x
+            {selectedWeekend.BaseWeather} • Tyre Est: Soft ~{tyreLife.Soft}L /
+            Med ~{tyreLife.Medium}L / Hard ~{tyreLife.Hard}L
           </div>
         )}
       </div>
@@ -261,27 +273,42 @@ export const SimF1WeekendPage: React.FC = () => {
                 <div className="mb-2 font-semibold text-sky-300">
                   {t.TrimCategory} Trim #{t.SlotNumber}
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <label>
-                    Aero ({t.AeroBalance})
+                    Front Wing ({t.FrontWingAngle})
                     <input
                       type="number"
-                      min={-10}
-                      max={10}
-                      value={t.AeroBalance}
+                      min={1}
+                      max={50}
+                      value={t.FrontWingAngle}
                       onChange={(e) => {
                         const copy = [...trims];
-                        copy[idx].AeroBalance = Number(e.target.value);
+                        copy[idx].FrontWingAngle = Number(e.target.value);
                         setTrims(copy);
                       }}
                       className="mt-1 w-full rounded bg-slate-900 p-1"
                     />
                   </label>
                   <label>
-                    Stiff ({t.SuspensionStiff})
+                    Rear Wing ({t.RearWingAngle})
                     <input
                       type="number"
-                      min={-10}
+                      min={1}
+                      max={50}
+                      value={t.RearWingAngle}
+                      onChange={(e) => {
+                        const copy = [...trims];
+                        copy[idx].RearWingAngle = Number(e.target.value);
+                        setTrims(copy);
+                      }}
+                      className="mt-1 w-full rounded bg-slate-900 p-1"
+                    />
+                  </label>
+                  <label>
+                    Suspension ({t.SuspensionStiff})
+                    <input
+                      type="number"
+                      min={1}
                       max={10}
                       value={t.SuspensionStiff}
                       onChange={(e) => {
@@ -293,7 +320,37 @@ export const SimF1WeekendPage: React.FC = () => {
                     />
                   </label>
                   <label>
-                    PU Push ({t.EnginePushMode})
+                    Gear Ratios ({t.GearRatioBias})
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={t.GearRatioBias}
+                      onChange={(e) => {
+                        const copy = [...trims];
+                        copy[idx].GearRatioBias = Number(e.target.value);
+                        setTrims(copy);
+                      }}
+                      className="mt-1 w-full rounded bg-slate-900 p-1"
+                    />
+                  </label>
+                  <label>
+                    Tyre PSI ({t.TyrePressure})
+                    <input
+                      type="number"
+                      min={18}
+                      max={26}
+                      value={t.TyrePressure}
+                      onChange={(e) => {
+                        const copy = [...trims];
+                        copy[idx].TyrePressure = Number(e.target.value);
+                        setTrims(copy);
+                      }}
+                      className="mt-1 w-full rounded bg-slate-900 p-1"
+                    />
+                  </label>
+                  <label>
+                    Engine Mode ({t.EnginePushMode})
                     <input
                       type="number"
                       min={1}
@@ -302,6 +359,21 @@ export const SimF1WeekendPage: React.FC = () => {
                       onChange={(e) => {
                         const copy = [...trims];
                         copy[idx].EnginePushMode = Number(e.target.value);
+                        setTrims(copy);
+                      }}
+                      className="mt-1 w-full rounded bg-slate-900 p-1"
+                    />
+                  </label>
+                  <label>
+                    Fuel Mix ({t.FuelSaveMode})
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      value={t.FuelSaveMode}
+                      onChange={(e) => {
+                        const copy = [...trims];
+                        copy[idx].FuelSaveMode = Number(e.target.value);
                         setTrims(copy);
                       }}
                       className="mt-1 w-full rounded bg-slate-900 p-1"
@@ -317,7 +389,9 @@ export const SimF1WeekendPage: React.FC = () => {
         <div className="space-y-6">
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Race Strategy</h2>
+              <h2 className="text-lg font-semibold">
+                Pit &amp; Tyre Strategy
+              </h2>
               <button
                 type="button"
                 disabled={!isRaceEngineer}
@@ -327,6 +401,13 @@ export const SimF1WeekendPage: React.FC = () => {
                 Save Strategy
               </button>
             </div>
+
+            <div className="mb-3 rounded bg-slate-800/60 p-2.5 text-[11px] text-slate-300">
+              Tyre Wear Guide: <strong>50%</strong> pace degrades •{" "}
+              <strong>75%</strong> heavy deg • <strong>90%</strong> puncture
+              risk • <strong>100%</strong> tyre failure
+            </div>
+
             <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
               <label>
                 Start Tyre
@@ -340,9 +421,9 @@ export const SimF1WeekendPage: React.FC = () => {
                   }
                   className="mt-1 w-full rounded bg-slate-800 p-1.5"
                 >
-                  <option value="Soft">Soft</option>
-                  <option value="Medium">Medium</option>
-                  <option value="Hard">Hard</option>
+                  <option value="Soft">Soft (~{tyreLife.Soft}L)</option>
+                  <option value="Medium">Medium (~{tyreLife.Medium}L)</option>
+                  <option value="Hard">Hard (~{tyreLife.Hard}L)</option>
                 </select>
               </label>
               <label>
@@ -378,6 +459,97 @@ export const SimF1WeekendPage: React.FC = () => {
                   className="mt-1 w-full rounded bg-slate-800 p-1.5"
                 />
               </label>
+              <label>
+                Stop 1 Lap
+                <input
+                  type="number"
+                  min={1}
+                  max={selectedWeekend?.Laps || 78}
+                  value={strategy.PitWindowLap1}
+                  onChange={(e) =>
+                    setStrategy({
+                      ...strategy,
+                      PitWindowLap1: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded bg-slate-800 p-1.5"
+                />
+              </label>
+              <label>
+                Stint 2 Tyre
+                <select
+                  value={strategy.Stint2Compound}
+                  onChange={(e) =>
+                    setStrategy({
+                      ...strategy,
+                      Stint2Compound: e.target.value as any,
+                    })
+                  }
+                  className="mt-1 w-full rounded bg-slate-800 p-1.5"
+                >
+                  <option value="Soft">Soft</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Hard">Hard</option>
+                </select>
+              </label>
+              {strategy.PlannedStops >= 2 && (
+                <>
+                  <label>
+                    Stop 2 Lap
+                    <input
+                      type="number"
+                      min={1}
+                      max={selectedWeekend?.Laps || 78}
+                      value={strategy.PitWindowLap2}
+                      onChange={(e) =>
+                        setStrategy({
+                          ...strategy,
+                          PitWindowLap2: Number(e.target.value),
+                        })
+                      }
+                      className="mt-1 w-full rounded bg-slate-800 p-1.5"
+                    />
+                  </label>
+                  <label>
+                    Stint 3 Tyre
+                    <select
+                      value={strategy.Stint3Compound}
+                      onChange={(e) =>
+                        setStrategy({
+                          ...strategy,
+                          Stint3Compound: e.target.value as any,
+                        })
+                      }
+                      className="mt-1 w-full rounded bg-slate-800 p-1.5"
+                    >
+                      <option value="Soft">Soft</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </label>
+                </>
+              )}
+            </div>
+
+            <div className="mt-3 text-xs">
+              <div className="flex justify-between">
+                <span>Safety Car Early Pit Wear Threshold</span>
+                <strong>{strategy.SafetyCarWearThreshold}% wear</strong>
+              </div>
+              <input
+                type="range"
+                min={20}
+                max={90}
+                step={5}
+                value={strategy.SafetyCarWearThreshold}
+                onChange={(e) =>
+                  setStrategy({
+                    ...strategy,
+                    SafetyCarWearThreshold: Number(e.target.value),
+                  })
+                }
+                className="mt-1 w-full"
+              />
             </div>
           </div>
 
@@ -497,6 +669,6 @@ export const SimF1WeekendPage: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </SimF1PageShell>
   );
 };

@@ -27,6 +27,7 @@ import {
   SimNFL,
   SimPHL,
   SimPVB,
+  SimF1,
   Teams,
   Trades,
   Transactions,
@@ -50,6 +51,7 @@ import { CollegeLacrosseAdminPage } from "../Lacrosse/CollegeLacrosseAdminPage";
 import { useSimLAXStore } from "../../context/SimLAXContext";
 import { VolleyballAdminRequests } from "../Volleyball/VolleyballAdminRequests";
 import { isVolleyballConfigured } from "../../_services/volleyballService";
+import { SimF1AdminPage } from "../SimF1/SimF1AdminPage";
 
 const IFAAdminSection = () => {
   const { seasonContext } = useSimBaseballStore();
@@ -306,16 +308,28 @@ export const AdminPage = () => {
               {isAdmin && (
                 <PillButton
                   isSelected={selectedLeague === SimMLB}
-                  classes="w-[8rem]"
+                  classes="w-[6rem] text-xs"
                   onClick={() => setSelectedLeague(SimMLB)}
                 >
                   {SimMLB}
                 </PillButton>
               )}
+              {isAdmin && (
+                <PillButton
+                  isSelected={selectedLeague === SimF1}
+                  classes="w-[6rem] text-xs"
+                  onClick={() => setSelectedLeague(SimF1)}
+                >
+                  {SimF1}
+                </PillButton>
+              )}
             </ButtonGroup>
           </Border>
         </div>
-        {ts && selectedLeague !== SimCLAX && !isVolleyballLeague && (
+        {ts &&
+          selectedLeague !== SimCLAX &&
+          selectedLeague !== SimF1 &&
+          !isVolleyballLeague && (
           <Border classes="w-full p-4 mt-2">
             <Text variant="h6">{selectedLeague} Controls</Text>
             <div className="flex flex-row justify-between pb-2">
@@ -461,6 +475,7 @@ export const AdminPage = () => {
           <SimulationControlSection />
         )}
         {selectedLeague === SimCollegeBaseball && <RecruitingAdminSection />}
+        {selectedLeague === SimF1 && isAdmin && <SimF1AdminPage embedded />}
       </PageContainer>
     </>
   );

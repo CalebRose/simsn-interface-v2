@@ -3,7 +3,7 @@ import { f1Service } from "../../_services/f1Service";
 import { useAuthStore } from "../../context/AuthContext";
 import { useSimF1Store } from "../../context/SimF1Context";
 import { TeamRole } from "../../models/f1Models";
-import { SimF1Nav } from "./SimF1Nav";
+import { SimF1PageShell } from "./SimF1Nav";
 
 export const SimF1Dashboard: React.FC = () => {
   const { currentUser } = useAuthStore();
@@ -70,9 +70,7 @@ export const SimF1Dashboard: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-7xl p-4 text-slate-100">
-      <SimF1Nav />
-
+    <SimF1PageShell>
       {isLoading ? (
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-slate-400">
           Loading SimF1 paddock...
@@ -125,9 +123,6 @@ export const SimF1Dashboard: React.FC = () => {
                     </span>
                     <span className="font-medium">
                       {d.FirstName} {d.LastName}
-                    </span>
-                    <span className="ml-2 text-xs text-slate-400">
-                      ({d.HandlingStyle || "Neutral"})
                     </span>
                   </div>
                   <span className="font-semibold text-sky-300">
@@ -240,6 +235,6 @@ export const SimF1Dashboard: React.FC = () => {
           )}
         </div>
       )}
-    </div>
+    </SimF1PageShell>
   );
 };

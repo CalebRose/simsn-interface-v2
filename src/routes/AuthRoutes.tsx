@@ -69,10 +69,10 @@ import LiveField from "../components/LiveScoreboard/LiveField/LiveField";
 import { DocumentationMain } from "../components/Documentation/DocumentationMain";
 import { LacrossePlaceholderPage } from "../components/Lacrosse/LacrossePlaceholderPage";
 import { SimF1Dashboard } from "../components/SimF1/SimF1Dashboard";
+import { SimF1DriversPage } from "../components/SimF1/SimF1DriversPage";
 import { SimF1CarDevPage } from "../components/SimF1/SimF1CarDevPage";
 import { SimF1WeekendPage } from "../components/SimF1/SimF1WeekendPage";
 import { SimF1MarketFinancesPage } from "../components/SimF1/SimF1MarketFinancesPage";
-import { SimF1AdminPage } from "../components/SimF1/SimF1AdminPage";
 import { CollegeLacrosseRosterPage } from "../components/Lacrosse/CollegeLacrosseRosterPage";
 import { CollegeLacrosseLineupsPage } from "../components/Lacrosse/CollegeLacrosseLineupsPage";
 import { CollegeLacrosseAdminPage } from "../components/Lacrosse/CollegeLacrosseAdminPage";
@@ -1203,6 +1203,15 @@ export const AuthRoutes = [
     }
   />,
   <Route
+    key="SimF1 Drivers"
+    path={routes.F1_DRIVERS}
+    element={
+      <AuthGuard>
+        <SimF1DriversPage />
+      </AuthGuard>
+    }
+  />,
+  <Route
     key="SimF1 Car Dev"
     path={routes.F1_CAR_DEV}
     element={
@@ -1226,15 +1235,6 @@ export const AuthRoutes = [
     element={
       <AuthGuard>
         <SimF1MarketFinancesPage />
-      </AuthGuard>
-    }
-  />,
-  <Route
-    key="SimF1 Admin"
-    path={routes.F1_ADMIN}
-    element={
-      <AuthGuard>
-        <SimF1AdminPage />
       </AuthGuard>
     }
   />,
